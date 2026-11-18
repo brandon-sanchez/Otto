@@ -19,8 +19,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * How the run ended: one message sent, a checked chat answer handed to
  * the chat model, a waiver board sent, a message built for a dry run and
  * kept unsent, a message held for the next waiver board, nothing sent
- * and why, nothing sent but a notice saying so, or a run that never had
- * a message to send.
+ * and why, nothing sent but a notice saying so, a waiver board withheld
+ * because it failed its checks, or a run that never had a message to
+ * send.
  */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "result")
 @JsonSubTypes({
@@ -31,6 +32,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
         @JsonSubTypes.Type(value = Outcome.HeldForBoard.class, name = "held-for-board"),
         @JsonSubTypes.Type(value = Outcome.Withheld.class, name = "withheld"),
         @JsonSubTypes.Type(value = Outcome.WithheldWithNotice.class, name = "withheld-notice"),
+        @JsonSubTypes.Type(value = Outcome.FailedChecks.class, name = "failed-checks"),
         @JsonSubTypes.Type(value = Outcome.Silent.class, name = "silent")})
 @JsonDeserialize(using = Outcome.Reader.class)
 public sealed interface Outcome {
@@ -153,6 +155,23 @@ public sealed interface Outcome {
     }
 
     /**
+     * A waiver board try withheld because its answer failed its checks
+     * twice. A later try of the same round may still replace it.
+     *
+     * @param reason the failures, for whoever reads the record
+     * @param notice the message the round ends on when no later try
+     *        passes; empty in a round that never reaches the user, which
+     *        sends nothing
+     */
+    @JsonDeserialize(using = JsonDeserializer.None.class)
+    record FailedChecks(String reason, Optional<String> notice) implements Outcome {
+
+        public FailedChecks {
+            notice = notice == null ? Optional.empty() : notice;
+        }
+    }
+
+    /**
      * A run that by design has no message, such as the baseline boards
      * kept only to judge the waiver board against.
      *
@@ -165,9 +184,19 @@ public sealed interface Outcome {
     /**
      * Reads a stored outcome by its {@code result} name. A
      * {@code withheld} outcome that carries a {@code notice} is read as
-     * {@link WithheldWithNotice}, the shape such a record takes.
+     * {@link WithheldWithNotice}, the shape such a record takes, and one
+     * whose reason opens with {@link #BOARD_FAILED_CHECKS} as
+     * {@link FailedChecks}, the shape a board that failed its checks
+     * takes.
      */
     final class Reader extends StdDeserializer<Outcome> {
+
+        /**
+         * How the reason of a board that failed its checks opens, which
+         * is all that marks one in a record written before
+         * {@link FailedChecks} existed.
+         */
+        public static final String BOARD_FAILED_CHECKS = "The board failed its checks twice";
 
         Reader() {
             super(Outcome.class);
@@ -178,7 +207,11 @@ public sealed interface Outcome {
                 throws IOException {
             ObjectNode node = parser.readValueAsTree();
             String result = node.path("result").asText();
-            if (result.equals("withheld") && node.hasNonNull("notice")) {
+            if (result.equals("withheld")
+                    && node.path("reason").asText().startsWith(BOARD_FAILED_CHECKS)) {
+                result = "failed-checks";
+                node.put("result", result);
+            } else if (result.equals("withheld") && node.hasNonNull("notice")) {
                 result = "withheld-notice";
                 node.put("result", result);
             }
@@ -190,6 +223,7 @@ public sealed interface Outcome {
                 case "held-for-board" -> HeldForBoard.class;
                 case "withheld" -> Withheld.class;
                 case "withheld-notice" -> WithheldWithNotice.class;
+                case "failed-checks" -> FailedChecks.class;
                 case "silent" -> Silent.class;
                 default -> throw context.weirdStringException(result, Outcome.class,
                         "not a known outcome");

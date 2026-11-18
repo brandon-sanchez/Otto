@@ -69,6 +69,8 @@ import otto.storage.OttoJson;
  * player directory or the user's roster is missing, each Check tries
  * again until the fallback buffer, and from then on the round is
  * withheld the same way. Each notice says which of the three it was.
+ * A dry-run round makes one try and records it however it ends: it
+ * neither tries again nor waits for the model, since nobody reads it.
  *
  * <p>The run ids are {@link ClaimRound#boardRunId(int)}, so every Check
  * in the window finds the round's records and builds nothing again; a board
@@ -91,9 +93,6 @@ public class WaiverBoardService {
 
     private static final String PLACE_CLAIMS_YOURSELF =
             "If you want to make claims, place them yourself in Sleeper.";
-
-    /** How the recorded reason of a try that failed its checks begins. */
-    private static final String FAILED_CHECKS = "The board failed its checks twice";
 
     /** What the user reads in a round whose board failed its checks on every try. */
     static final String FAILED_CHECKS_NOTICE = "I don't have a waiver board for you this "
@@ -207,9 +206,13 @@ public class WaiverBoardService {
                 break;
             }
             dryRun = dryRun || outcome.get() instanceof Outcome.Withheld
-                    || outcome.get() instanceof Outcome.DryRun;
+                    || outcome.get() instanceof Outcome.DryRun
+                    || outcome.get() instanceof Outcome.FailedChecks failed
+                            && failed.notice().isEmpty();
             last = Optional.of(new LastTry(boardTry, outcome.get(), dryRun));
-            if (earlier.isEmpty() || !failedChecks(outcome.get())) {
+            // A round that never reaches the user spends no further
+            // model calls on a board nobody reads.
+            if (earlier.isEmpty() || !failedChecks(outcome.get()) || dryRun) {
                 break;
             }
         }
@@ -226,18 +229,13 @@ public class WaiverBoardService {
         if (boardTry > 1 && (!round.boardTryDue(boardTry) || round.inFallbackBuffer())) {
             return Optional.empty();
         }
-        return build(round, league, boardTry)
+        return build(round, league, boardTry, dryRun)
                 .map(record -> dryRun ? record.withOutcome(unsent(record.outcome())) : record)
                 .map(runs::record);
     }
 
-    /** True for the outcome of a try whose board failed its checks. */
     private static boolean failedChecks(Outcome outcome) {
-        return switch (outcome) {
-            case Outcome.WithheldWithNotice withheld -> withheld.reason().startsWith(FAILED_CHECKS);
-            case Outcome.Withheld withheld -> withheld.reason().startsWith(FAILED_CHECKS);
-            default -> false;
-        };
+        return outcome instanceof Outcome.FailedChecks;
     }
 
     /**
@@ -249,12 +247,20 @@ public class WaiverBoardService {
         return switch (outcome) {
             case Outcome.SentBoard board -> new Outcome.DryRun(board.messages(), board.picks());
             case Outcome.WithheldWithNotice withheld -> new Outcome.Withheld(withheld.reason());
+            case Outcome.FailedChecks failed when failed.notice().isPresent() ->
+                    new Outcome.FailedChecks(failed.reason(), Optional.empty());
             default -> outcome;
         };
     }
 
-    /** Returns the Decision Record of one try, not yet saved, or empty while it waits. */
-    private Optional<DecisionRecord> build(ClaimRound round, LeagueWeek league, int boardTry) {
+    /**
+     * Returns the Decision Record of one try, not yet saved, or empty while it waits.
+     *
+     * @param dryRun true when the round never reaches the user, so it
+     *        records a model that can't be reached instead of waiting
+     */
+    private Optional<DecisionRecord> build(ClaimRound round, LeagueWeek league, int boardTry,
+            boolean dryRun) {
         boolean inBuffer = round.inFallbackBuffer();
         LatestWeekData.Report data = inBuffer ? latestWeek.assessFillingFromSleeper(league)
                 : latestWeek.assess(league);
@@ -274,20 +280,20 @@ public class WaiverBoardService {
                 yield Optional.empty();
             }
             case SourceResult.Ok<WaiverEvidence.Screen> ok ->
-                    write(round, boardTry, league, ok.value(), preference, data);
+                    write(round, boardTry, league, ok.value(), preference, data, dryRun);
         };
     }
 
     private Optional<DecisionRecord> write(ClaimRound round, int boardTry, LeagueWeek league,
             WaiverEvidence.Screen screen, RoundPreference preference,
-            LatestWeekData.Report data) {
+            LatestWeekData.Report data, boolean dryRun) {
         BoardForm form = new BoardForm(check, screen.candidates(), preference.focus(),
                 new BidCheck(screen.bidding().policy(), screen.user(),
                         league.league().activeRosterSpots(), screen.candidates(),
                         screen.drops()));
         AdviceResult<BoardAnswer> result = writer.write(screen.bundle(), form);
         if (result instanceof AdviceResult.Unavailable<BoardAnswer> unavailable
-                && !round.inFallbackBuffer()) {
+                && !round.inFallbackBuffer() && !dryRun) {
             log.info("The waiver board waits for the model: {}", unavailable.reason());
             return Optional.empty();
         }
@@ -295,9 +301,10 @@ public class WaiverBoardService {
         Outcome outcome = switch (result) {
             case AdviceResult.Approved<BoardAnswer> approved -> approved(approved.answer(),
                     screen, budget, data.complete() ? List.of() : List.of(data.notice()));
-            case AdviceResult.Rejected<BoardAnswer> rejected -> new Outcome.WithheldWithNotice(
-                    FAILED_CHECKS + ": " + String.join(" ", rejected.failures()),
-                    FAILED_CHECKS_NOTICE);
+            case AdviceResult.Rejected<BoardAnswer> rejected -> new Outcome.FailedChecks(
+                    Outcome.Reader.BOARD_FAILED_CHECKS + ": "
+                            + String.join(" ", rejected.failures()),
+                    Optional.of(FAILED_CHECKS_NOTICE));
             case AdviceResult.Unavailable<BoardAnswer> unavailable ->
                     new Outcome.WithheldWithNotice(unavailable.reason(), MODEL_UNAVAILABLE_NOTICE);
         };
@@ -359,6 +366,8 @@ public class WaiverBoardService {
                     sentBoard.messages(), !sentBoard.allOptions().isEmpty()));
             case Outcome.WithheldWithNotice withheld ->
                     Optional.of(new Sendable(List.of(withheld.notice()), false));
+            case Outcome.FailedChecks failed ->
+                    failed.notice().map(notice -> new Sendable(List.of(notice), false));
             default -> Optional.empty();
         };
         return board.flatMap(messages -> send(round, round.boardRunId(boardTry), messages));
