@@ -8,11 +8,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import otto.directory.DirectoryPlayer;
-import otto.directory.PlayerDirectory;
-import otto.directory.PlayerDirectoryStore;
 import otto.directory.PlayerHealth;
-import otto.storage.DocumentBackend;
-import otto.storage.JsonStore;
+import otto.harness.FakePlayerDirectory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -20,28 +17,11 @@ class AdviceCheckSlipsTest {
 
     private static final Instant NOW = Instant.parse("2026-11-17T12:00:00Z");
 
-    private static final DocumentBackend NOTHING_STORED = new DocumentBackend() {
-        @Override
-        public Optional<byte[]> load(String name) {
-            return Optional.empty();
-        }
-
-        @Override
-        public void store(String name, byte[] json) {
-        }
-    };
-
-    private final AdviceCheck check = new AdviceCheck(
-            new PlayerDirectoryStore(new JsonStore(NOTHING_STORED)) {
-                @Override
-                public Optional<PlayerDirectory> read() {
-                    return Optional.of(new PlayerDirectory("etag", NOW, Map.of(
-                            "1", directoryPlayer("1", "Elic Ayomanor"),
-                            "2", directoryPlayer("2", "Carnell Tate"),
-                            "3", directoryPlayer("3", "Brock Bowers"),
-                            "4", directoryPlayer("4", "Parker Washington")), Map.of()));
-                }
-            });
+    private final AdviceCheck check = new AdviceCheck(FakePlayerDirectory.of(Map.of(
+            "1", directoryPlayer("1", "Elic Ayomanor"),
+            "2", directoryPlayer("2", "Carnell Tate"),
+            "3", directoryPlayer("3", "Brock Bowers"),
+            "4", directoryPlayer("4", "Parker Washington"))));
 
     private static DirectoryPlayer directoryPlayer(String id, String name) {
         return new DirectoryPlayer(id, name, "WR", "TEN", PlayerHealth.ACTIVE, Optional.empty());

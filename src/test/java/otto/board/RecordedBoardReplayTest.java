@@ -3,7 +3,6 @@ package otto.board;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,12 +18,9 @@ import otto.advice.AdviceCheck;
 import otto.advice.EvidenceBundle;
 import otto.decisions.DropRanking;
 import otto.directory.DirectoryPlayer;
-import otto.directory.PlayerDirectory;
-import otto.directory.PlayerDirectoryStore;
 import otto.directory.PlayerHealth;
+import otto.harness.FakePlayerDirectory;
 import otto.snapshot.RosterSnapshot;
-import otto.storage.DocumentBackend;
-import otto.storage.JsonStore;
 import otto.storage.OttoJson;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -54,24 +50,7 @@ class RecordedBoardReplayTest {
         names.forEach(name -> players.put("directory-" + players.size(), new DirectoryPlayer(
                 "directory-" + players.size(), name.asText(), "WR", "FA", PlayerHealth.ACTIVE,
                 Optional.empty())));
-        JsonStore store = new JsonStore(new DocumentBackend() {
-            @Override
-            public Optional<byte[]> load(String name) {
-                return Optional.empty();
-            }
-
-            @Override
-            public void store(String name, byte[] json) {
-            }
-        });
-        PlayerDirectoryStore directory = new PlayerDirectoryStore(store) {
-            @Override
-            public Optional<PlayerDirectory> read() {
-                return Optional.of(new PlayerDirectory("etag", Instant.EPOCH, players,
-                        Map.of()));
-            }
-        };
-        return new AdviceCheck(directory);
+        return new AdviceCheck(FakePlayerDirectory.of(players));
     }
 
     private static BoardForm form(JsonNode fixture) {

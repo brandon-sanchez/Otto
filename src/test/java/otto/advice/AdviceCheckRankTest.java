@@ -8,9 +8,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import otto.directory.PlayerDirectoryStore;
-import otto.storage.DocumentBackend;
-import otto.storage.JsonStore;
+import otto.harness.FakePlayerDirectory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -19,18 +17,7 @@ class AdviceCheckRankTest {
     private static final Instant NOW = Instant.parse("2026-10-04T12:00:00Z");
     private static final String ITEM = "matchup-defense-pressure-rate-4881";
 
-    private final AdviceCheck check = new AdviceCheck(new PlayerDirectoryStore(
-            new JsonStore(new DocumentBackend() {
-                @Override
-                public Optional<byte[]> load(String name) {
-                    return Optional.empty();
-                }
-
-                @Override
-                public void store(String name, byte[] json) {
-                    throw new UnsupportedOperationException();
-                }
-            })));
+    private final AdviceCheck check = new AdviceCheck(FakePlayerDirectory.empty());
 
     private static EvidenceBundle bundle(int rank, int fromBottom) {
         Map<String, String> facts = new LinkedHashMap<>();
