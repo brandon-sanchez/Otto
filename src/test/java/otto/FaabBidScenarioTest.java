@@ -378,10 +378,39 @@ class FaabBidScenarioTest extends WireSeamTest {
                         + "Cook (8138).");
         assertThat(record.exchanges().getFirst().request().toString())
                 .contains("FantasyCalc %s market value".formatted(dynasty ? "dynasty" : "redraft"))
-                .contains("Dallas Goedert (TE, market value 300); Travis Kelce (TE, market "
-                        + "value 500); Garrett Wilson (WR, market value 700)");
+                .contains("Dallas Goedert (TE); Travis Kelce (TE); Garrett Wilson (WR)")
+                .contains("drop-value-6813", "market value 300");
         assertThat(onlyMessage(record)).contains("➖ Drop: Dallas Goedert")
                 .doesNotContain("Josh Jacobs");
+    }
+
+    @Test
+    void aDropReasonCannotQuoteAnotherDroppablePlayersMarketValue() {
+        MarketStubs.fantasyCalcValues(fantasyCalc, false, Map.ofEntries(
+                Map.entry("6813", 300), Map.entry("1466", 500), Map.entry("8112", 700),
+                Map.entry("8138", 4000), Map.entry("5850", 5000), Map.entry("9493", 6000),
+                Map.entry("6794", 7000), Map.entry("9509", 8000), Map.entry("4034", 8500),
+                Map.entry("4046", 9000), Map.entry("8135", 9500)));
+        String borrowed = IRVING_REASONING + " Dallas Goedert, at a market value of 500, is "
+                + "the cheapest to let go.";
+        String own = IRVING_REASONING + " Dallas Goedert, at a market value of 300, is the "
+                + "cheapest to let go.";
+
+        tuesdayEvening(() -> leagueWith(league -> {
+                    ArrayNode slots = (ArrayNode) league.path("roster_positions");
+                    for (int bench = 0; bench < 5; bench++) {
+                        slots.remove(slots.size() - 1);
+                    }
+                }),
+                board(pick("10001", borrowed, bid(7, 9, 12), "6813")),
+                board(pick("10001", own, bid(7, 9, 12), "6813")));
+
+        DecisionRecord record = onlyBoardRecord();
+        assertThat(record.exchanges()).hasSize(2);
+        assertThat(record.exchanges().getFirst().checkFailures())
+                .anySatisfy(failure -> assertThat(failure).contains("500"));
+        assertThat(record.exchanges().getLast().checkFailures()).isEmpty();
+        assertThat(onlyMessage(record)).contains("market value of 300");
     }
 
     private void leagueWith(Consumer<JsonNode> change) {
