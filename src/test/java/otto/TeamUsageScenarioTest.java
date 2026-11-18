@@ -13,8 +13,8 @@ import otto.harness.OutboundStubs;
 import otto.harness.SleeperStubs;
 import otto.harness.WireSeamTest;
 import otto.nflverse.NflverseFeedService;
-import otto.telegram.TelegramWebhook;
-import otto.telegram.WebhookResult;
+import otto.webhook.TelegramWebhook;
+import otto.webhook.WebhookResult;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -126,6 +126,26 @@ class TeamUsageScenarioTest extends WireSeamTest {
         llm.verify(1, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH)));
         for (String group : new String[] {null, "QB", "RB", "WR", "TE"}) {
             assertThat(report("LAC", group).table()).hasSizeLessThan(TELEGRAM_MESSAGE_LIMIT / 2);
+        }
+    }
+
+    @Test
+    void snapShareForOneWeekLeavesOutOtherWeeksAndOtherStats() {
+        OutboundStubs.llmCallsToolThenPhrases(llm, "get_team_usage",
+                """
+                {"team":"LAC","position":"RB","week":4,"snapShareOnly":true}
+                """, "Here is their usage.");
+
+        assertThat(webhook.handle(WEBHOOK_SECRET, OutboundStubs.textMessage(
+                "Compare Keaton Mitchell's week 4 snap share with the other Chargers RBs.")))
+                .isEqualTo(WebhookResult.OK);
+
+        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
+                .withRequestBody(containing("<b>Week 4</b>"))
+                .withRequestBody(containing("Keaton Mitchell · <b>37%</b> (26 snaps)")));
+        for (String unrelated : new String[] {"Week 3", "Week 5", "targets", "carries"}) {
+            telegram.verify(0, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
+                    .withRequestBody(containing(unrelated)));
         }
     }
 
