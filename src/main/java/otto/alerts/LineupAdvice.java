@@ -163,10 +163,8 @@ public class LineupAdvice {
             return Optional.empty();
         }
         return decide(alertKey, transition, DecisionEvidence.draft(transition, research,
-                availability(transition, roster, now), leagueWeek, roster, directoryPlayers(),
-                this::profile, matchups(leagueWeek, now),
-                dropRankings.rank(leagueWeek, roster, now), now), research, leagueWeek, roster,
-                now);
+                availability(transition, roster, now), context(leagueWeek, roster, now)),
+                research, leagueWeek, roster, now);
     }
 
     /**
@@ -184,10 +182,8 @@ public class LineupAdvice {
             return Optional.empty();
         }
         return decide(alertKey, transition, DecisionEvidence.draft(transition, legality,
-                research, availability(transition, roster, now), leagueWeek, roster,
-                directoryPlayers(), this::profile, matchups(leagueWeek, now),
-                dropRankings.rank(leagueWeek, roster, now), now), research, leagueWeek, roster,
-                now);
+                research, availability(transition, roster, now),
+                context(leagueWeek, roster, now)), research, leagueWeek, roster, now);
     }
 
     private Optional<AlertText.Advised> decide(String alertKey, AlertCandidate transition,
@@ -195,6 +191,12 @@ public class LineupAdvice {
             RosterSnapshot roster, Instant now) {
         return write(alertKey, RunKind.PLAYER_DECISION,
                 draft.withNews(transition.playerId(), research, now), leagueWeek, roster, now);
+    }
+
+    /** Returns what a player decision on this roster reads this week. */
+    DecisionEvidence.Context context(LeagueWeek leagueWeek, RosterSnapshot roster, Instant now) {
+        return new DecisionEvidence.Context(leagueWeek, roster, directoryPlayers(), this::profile,
+                matchups(leagueWeek, now), dropRankings.rank(leagueWeek, roster, now), now);
     }
 
     /** Returns the matchup facts for the league's current week. */
