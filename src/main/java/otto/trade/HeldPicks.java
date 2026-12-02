@@ -141,6 +141,16 @@ record HeldPicks(List<SleeperAdapter.TradedPick> traded, List<RosterSnapshot> se
         return Comparator.comparing(original -> original.rosterId() != team.rosterId());
     }
 
+    /**
+     * Returns the pick placed early, mid or late in its round by the
+     * standing of the team it was issued to, or unplaced when the
+     * standings say nothing about it or no team has that roster id.
+     */
+    DraftPick issuedTo(DraftPick named, int originalRosterId) {
+        return rosterById(originalRosterId).map(original -> placed(named, original))
+                .orElse(named);
+    }
+
     private DraftPick placed(DraftPick named, RosterSnapshot original) {
         return new DraftPick(named.year(), named.round(), slotOf(named.year(), original));
     }

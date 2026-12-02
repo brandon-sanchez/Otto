@@ -1,0 +1,38 @@
+[
+  {
+    "type": "trade",
+    "transaction_id": "1220000000000000002",
+    "status": "complete",
+    "status_updated": 1795541400000,
+    "created": 1795541400000,
+    "roster_ids": [
+      1,
+      2,
+      3
+    ],
+    "consenter_ids": [
+      1,
+      2,
+      3
+    ],
+    "adds": {
+      "2216": 2,
+      "92008": 3
+    },
+    "drops": {
+      "2216": 1,
+      "92008": 2
+    },
+    "draft_picks": [
+      {
+        "season": "2028",
+        "round": 1,
+        "roster_id": 1,
+        "previous_owner_id": 3,
+        "owner_id": 1,
+        "league_id": null
+      }
+    ],
+    "waiver_budget": []
+  }
+]
