@@ -328,6 +328,16 @@ Both alarms are log metric filters rather than a metric the app puts.
 That keeps `PutMetricData` off every function's policy and keeps the
 app free of any code that exists only to be watched.
 
+A data source that stops answering is reported the other way: the app
+publishes to the alarm topic itself, once when the source goes down and
+once when it answers again. An alarm on a log metric cannot say which
+source broke or what the error was, and it cannot tell an hourly feed
+that is still down from one that came back, so it would email on every
+retry. The open outages live in one small document every league shares,
+which is what keeps it to one message each way. Both main functions may
+publish to that one topic and nothing else. A user cannot fix a broken
+feed, so these reports stay out of the Telegram chat.
+
 The documents bucket keeps versions and the table keeps point-in-time
 recovery.
 Neither was asked for, and both are kept deliberately: one object holds

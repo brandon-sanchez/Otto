@@ -10,9 +10,11 @@ import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.lambda.LambdaClient;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.sns.SnsClient;
 
 import otto.OttoProperties;
 import otto.account.RecordsEraser;
+import otto.alerts.OperatorAlerts;
 import otto.records.RecordObjects;
 import otto.storage.DocumentBackend;
 
@@ -77,6 +79,15 @@ public class AwsConfig {
         S3BundleBackend bundle = new S3BundleBackend(s3, aws.bucket());
         return new AwsDocumentBackend(new S3FeedObjects(s3, aws.bucket(), bundle), bundle,
                 new DynamoDbBackend(dynamo, aws.table()));
+    }
+
+    @Bean
+    OperatorAlerts snsOperatorAlerts(OttoProperties properties) {
+        SnsClient sns = SnsClient.builder()
+                .httpClient(UrlConnectionHttpClient.create())
+                .overrideConfiguration(timeouts(CALL_TIMEOUT, ATTEMPT_TIMEOUT))
+                .build();
+        return new SnsOperatorAlerts(sns, properties.aws().alarmTopic());
     }
 
     @Bean
