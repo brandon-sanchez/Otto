@@ -34,7 +34,9 @@ import otto.storage.OttoJson;
  * players it moves, that the advice is conditional on every unknown,
  * that every claim cites evidence that supports it, and the message's
  * voice: no "lock", no confidence labels, no evidence id written out,
- * the kickoff phrase when one is required, and the length limit. It
+ * the kickoff phrase when one is required, the length limit, and
+ * matchups written in words with every defense rank dotted
+ * ({@link MatchupWording}). It
  * reads the words the user sees: the message with its formatting tags
  * and emoji removed, so bold or a coloured dot never fails a check and
  * never counts toward the length.
@@ -211,6 +213,7 @@ public class AdviceCheck {
         checkConditions(bundle, answer, failures);
         checkBudget(bundle, answer, failures);
         checkVoice(bundle, answer, failures);
+        failures.addAll(MatchupWording.failures(written.message()));
         return failures;
     }
 

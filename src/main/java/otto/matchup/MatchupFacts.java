@@ -40,7 +40,8 @@ import otto.nflverse.Schedule;
  * rank it writes to these items. Each ranked item carries its value,
  * its rank written as an ordinal such as "3rd", the rank from the
  * bottom, who the rank runs over, which way rank 1 runs, its
- * {@link Tone} for the player as a "matchup" fact, its sample and the
+ * meaning for the player in words as a "matchup" fact, a defense's or
+ * schedule's rank with its matchup dot as a "line", its sample and the
  * weeks it covers. Ranks follow the analyst's convention: 1st is the
  * toughest defense and the hardest remaining schedule, and the most of
  * a player stat. A source Otto has not stored, or a player
@@ -249,8 +250,9 @@ public class MatchupFacts {
             facts.put(Ordinal.FROM_BOTTOM_FACT, Ordinal.fromBottom(placement.rankFromBottom()));
             facts.put("population", ranking.population().describe());
             facts.put("rankMeaning", RankWords.rankMeaning(stat, ranking.position()));
-            facts.put("matchup", RankWords.tone(stat, ranking.position(),
-                    ranking.tone(placement)));
+            facts.put("matchup", RankWords.matchup(ranking, placement));
+            RankWords.matchupLine(ranking, placement)
+                    .ifPresent(line -> facts.put("line", line));
             facts.put("sample", RankWords.count(placement.sample(), stat.sampleUnit()));
             facts.put("weeks", RankWords.weeks(ranking.weeks()));
             return new EvidenceItem(id, stat.source(), store.newestPublished(stat.feeds()), now,

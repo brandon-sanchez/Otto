@@ -59,12 +59,13 @@ public class LeagueRankLookup {
      * @param value the stat, as the matchup evidence writes it
      * @param rank such as "3rd"
      * @param rankFromBottom such as "5th from the bottom"
-     * @param matchup the rank's tone for the fantasy player, such as
-     *        "red: a hard matchup for running backs"
+     * @param matchup what the rank means for the fantasy player, in
+     *        words, such as "a tough matchup for running backs"
      * @param sample how much the value rests on, such as "41 dropbacks"
      * @param quoted a player's rank as it is quoted, with its sample for a
      *        per-attempt stat, such as "1st in yards before contact per
-     *        carry, on 2 carries"; null for a defense or a schedule
+     *        carry, on 2 carries"; for a defense or a schedule, its rank
+     *        with its matchup dot, such as "🔴 <b>1st</b> against RBs"
      */
     public record Entry(String name, String value, String rank, String rankFromBottom,
             String matchup, String sample, String quoted) {
@@ -246,9 +247,10 @@ public class LeagueRankLookup {
         return new Entry(placement.name() == null ? placement.id() : placement.name(),
                 RankWords.value(stat, placement.value()), Ordinal.of(placement.rank()),
                 Ordinal.fromBottom(placement.rankFromBottom()),
-                RankWords.tone(stat, ranking.position(), ranking.tone(placement)),
+                RankWords.matchup(ranking, placement),
                 RankWords.count(placement.sample(), stat.sampleUnit()),
-                stat instanceof PlayerStat player ? RankWords.placed(player, placement) : null);
+                stat instanceof PlayerStat player ? RankWords.placed(player, placement)
+                        : RankWords.matchupLine(ranking, placement).orElseThrow());
     }
 
     /**
