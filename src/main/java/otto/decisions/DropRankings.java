@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,6 +38,12 @@ import otto.trade.RestOfSeasonProjections;
  * the market prices only {@link DropRanking#PRICED_POSITIONS}, and
  * ranking him as worthless would make him every board's first drop.
  *
+ * <p>A player whose rank at his position on the list is within the
+ * league's starters at that position is a must-start, wherever he sits
+ * on the roster: the slots that take only that position, times the
+ * teams, with every Superflex slot counted as a QB slot. A flex slot is
+ * left out, so only a clear starter counts.
+ *
  * <p>A market list older than {@link #MAX_LIST_AGE_DAYS} ranks nothing.
  */
 @Component
@@ -44,6 +51,9 @@ public class DropRankings {
 
     /** The oldest market list worth rejecting a drop over, in days. */
     static final int MAX_LIST_AGE_DAYS = 7;
+
+    private static final String QB = "QB";
+    private static final String SUPER_FLEX = "SUPER_FLEX";
 
     private static final Logger log = LoggerFactory.getLogger(DropRankings.class);
 
@@ -96,7 +106,7 @@ public class DropRankings {
             }
             case SourceResult.Ok<MarketValues.Listing<MarketDay>> ok -> ranking(
                     "FantasyCalc %s market value".formatted(dynasty ? "dynasty" : "redraft"),
-                    league, roster, ok.value().values(), now);
+                    league, roster, ok.value().values(), list.get().teams(), now);
             case SourceResult.Unavailable<MarketValues.Listing<MarketDay>> down -> {
                 log.info("No drop ranking: the market values are unavailable: {}",
                         down.reason());
@@ -106,7 +116,7 @@ public class DropRankings {
     }
 
     private DropRanking ranking(String basis, LeagueWeek league, RosterSnapshot roster,
-            MarketDay day, Instant now) {
+            MarketDay day, int teams, Instant now) {
         List<String> droppable = droppable(league, roster, now);
         Map<String, Integer> values = new LinkedHashMap<>();
         droppable.forEach(playerId -> day.entry(playerId)
@@ -126,7 +136,42 @@ public class DropRankings {
                                 player.marketValue().orElse(-1))
                         .thenComparingDouble(player -> player.restOfSeasonPoints().orElse(-1.0))
                         .thenComparing(DropRanking.Ranked::playerId))
-                .toList());
+                .toList(), mustStarts(league, roster, day, teams));
+    }
+
+    private static Map<String, Integer> mustStarts(LeagueWeek league, RosterSnapshot roster,
+            MarketDay day, int teams) {
+        Map<String, Integer> mustStarts = new LinkedHashMap<>();
+        for (String playerId : roster.players()) {
+            String position = roster.playerPositions().getOrDefault(playerId, "");
+            int starters = teams * startingSlots(league, position);
+            day.entry(playerId)
+                    .flatMap(entry -> entry.positionRank().or(() -> rankAtPosition(day, entry)))
+                    .filter(rank -> rank <= starters)
+                    .ifPresent(rank -> mustStarts.put(playerId, rank));
+        }
+        return mustStarts;
+    }
+
+    private static int startingSlots(LeagueWeek league, String position) {
+        return (int) league.week().startingSlots().stream()
+                .filter(slot -> slot.eligible().equals(Set.of(position))
+                        || QB.equals(position) && SUPER_FLEX.equals(slot.name()))
+                .count();
+    }
+
+    /**
+     * Returns his place among the list's players at his position, by
+     * value; empty when the list gives no position for him.
+     */
+    private static Optional<Integer> rankAtPosition(MarketDay day, MarketPlayer player) {
+        if (player.position().isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(1 + (int) day.players().stream()
+                .filter(other -> player.position().equals(other.position()))
+                .filter(other -> other.value() > player.value())
+                .count());
     }
 
     private Map<String, Double> restOfSeasonPoints(LeagueWeek league, RosterSnapshot roster,
