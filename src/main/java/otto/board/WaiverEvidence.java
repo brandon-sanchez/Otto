@@ -371,7 +371,7 @@ public class WaiverEvidence {
                         .collect(Collectors.joining(", ")));
         facts.put("weaknessThisWeek", standings(needs.weakness(), "projected"));
         facts.put("pastStarterScoring", needs.weeksScored() == 0 ? "no completed week yet"
-                : standings(needs.pastScoring(), "per week from his starters over "
+                : standings(needs.pastScoring(), "per week from the user's starters over "
                         + needs.weeksScored() + " completed weeks"));
         if (!needs.notes().isEmpty()) {
             facts.put("notes", String.join("; ", needs.notes()));
@@ -386,7 +386,7 @@ public class WaiverEvidence {
             return Facts.UNKNOWN;
         }
         return standings.stream()
-                .map(standing -> "%s: %s, %s, league median %s".formatted(standing.slot(),
+                .map(standing -> "%s: %s, %s, league median %s".formatted(Slot.label(standing.slot()),
                         standing.points().map(points -> Facts.points(points) + " points "
                                 + basis).orElse("points unknown"),
                         standing.rank().map(rank -> Ordinal.standing(rank,

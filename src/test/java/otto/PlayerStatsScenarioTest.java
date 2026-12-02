@@ -17,8 +17,8 @@ import otto.records.DecisionRecord;
 import otto.records.DecisionRecords;
 import otto.records.Outcome;
 import otto.records.RunKind;
-import otto.telegram.TelegramWebhook;
-import otto.telegram.WebhookResult;
+import otto.webhook.TelegramWebhook;
+import otto.webhook.WebhookResult;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.notContaining;
@@ -273,8 +273,56 @@ class PlayerStatsScenarioTest extends WireSeamTest {
         theEvidenceHolds(fact("header", "Isaiah Likely's season ranks among TEs (weeks 1–5)"),
                 "Snap share: <b>2nd</b> of 3 (66%)");
         llm.verify(postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
-                .withRequestBody(containing("When he asks for ranks, the first line is")));
+                .withRequestBody(containing("When the user asks for ranks, stats among a position group")));
         theUserReadsOnly(RANKS);
+    }
+
+    @Test
+    void aSeasonRanksQuestionShowsEveryUsageRankEvenWhenTheModelLeavesThemOut() {
+        askAndAnswer("What were Isaiah Likely's season ranks among TEs?",
+                "{\"player\":\"Isaiah Likely\",\"asked\":\"season ranks among TEs\","
+                        + "\"fantasyPoints\":true}",
+                "Isaiah Likely's season ranks among TEs (weeks 1–5)");
+
+        theUserReadsOnly("Isaiah Likely's season ranks among TEs (weeks 1–5)\n"
+                + "🟡 Snap share: <b>2nd</b> of 3 (66%)\n"
+                + "🟡 Target share: <b>2nd</b> of 3 (18%)\n"
+                + "🟡 Targets per game: <b>2nd</b> of 3 (5.5)");
+    }
+
+    @Test
+    void aParaphrasedRankRowKeepsItsComputedDot() {
+        askAndAnswer("What are Isaiah Likely's rankings?",
+                "{\"player\":\"Isaiah Likely\",\"asked\":\"snap share rank\"}",
+                RANKS.replace("🟡 ", "").replace(" of 3 (66%)", " of 3, 66%."));
+
+        theUserReadsOnly(RANKS);
+    }
+
+    @Test
+    void anExplicitCombinedGroupRanksOnlyThosePositions() {
+        String header = "Isaiah Likely's season ranks among WRs and TEs (weeks 1–5)";
+        String message = header + "\n🟠 Snap share: <b>5th</b> of 6 (66%)";
+        askAndAnswer("Where does Likely rank in snap share among TEs and WRs?",
+                """
+                {"player":"Isaiah Likely","asked":"snap share rank","rankPositions":["TE","WR"]}
+                """, message);
+
+        theEvidenceHolds(fact("header", header), "Snap share: <b>5th</b> of 6 (66%)");
+        theUserReadsOnly(message);
+    }
+
+    @Test
+    void allSkillPositionsUseTheFullComparisonPool() {
+        String header = "Isaiah Likely's season ranks among all skill positions (weeks 1–5)";
+        String message = header + "\n🟠 Snap share: <b>7th</b> of 9 (66%)";
+        askAndAnswer("Where does Likely rank in snap share across all skill positions?",
+                """
+                {"player":"Isaiah Likely","asked":"snap share rank","rankPositions":["QB","RB","WR","TE"]}
+                """, message);
+
+        theEvidenceHolds(fact("header", header), "Snap share: <b>7th</b> of 9 (66%)");
+        theUserReadsOnly(message);
     }
 
     @Test

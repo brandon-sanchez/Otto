@@ -12,8 +12,8 @@ import otto.harness.SleeperStubs;
 import otto.harness.WireSeamTest;
 import otto.nflverse.DefenseVersusPositionBuilder;
 import otto.nflverse.NflverseFeedService;
-import otto.telegram.TelegramWebhook;
-import otto.telegram.WebhookResult;
+import otto.webhook.TelegramWebhook;
+import otto.webhook.WebhookResult;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -58,7 +58,8 @@ class LeagueRankToolScenarioTest extends WireSeamTest {
         assertThat(facts.asked().name()).isEqualTo("DET");
         assertThat(facts.asked().rank()).isEqualTo("4th");
         assertThat(facts.asked().rankFromBottom()).isEqualTo("1st from the bottom");
-        assertThat(facts.asked().matchup()).isEqualTo("green: an easy matchup for running backs");
+        assertThat(facts.asked().matchup()).isEqualTo("a tough matchup for running backs");
+        assertThat(facts.asked().quoted()).isEqualTo("🔴 <b>4th</b> against RBs");
         assertThat(facts.top()).first().satisfies(top -> {
             assertThat(top.name()).isEqualTo("MIA");
             assertThat(top.rank()).isEqualTo("1st");
@@ -73,7 +74,8 @@ class LeagueRankToolScenarioTest extends WireSeamTest {
 
         assertThat(facts.top()).first().satisfies(top -> {
             assertThat(top.name()).isEqualTo("MIN");
-            assertThat(top.matchup()).startsWith("red");
+            assertThat(top.matchup()).isEqualTo("a tough matchup for quarterbacks");
+            assertThat(top.quoted()).isEqualTo("🔴 <b>1st</b> against QBs");
         });
         assertThat(facts.asked()).isNull();
     }
@@ -88,7 +90,7 @@ class LeagueRankToolScenarioTest extends WireSeamTest {
                 .facts();
 
         assertThat(love.asked().rank()).isEqualTo("1st");
-        assertThat(love.asked().matchup()).startsWith("red");
+        assertThat(love.asked().matchup()).isEqualTo("bad news for his fantasy output");
         assertThat(rush.asked().rank()).isEqualTo("4th");
         assertThat(rush.asked().quoted()).isEqualTo("4th in pressured rate, on 46 dropbacks");
     }
@@ -128,6 +130,6 @@ class LeagueRankToolScenarioTest extends WireSeamTest {
 
         llm.verify(1, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
                 .withRequestBody(containing("1st from the bottom"))
-                .withRequestBody(containing("green: an easy matchup for running backs")));
+                .withRequestBody(containing("a tough matchup for running backs")));
     }
 }

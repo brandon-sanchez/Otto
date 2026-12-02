@@ -71,6 +71,34 @@ public final class Citations {
     }
 
     /**
+     * Returns the evidence id a cited id names. An id that matches no
+     * item exactly names the one item whose id continues it after a
+     * hyphen, so "news-10005" reads as "news-10005-1" when that is the
+     * only such item. Any other id comes back unchanged, including one
+     * that could continue into several items, so the check still
+     * rejects it.
+     */
+    public static String resolve(String cited, EvidenceBundle bundle) {
+        Set<String> ids = ids(bundle);
+        if (ids.contains(cited)) {
+            return cited;
+        }
+        List<String> continued = ids.stream()
+                .filter(id -> id.startsWith(cited + "-"))
+                .toList();
+        return continued.size() == 1 ? continued.getFirst() : cited;
+    }
+
+    /** Returns the claims with every citation list taken out of their text. */
+    public static List<AdviceAnswer.Claim> strip(List<AdviceAnswer.Claim> claims,
+            EvidenceBundle bundle) {
+        return claims.stream()
+                .map(claim -> new AdviceAnswer.Claim(strip(claim.text(), bundle).text(),
+                        claim.evidence()))
+                .toList();
+    }
+
+    /**
      * Returns the evidence ids the text still writes out, such as
      * "usage-12499" in the middle of a sentence. An id that is also an
      * everyday word, such as "roster", is never counted.

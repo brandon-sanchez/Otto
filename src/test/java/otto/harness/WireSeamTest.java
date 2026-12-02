@@ -25,6 +25,8 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import otto.advice.FriendVoice;
+import otto.advice.MatchupWording;
 import otto.format.TelegramHtml;
 import otto.storage.OttoJson;
 
@@ -59,12 +61,17 @@ public abstract class WireSeamTest {
     /** Every message body sent to Telegram during one test, before any reset. */
     private static final List<String> sentBodies = new CopyOnWriteArrayList<>();
 
+    /** Every request body sent to the model during one test, before any reset. */
+    private static final List<String> modelRequests = new CopyOnWriteArrayList<>();
+
     static {
         telegram.addMockServiceRequestListener((request, response) -> {
             if (request.getUrl().endsWith("/sendMessage")) {
                 sentBodies.add(request.getBodyAsString());
             }
         });
+        llm.addMockServiceRequestListener((request, response) ->
+                modelRequests.add(request.getBodyAsString()));
     }
 
     private static WireMockServer newServer() {
@@ -106,6 +113,10 @@ public abstract class WireSeamTest {
     @Autowired
     protected MutableClock clock;
 
+    /** Every message sent to the operator, never to the user. */
+    @Autowired
+    protected RecordingOperatorAlerts operator;
+
     @Autowired
     private otto.sleeper.SleeperCache sleeperCache;
 
@@ -115,7 +126,9 @@ public abstract class WireSeamTest {
     /**
      * Holds every scenario to what the user sees in Telegram: no literal
      * Markdown marks, no formatting tag shown as text, and HTML that Telegram parses,
-     * with only supported tags, each closed inside its own message.
+     * with only supported tags, each closed inside its own message. A matchup
+     * is said in words, never as a colour, and a defense rank carries its dot.
+     * A broken data source is the operator's news, so no message names one.
      */
     @AfterEach
     void everySentMessageIsCleanTelegramHtml() throws IOException {
@@ -125,6 +138,12 @@ public abstract class WireSeamTest {
                 String text = message.path("text").asText();
                 assertThat(text).as("a sent message")
                         .doesNotContain("**");
+                assertThat(MatchupWording.failures(text))
+                        .as("a sent message's matchups, in words with every defense rank dotted: "
+                                + text)
+                        .isEmpty();
+                assertThat(text).as("a sent message, which never reports a data-source outage")
+                        .doesNotContain("sleeper:", "nflverse:", "I can't read");
                 if (message.path("parse_mode").asText().equals("HTML")) {
                     assertThat(TelegramHtml.normalize(text))
                             .as("a sent message as Telegram HTML").isEqualTo(text);
@@ -138,9 +157,40 @@ public abstract class WireSeamTest {
         }
     }
 
+    /**
+     * Holds every scenario to one analyst: each system message Otto
+     * sends a model opens with the shared persona, word for word, so no
+     * prompt speaks as someone else and the opening stays cacheable.
+     */
+    @AfterEach
+    void everySystemMessageOpensWithTheSharedPersona() throws IOException {
+        try {
+            for (String body : modelRequests) {
+                for (JsonNode message : OttoJson.MAPPER.readTree(body).path("messages")) {
+                    if (message.path("role").asText().equals("system")) {
+                        assertThat(message.path("content").asText())
+                                .as("a system message sent to the model")
+                                .startsWith(FriendVoice.PERSONA);
+                    }
+                }
+            }
+        } finally {
+            modelRequests.clear();
+        }
+    }
+
+    /** Asserts the operator heard that a data source is down, in words holding every fragment. */
+    protected void assertOperatorToldOfOutage(String... fragments) {
+        assertThat(operator.sent()).anySatisfy(sent -> {
+            assertThat(sent.subject()).isEqualTo("Otto: a data source is down");
+            assertThat(sent.body()).contains(fragments);
+        });
+    }
+
     @BeforeEach
     void resetSeam() throws IOException {
         sentBodies.clear();
+        modelRequests.clear();
         sleeper.resetAll();
         telegram.resetAll();
         llm.resetAll();
@@ -148,6 +198,7 @@ public abstract class WireSeamTest {
         teamSites.resetAll();
         fantasyCalc.resetAll();
         clock.set(TEST_START);
+        operator.reset();
         sleeperCache.clear();
         breakers.reset();
         wipe(storageDir);
@@ -177,6 +228,12 @@ public abstract class WireSeamTest {
         @Primary
         MutableClock mutableClock() {
             return new MutableClock(TEST_START, ZoneId.of("America/Los_Angeles"));
+        }
+
+        @Bean
+        @Primary
+        RecordingOperatorAlerts recordingOperatorAlerts() {
+            return new RecordingOperatorAlerts();
         }
     }
 }

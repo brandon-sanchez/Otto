@@ -37,9 +37,8 @@ import otto.storage.OttoJson;
 @Component
 public class AdviceWriter {
 
-    private static final String GROUNDING = """
-            You are Otto, a fantasy football assistant texting your one user about
-            their lineup and roster, the way a knowledgeable friend would.
+    private static final String GROUNDING = FriendVoice.PERSONA + """
+            You are writing to the user about their lineup and roster.
 
             The user message is an evidence bundle as JSON. State facts only from the
             evidence bundle: never from memory, never invented. Every number you write
@@ -48,17 +47,23 @@ public class AdviceWriter {
 
             Decide what the user should do. Choose one of "legalMoves", or no change
             when "noChangeAllowed" is true. Put the recommendation on the first line,
-            in bold, such as <b>Start one player over another</b>. Then give the
-            reason that matters most in one short line, and at most one more short
+            in bold, such as <b>Start one player over another</b>. Leave a blank
+            line, then give the main reason in one short line and at most one more short
             line for what is uncertain or what would change the call.
 
             """;
 
     private static final String PLAYER_DECISION = """
             Also decide what to do with the player the decision is about: choose
-            exactly one of "rosterPlans" by its "id", lead with it in bold, and explain
+            exactly one of "rosterPlans" by its "id", lead with it in bold, written in
+            plain words and never as its id, and explain
             it in two or three short lines that connect his news, the league's format
-            and rules, and the roster. Name every player the plan drops or adds. Weigh the
+            and rules, and the roster. Focus on what the news changes for the user's
+            roster or lineup. Mention the status again only when the label itself matters,
+            such as when a team says he is Out but Sleeper still shows Questionable. Name every
+            player the plan drops or adds. Name another player only when the advice
+            recommends a lineup move or roster plan that involves him, and never compare
+            the player with anyone the advice leaves where he is. Weigh the
             league's format: redraft is about this season, dynasty and keeper leagues
             also value the seasons after it. A missing projection or report is
             unknown, never zero. When "unknowns" lists evidence ids, the decision
@@ -81,7 +86,7 @@ public class AdviceWriter {
     private static final String ANSWER_FIELDS = String.join(",\n",
             "  \"message\": \"the text the user receives\"",
             "  \"move\": {\"start\": \"<playerId>\", \"bench\": \"<playerId or null>\", "
-                    + "\"slot\": \"<slot>\"}",
+                    + "\"slot\": \"<slot, copied exactly from legalMoves>\"}",
             "  \"players\": [\"<playerId of every player the message names>\"]",
             "  \"claims\": [{\"text\": \"<one factual statement>\", "
                     + "\"evidence\": [\"<evidence id>\"]}]",

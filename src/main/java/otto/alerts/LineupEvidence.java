@@ -20,6 +20,7 @@ import otto.advice.RosterPlan;
 import otto.check.WeekFacts;
 import otto.decisions.RosterPlans;
 import otto.directory.PlayerHealth;
+import otto.format.TelegramHtml;
 import otto.lineup.Slot;
 import otto.matchup.MatchupFacts;
 import otto.snapshot.RosterSnapshot;
@@ -28,6 +29,13 @@ final class LineupEvidence {
 
     static final int PREGAME_MAX_LENGTH = 280;
     static final int MAX_LENGTH = 600;
+
+    /**
+     * The longest advice on a Questionable or Doubtful player: what his
+     * news says about his chance to play and a reminder to check before
+     * kickoff, in two or three short lines.
+     */
+    static final int UNCERTAIN_MAX_LENGTH = 280;
 
     private static final int MINUTE_ROUNDING = 5;
     private static final String EMPTY_STARTER = "0";
@@ -112,14 +120,14 @@ final class LineupEvidence {
         problem.put("slot", slot.name());
         builder.addProblem(problem);
         List<LineupMove> moves = builder.legalStarts(slotIndex);
-        String fact = playerId == null
-                ? "Your %s slot is empty.".formatted(slot.name())
+        String why = playerId == null
+                ? "it is empty"
                 : PlayerHealth.valueOf(candidate.facts().getOrDefault("playerHealth",
                                 PlayerHealth.ACTIVE.name())).rulesOutPlaying()
-                        ? "%s is %s and cannot play, but he is in your %s slot.".formatted(
-                                builder.name(playerId), builder.designation(playerId), slot.name())
-                        : "%s is on bye this week, but he is in your %s slot.".formatted(
-                                builder.name(playerId), slot.name());
+                        ? "%s is %s".formatted(TelegramHtml.escape(builder.name(playerId)),
+                                builder.designation(playerId))
+                        : "%s is on bye".formatted(TelegramHtml.escape(builder.name(playerId)));
+        String fact = fillSlot(slot) + ": " + why + ".";
         return builder.draft("Advise how to fill this starting slot, which scores zero as set.",
                 moves, moves.isEmpty(), kickoff, Optional.of(fact), false);
     }
@@ -134,8 +142,8 @@ final class LineupEvidence {
         problem.put("problem", "a starter has an uncertain designation as his game nears");
         problem.put("slot", slot.name());
         builder.addProblem(problem);
-        String fact = "%s is still %s in your %s slot.".formatted(
-                builder.name(playerId), builder.designation(playerId), slot.name());
+        String fact = "%s in your %s slot.".formatted(TelegramHtml.bold("%s is still %s"
+                .formatted(builder.name(playerId), builder.designation(playerId))), slot.label());
         return builder.draft("Advise whether to keep this starter in or replace him.",
                 builder.legalStarts(slotIndex), true, kickoff, Optional.of(fact),
                 false);
@@ -148,8 +156,7 @@ final class LineupEvidence {
                 moves, noChangeAllowed, kickoffPhrase,
                 kickoffPhrase.isPresent() ? PREGAME_MAX_LENGTH : MAX_LENGTH, Optional.empty(),
                 List.of(), List.of());
-        Optional<String> urgentFacts = fact.map(text -> text + " " + bestOption(moves)
-                + kickoffPhrase.map(phrase -> " His " + phrase + ".").orElse(""));
+        Optional<String> urgentFacts = fact.map(text -> text + "\n" + bestOption(moves));
         return new Draft(bundle, urgentFacts, holdStaysSilent, Map.copyOf(reasons));
     }
 
@@ -162,8 +169,19 @@ final class LineupEvidence {
     Draft decisionDraft(String task, List<LineupMove> moves, boolean noChangeAllowed,
             List<RosterPlan> plans, List<String> unknowns, Optional<String> urgentFacts,
             boolean holdStaysSilent) {
+        return decisionDraft(task, moves, noChangeAllowed, plans, unknowns, urgentFacts,
+                holdStaysSilent, MAX_LENGTH);
+    }
+
+    /**
+     * As {@link #decisionDraft(String, List, boolean, List, List, Optional, boolean)}, with
+     * the longest message allowed, in characters.
+     */
+    Draft decisionDraft(String task, List<LineupMove> moves, boolean noChangeAllowed,
+            List<RosterPlan> plans, List<String> unknowns, Optional<String> urgentFacts,
+            boolean holdStaysSilent, int maxLength) {
         EvidenceBundle bundle = new EvidenceBundle(task, evidence, List.copyOf(players.values()),
-                moves, noChangeAllowed, Optional.empty(), MAX_LENGTH, Optional.empty(), plans,
+                moves, noChangeAllowed, Optional.empty(), maxLength, Optional.empty(), plans,
                 unknowns);
         return new Draft(bundle, urgentFacts, holdStaysSilent, Map.copyOf(reasons));
     }
@@ -206,22 +224,28 @@ final class LineupEvidence {
                         .thenComparing(Comparator.naturalOrder()))
                 .forEach(playerId -> {
                     addPlayer(playerId, "playable bench option for the %s slot"
-                            .formatted(slot.name()), !moves.isEmpty());
+                            .formatted(slot.label()), !moves.isEmpty());
                     moves.add(new LineupMove(playerId, bench, slot.name()));
                 });
         return moves;
     }
 
+    /**
+     * Returns the fallback's line on the slot's best playable bench
+     * option and his projection, the first of {@code moves}.
+     */
     String bestOption(List<LineupMove> moves) {
         if (moves.isEmpty()) {
-            return "No playable bench player fits that slot.";
+            return "No playable bench player fits it.";
         }
         String best = moves.getFirst().start();
-        return projection(best)
-                .map(points -> "%s is your best playable bench option there, projected %s points."
-                        .formatted(name(best), points))
-                .orElseGet(() -> "%s is your best playable bench option there; he has no "
-                        .formatted(name(best)) + "projection.");
+        return "Best bench option: %s, %s.".formatted(TelegramHtml.escape(name(best)),
+                projection(best).map(points -> "projected " + points)
+                        .orElse("with no projection"));
+    }
+
+    static String fillSlot(Slot slot) {
+        return TelegramHtml.bold("Fill your %s slot".formatted(slot.label()));
     }
 
     void addPlayer(String playerId, String reason) {
@@ -288,7 +312,7 @@ final class LineupEvidence {
     private String lineupRole(String playerId) {
         int index = roster.starters().indexOf(playerId);
         if (index >= 0 && index < week.startingSlots().size()) {
-            return "starting in the %s slot".formatted(week.startingSlots().get(index).name());
+            return "starting in the %s slot".formatted(week.startingSlots().get(index).label());
         }
         if (roster.reserve().contains(playerId)) {
             return "on IR";

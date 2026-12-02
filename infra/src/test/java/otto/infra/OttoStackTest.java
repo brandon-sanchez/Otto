@@ -576,6 +576,38 @@ class OttoStackTest {
     }
 
     @Test
+    void bothAppFunctionsEmailOutagesThroughTheAlarmTopicAndPublishNowhereElse() {
+        assertThat(template.findResources("AWS::SNS::Topic")).as("the one alarm topic").hasSize(1);
+        Map<String, String> topicRef =
+                Map.of("Ref", template.findResources("AWS::SNS::Topic").keySet().iterator().next());
+        List.of("otto.aws.ScheduledHandler", "otto.aws.WebhookHandler").forEach(handler ->
+                template.hasResourceProperties("AWS::Lambda::Function", Match.objectLike(Map.of(
+                        "Handler", handler,
+                        "Environment", Match.objectLike(Map.of(
+                                "Variables", Match.objectLike(Map.of(
+                                        "OTTO_ALARM_TOPIC", topicRef))))))));
+
+        List<Map<?, ?>> publishes = new ArrayList<>();
+        for (Map<String, Object> policy : template.findResources("AWS::IAM::Policy").values()) {
+            Map<?, ?> properties = (Map<?, ?>) policy.get("Properties");
+            Map<?, ?> document = (Map<?, ?>) properties.get("PolicyDocument");
+            for (Object entry : (List<?>) document.get("Statement")) {
+                Map<?, ?> statement = (Map<?, ?>) entry;
+                if (String.valueOf(statement.get("Action")).contains("sns:")) {
+                    publishes.add(statement);
+                }
+            }
+        }
+        assertThat(publishes)
+                .as("one grant each: the scheduled function and the webhook")
+                .hasSize(2)
+                .allSatisfy(statement -> {
+                    assertThat(statement.get("Action")).isEqualTo("sns:Publish");
+                    assertThat(statement.get("Resource")).isEqualTo(topicRef);
+                });
+    }
+
+    @Test
     void aMonthOfThisIsCappedAtTwentyDollars() {
         template.hasResourceProperties("AWS::Budgets::Budget", Match.objectLike(Map.of(
                 "Budget", Match.objectLike(Map.of(

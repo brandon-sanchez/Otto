@@ -13,6 +13,7 @@ import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
+import otto.advice.Ordinal;
 import otto.buysell.Assessment;
 import otto.buysell.BuySellReader;
 import otto.directory.DirectoryPlayer;
@@ -20,6 +21,7 @@ import otto.directory.PlayerDirectory;
 import otto.directory.PlayerDirectoryStore;
 import otto.habits.HabitLean;
 import otto.league.LeagueWeek;
+import otto.matchup.Position;
 import otto.market.MarketValuation;
 import otto.matchup.MatchupSourcesFactory;
 import otto.nflverse.NflverseStore;
@@ -117,8 +119,10 @@ public class TradeOffers {
      *        a 2-for-1 for an upgrade and a 1-for-2 for depth
      * @param lean how his costly habits tilt the search: depth at the
      *        positions it names is sought as a need
+     * @param target the starting position to upgrade, when the user names one
      */
-    public record Request(int count, int skip, Optional<TradeShape> shape, HabitLean lean) {
+    public record Request(int count, int skip, Optional<TradeShape> shape, HabitLean lean,
+            Optional<Position> target) {
 
         public Request {
             if (count < 1 || skip < 0) {
@@ -129,6 +133,10 @@ public class TradeOffers {
         /** A request with no tilt from his habits. */
         public Request(int count, int skip, Optional<TradeShape> shape) {
             this(count, skip, shape, HabitLean.NONE);
+        }
+
+        public Request(int count, int skip, Optional<TradeShape> shape, HabitLean lean) {
+            this(count, skip, shape, lean, Optional.empty());
         }
     }
 
@@ -176,8 +184,11 @@ public class TradeOffers {
         LeagueProfile profile = profiler.profile(league, basis.shape(), perGame);
         TeamProfile user = profile.user().orElseThrow();
         OfferSearch.League read = read(league, mine, user, basis, perGame, now);
-        OfferSearch.Needs needs = OfferSearch.needs(user, profile.teams().size(),
-                request.lean().depthAt());
+        Optional<String> target = request.target().map(Position::name);
+        OfferSearch.Needs needs = target.map(position ->
+                        new OfferSearch.Needs(List.of(position), List.of()))
+                .orElseGet(() -> OfferSearch.needs(user, profile.teams().size(),
+                        request.lean().depthAt()));
         List<OfferSearch.Asset> spare = OfferSearch.assets(read, mine);
         List<OfferSearch.Candidate> candidates = new ArrayList<>();
         for (RosterSnapshot partner : league.rosters()) {
@@ -186,8 +197,11 @@ public class TradeOffers {
             }
             List<OfferSearch.Asset> theirs = OfferSearch.assets(read, partner);
             candidates.addAll(request.shape()
-                    .map(shape -> OfferSearch.asked(read, needs, shape, partner, spare, theirs))
-                    .orElseGet(() -> OfferSearch.defaults(read, needs, partner, spare, theirs)));
+                    .map(shape -> OfferSearch.asked(read, needs, shape, partner, spare, theirs,
+                            target))
+                    .orElseGet(() -> OfferSearch.defaults(read, needs, partner, spare,
+                            theirs.stream().filter(asset -> target.isEmpty()
+                                    || asset.position().equals(target)).toList())));
         }
         candidates.sort(Comparator.comparing((OfferSearch.Candidate candidate) ->
                         !candidate.marketFair())
@@ -418,8 +432,39 @@ public class TradeOffers {
                     .map(acceptance -> new Judged(new Offer(partner.manager(),
                             partner.rosterId(), candidate.kind(), candidate.shape(),
                             candidate.need(), described(candidate.gets()),
-                            described(candidate.gives()), priced, acceptance.reasons(),
-                            direction, Optional.empty()), acceptance));
+                            described(candidate.gives()), priced, helpsYou(candidate, priced),
+                            acceptance.reasons(), direction, Optional.empty()), acceptance));
+        }
+
+        /**
+         * Says how the trade helps the user: where the position it
+         * targets ranks in the league today, and what it does to the
+         * starting lineup over the weeks left. Only an upgrade or depth
+         * offer names its position, because only those are built to
+         * fix one; a shape the user asked for may land anywhere.
+         */
+        private List<String> helpsYou(OfferSearch.Candidate candidate, PricedTrade priced) {
+            List<String> helps = new ArrayList<>();
+            candidate.need()
+                    .filter(position -> candidate.kind() != Offer.Kind.ASKED)
+                    .flatMap(position -> profile.teams().stream()
+                            .filter(team -> team.rosterId() == mine.rosterId())
+                            .findFirst()
+                            .flatMap(team -> team.at(position)))
+                    .map(need -> candidate.kind() == Offer.Kind.DEPTH
+                            ? "Your %s depth ranks %s in the league, and this adds to it"
+                                    .formatted(need.position(), Ordinal.standing(
+                                            need.depthRank(), need.teams()))
+                            : "Your %s starters rank %s in the league, and this upgrades them"
+                                    .formatted(need.position(), Ordinal.standing(
+                                            need.starterRank(), need.teams())))
+                    .ifPresent(helps::add);
+            double lineup = Double.parseDouble(priced.yours().startersDelta());
+            if (lineup > 0) {
+                helps.add("Your starting lineup gains %s points over %s".formatted(
+                        priced.yours().startersDelta(), priced.restOfSeasonWeeks()));
+            }
+            return helps;
         }
     }
 

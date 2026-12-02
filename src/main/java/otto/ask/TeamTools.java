@@ -35,6 +35,7 @@ public class TeamTools {
         this.clock = clock;
     }
 
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
     @Tool(name = "get_standings", description = """
             The league table: every team with its record, points for and
             against, in seed order, and where the user sits. Call this
@@ -44,15 +45,17 @@ public class TeamTools {
                 week -> ToolAnswer.of(league.standings(week)));
     }
 
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
     @Tool(name = "analyze_playoff_race", description = """
             What each team still needs: who has clinched a playoff place,
-            who is out, and how many of his remaining games the user must
+            who is out, and how many of their remaining games the user must
             win to be certain of a seed. Call this for playoff, clinch,
             elimination and "what do I need" questions.""")
     public ToolAnswer<LeagueAnalysis.PlayoffRace> analyzePlayoffRace() {
         return ToolAnswer.from(loader.leagueWeek(), league::playoffRace);
     }
 
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
     @Tool(name = "get_team_roster", description = """
             Any league mate's team: the lineup they have set with
             projections, their bench, IR and taxi sections, and where they are deep or short
@@ -65,45 +68,51 @@ public class TeamTools {
                 roster -> league.teamRoster(week, roster, clock.instant())));
     }
 
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
     @Tool(name = "review_habits", description = """
-            How the user manages his team, measured from his own results
-            this season: points left on his bench, how following or
+            How the user manages their team, measured from their own results
+            this season: points left on the bench, how following or
             overriding Otto's start/sit and waiver calls turned out,
             chasing last week's big game, starting Questionable players,
-            favouring one NFL team, and his waiver, FAAB and trade
-            activity. It reports only the habits that cost him points.
-            Call this only when he asks about his habits, his mistakes
-            or how he can improve as a manager, and never bring habits up
-            otherwise. Its message is already written and fact-checked:
-            send it exactly as it is, adding nothing.""")
+            favouring one NFL team, and their waiver, FAAB and trade
+            activity. It reports only the habits that cost the user points.
+            Call this only when the user asks about themselves as a manager, for
+            "what are my habits", "what mistakes am I making", "how can
+            I improve?" and "how do I get better at this", and never
+            bring habits up otherwise. Its message is already written and
+            fact-checked: send it exactly as it is, adding nothing.""")
     public ToolAnswer<HabitService.Answer.Written> reviewHabits(ToolContext context) {
         return CheckedAnswers.of(context).offer(habitsAnswer(),
                 HabitService.Answer.Written::message);
     }
 
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
     @Tool(name = "get_team_weaknesses", description = """
             Where the user's team is strong, thin or in surplus, position
-            by position against every team in his league, bench and depth
-            included, with his team's direction, how high its big weeks
+            by position against every team in the user's league, bench and depth
+            included, with the team's direction, how high its big weeks
             reach and up to three waiver or trade moves, already written
             and fact-checked. Send
-            its message word for word. Call this only when he asks, for
-            "what are my team's weaknesses", "how can I improve my team"
-            and "where is my roster thin".""")
+            its message word for word. Call this only when the user asks about
+            their team or roster, for "what are my team's weaknesses", "how
+            can I improve my team" and "where is my roster thin". "How
+            can I improve?" with no team or roster named asks about the user
+            as a manager: call review_habits for it instead.""")
     public ToolAnswer<TeamWeaknesses.Answer> getTeamWeaknesses(
             @ToolParam(required = false, description = """
-                    The league he named, or his words such as "all of
-                    them" when he asks about every league. Leave it out
-                    when he named none.""")
+                    The league the user named, or the user's words such as "all of
+                    them" when the user asks about every league. Leave it out
+                    when the user named none.""")
             String league, ToolContext context) {
         CheckedAnswers checked = CheckedAnswers.of(context);
         return checked.offer(weaknesses.answer(league, clock.instant(), checked.delivery()),
                 TeamWeaknesses.Answer::message);
     }
 
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
     @Tool(name = "get_team_directions", description = """
             Every team in the user's league labelled contending, in the
-            middle or rebuilding, his own included, each with a one-line
+            middle or rebuilding, the user's own included, each with a one-line
             reason from its market value, record and points, already
             written and fact-checked. Send its message word for word.
             Call this for "who's contending in my league?", "who is
@@ -114,14 +123,15 @@ public class TeamTools {
                 TeamDirectionAnswers.Answer::message);
     }
 
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
     @Tool(name = "manage_team_direction", description = """
-            The direction the user gives his own team: contending, middle
-            or rebuilding. Otto uses his choice in place of the label it
-            measures until he changes or clears it. In a dynasty league
-            Otto never treats him as rebuilding until he says so. Call
-            this with set when he says which way his team is headed,
+            The direction the user gives their own team: contending, middle
+            or rebuilding. Otto uses the user's choice in place of the label it
+            measures until the user changes or clears it. In a dynasty league
+            Otto never treats the user as rebuilding until the user says so. Call
+            this with set when the user says which way their team is headed,
             such as "we're rebuilding" or "yes, I'm rebuilding", and
-            with clear when he asks Otto to judge it again itself.""")
+            with clear when the user asks Otto to judge it again itself.""")
     public ToolAnswer<TeamDirectionAnswers.Changed> manageTeamDirection(
             @ToolParam(description = "set or clear")
             String action,

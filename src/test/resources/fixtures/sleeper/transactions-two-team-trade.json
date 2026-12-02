@@ -1,0 +1,36 @@
+[
+  {
+    "type": "trade",
+    "transaction_id": "1220000000000000001",
+    "status": "complete",
+    "status_updated": 1795541400000,
+    "created": 1795541400000,
+    "roster_ids": [
+      1,
+      2
+    ],
+    "consenter_ids": [
+      1,
+      2
+    ],
+    "adds": {
+      "91005": 1,
+      "6813": 2
+    },
+    "drops": {
+      "91005": 2,
+      "6813": 1
+    },
+    "draft_picks": [
+      {
+        "season": "2027",
+        "round": 1,
+        "roster_id": 1,
+        "previous_owner_id": 1,
+        "owner_id": 2,
+        "league_id": null
+      }
+    ],
+    "waiver_budget": []
+  }
+]
