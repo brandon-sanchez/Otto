@@ -2,9 +2,11 @@ package otto.matchup;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 import otto.advice.Ordinal;
+import otto.format.Dot;
 
 /**
  * The words every ranked fact is written in, shared by the matchup
@@ -80,30 +82,50 @@ public final class RankWords {
                 stat.label(), stat.direction() == Direction.HIGHER_IS_BETTER ? "better" : "worse");
     }
 
-    /** Returns a rank's tone for the fantasy player, such as "red: a hard matchup for tight ends". */
-    public static String tone(RankedStat stat, Position position, Tone tone) {
-        if (stat instanceof ScheduleStat) {
-            return switch (tone) {
-                case RED -> "red: a hard remaining schedule for %s".formatted(position.plural());
-                case GREEN -> "green: an easy remaining schedule for %s"
-                        .formatted(position.plural());
-                case NEUTRAL -> "neutral: neither a hard nor an easy remaining schedule for %s"
-                        .formatted(position.plural());
+    /**
+     * Returns what a rank means for the fantasy player, in words and never
+     * as a colour. A defense or remaining schedule reads as how tough it
+     * is, in the word that goes with its {@link Dot#matchup} dot, such as
+     * "a tough matchup for tight ends"; a player's own stat reads as good
+     * or bad news for his fantasy output.
+     */
+    public static String matchup(Ranking ranking, Ranking.Placement placement) {
+        String plural = ranking.position().plural();
+        return switch (ranking.stat()) {
+            case DefenseStat _ -> "%s matchup for %s".formatted(
+                    toughness(placement.rank()), plural);
+            case ScheduleStat _ -> "%s remaining schedule for %s".formatted(
+                    toughness(placement.rank()), plural);
+            case PlayerStat _ -> switch (ranking.tone(placement)) {
+                case BAD -> "bad news for his fantasy output";
+                case GOOD -> "good news for his fantasy output";
+                case NEUTRAL -> "the middle of his position";
             };
-        }
-        if (stat instanceof DefenseStat) {
-            return switch (tone) {
-                case RED -> "red: a hard matchup for %s".formatted(position.plural());
-                case GREEN -> "green: an easy matchup for %s".formatted(position.plural());
-                case NEUTRAL -> "neutral: neither a hard nor an easy matchup for %s"
-                        .formatted(position.plural());
-            };
-        }
-        return switch (tone) {
-            case RED -> "red: bad news for his fantasy output";
-            case GREEN -> "green: good news for his fantasy output";
-            case NEUTRAL -> "neutral: the middle of his position";
         };
+    }
+
+    /**
+     * Returns a defense's or remaining schedule's rank as every message
+     * shows it, its matchup dot first and the rank bold: "🔴 <b>1st</b>
+     * against WRs", or "🟢 <b>27th</b> hardest remaining schedule for
+     * WRs". Empty for a player's own stat, whose rank reads as
+     * {@link #placed}.
+     */
+    public static Optional<String> matchupLine(Ranking ranking, Ranking.Placement placement) {
+        String group = group(Set.of(ranking.position()));
+        String rank = "%s <b>%s</b>".formatted(Dot.matchup(placement.rank()).emoji(),
+                Ordinal.of(placement.rank()));
+        return switch (ranking.stat()) {
+            case DefenseStat _ -> Optional.of("%s against %s".formatted(rank, group));
+            case ScheduleStat _ -> Optional.of(
+                    "%s hardest remaining schedule for %s".formatted(rank, group));
+            case PlayerStat _ -> Optional.empty();
+        };
+    }
+
+    private static String toughness(int rank) {
+        String word = Dot.matchupWord(rank);
+        return (word.equals("easy") || word.equals("OK") ? "an " : "a ") + word;
     }
 
     /**

@@ -97,12 +97,12 @@ class TradeIdeasScenarioTest extends WireSeamTest {
 
     private static final String PLAYOFF_WEEKS = "GridironGoblin is contending, and Justin "
             + "Jefferson gets a soft playoff run, facing CHI, DET and GB in weeks 15 to 17, "
-            + "defenses that rank 25th of 32, 30th of 32 and 22nd of 32 against wide "
+            + "defenses that rank 🟢 25th of 32, 🟢 30th of 32 and 🟡 22nd of 32 against wide "
             + "receivers";
 
     private static final String CHECKED_WITH_PLAYOFF_WEEKS = CHECKED + " GridironGoblin is "
             + "contending, and Justin Jefferson gets a soft playoff run, facing CHI, DET and "
-            + "GB in weeks 15 to 17, defenses that rank 25th of 32, 30th of 32 and 22nd of 32 "
+            + "GB in weeks 15 to 17, defenses that rank 🟢 25th of 32, 🟢 30th of 32 and 🟡 22nd of 32 "
             + "against wide receivers.";
 
     private static final String CLOSED = "Trades are closed for the season, so the waiver "

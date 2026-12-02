@@ -26,6 +26,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import otto.advice.FriendVoice;
+import otto.advice.MatchupWording;
 import otto.format.TelegramHtml;
 import otto.storage.OttoJson;
 
@@ -121,7 +122,8 @@ public abstract class WireSeamTest {
     /**
      * Holds every scenario to what the user sees in Telegram: no literal
      * Markdown marks, no formatting tag shown as text, and HTML that Telegram parses,
-     * with only supported tags, each closed inside its own message.
+     * with only supported tags, each closed inside its own message. A matchup
+     * is said in words, never as a colour, and a defense rank carries its dot.
      */
     @AfterEach
     void everySentMessageIsCleanTelegramHtml() throws IOException {
@@ -131,6 +133,10 @@ public abstract class WireSeamTest {
                 String text = message.path("text").asText();
                 assertThat(text).as("a sent message")
                         .doesNotContain("**");
+                assertThat(MatchupWording.failures(text))
+                        .as("a sent message's matchups, in words with every defense rank dotted: "
+                                + text)
+                        .isEmpty();
                 if (message.path("parse_mode").asText().equals("HTML")) {
                     assertThat(TelegramHtml.normalize(text))
                             .as("a sent message as Telegram HTML").isEqualTo(text);
