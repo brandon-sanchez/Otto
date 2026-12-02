@@ -168,7 +168,7 @@ public class LeagueActivityDetector {
         facts.put("moves", swap);
         facts.put("userInvolved", String.valueOf(userInvolved));
         return new AlertCandidate(
-                AlertCandidate.Source.TRADE,
+                AlertCandidate.Source.COMMISSIONER_EDIT,
                 "%s:%s".formatted(DiffKind.COMMISSIONER.fact(), transactionId),
                 null,
                 "",

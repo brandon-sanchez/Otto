@@ -238,6 +238,27 @@ class TradeAlertScenarioTest extends WireSeamTest {
                         + "the trade favors");
     }
 
+    /** The market prices no FAAB, so a trade for money is listed in full and called by no one. */
+    @Test
+    void faabInATradeIsListedAndNoWinnerIsCalled() {
+        week12League("sleeper/league-dynasty.json");
+
+        checkAfter("sleeper/rosters-after-faab-trade.json",
+                "sleeper/transactions-faab-trade.json");
+
+        assertThat(sentTexts()).containsExactly("""
+                🔁 <b>Trade Alert</b>
+
+                <b>SenorMustache</b> receives:
+                • QB Depth 05
+
+                <b>GridironGoblin</b> receives:
+                • $40 FAAB
+
+                Trade calculator has no value for $40 FAAB, so it can't say who the trade \
+                favors""");
+    }
+
     @Test
     void aMutedTradeClassStaysQuiet() {
         week12League("sleeper/league-dynasty.json");

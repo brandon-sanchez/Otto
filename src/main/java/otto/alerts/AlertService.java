@@ -19,7 +19,6 @@ import org.springframework.stereotype.Component;
 import otto.check.WeekFacts;
 import otto.delivery.AlertDeliveryOutbox;
 import otto.directory.PlayerHealth;
-import otto.events.DiffKind;
 import otto.events.Event;
 import otto.events.EventLog;
 import otto.events.EventType;
@@ -262,7 +261,7 @@ public class AlertService {
             case LEGALITY, EDGE -> games.locked(candidate.team(), now);
             // Who may hold a player at all is not a lineup slot, and no
             // kickoff settles it.
-            case TRADE, DROP, WATCHLIST -> false;
+            case TRADE, COMMISSIONER_EDIT, DROP, WATCHLIST -> false;
         };
     }
 
@@ -373,7 +372,7 @@ public class AlertService {
                 candidate -> candidate.source() == AlertCandidate.Source.ROLE_SLIP)) {
             return Route.ROLE_SLIP;
         }
-        if (primary.key().startsWith(DiffKind.TRADE.fact() + ":")) {
+        if (primary.source() == AlertCandidate.Source.TRADE) {
             return Route.TRADE;
         }
         return LINEUP_PROBLEMS.contains(primary.source()) ? Route.LINEUP_PROBLEM : Route.PHRASED;

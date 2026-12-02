@@ -2,6 +2,7 @@ package otto.trade;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import otto.market.DraftPick;
 
@@ -22,7 +23,7 @@ public record LeagueTrade(List<String> managers, List<Move> moves) {
     }
 
     /** One thing a trade moved. */
-    public sealed interface Piece permits Player, Pick {
+    public sealed interface Piece permits Player, Pick, Faab {
 
         /** Returns the piece as a message names it. */
         String name();
@@ -54,8 +55,32 @@ public record LeagueTrade(List<String> managers, List<Move> moves) {
         }
     }
 
+    /**
+     * Free agent bidding money the trade moved. The market prices no FAAB,
+     * so a trade that moves it is one a trade calculator can't call.
+     *
+     * @param amount the dollars, in the league's own budget
+     */
+    public record Faab(int amount) implements Piece {
+
+        /** Returns the money as a manager says it, such as "$40 FAAB". */
+        @Override
+        public String name() {
+            return "$%d FAAB".formatted(amount);
+        }
+    }
+
     /** One piece, sent by one manager to another. */
     public record Move(Piece piece, String from, String to) {
+    }
+
+    /** Returns every player the trade moved, in the order it lists them. */
+    public List<Player> players() {
+        return moves.stream()
+                .map(Move::piece)
+                .flatMap(piece -> piece instanceof Player player
+                        ? Stream.of(player) : Stream.empty())
+                .toList();
     }
 
     /** Returns what the manager receives, in the order the trade lists it. */
@@ -73,6 +98,12 @@ public record LeagueTrade(List<String> managers, List<Move> moves) {
     /** Returns who sent the piece, empty when the trade didn't move it. */
     public Optional<String> sender(Piece piece) {
         return moves.stream().filter(move -> move.piece().equals(piece)).map(Move::from)
+                .findFirst();
+    }
+
+    /** Returns who received the piece, empty when the trade didn't move it. */
+    public Optional<String> receiver(Piece piece) {
+        return moves.stream().filter(move -> move.piece().equals(piece)).map(Move::to)
                 .findFirst();
     }
 }

@@ -111,11 +111,7 @@ class TradeReasoning {
      */
     Optional<String> explain(LeagueWeek league, LeagueTrade trade, String transactionId,
             Instant now) {
-        List<LeagueTrade.Player> players = trade.moves().stream()
-                .map(LeagueTrade.Move::piece)
-                .flatMap(piece -> piece instanceof LeagueTrade.Player player
-                        ? Stream.of(player) : Stream.empty())
-                .toList();
+        List<LeagueTrade.Player> players = trade.players();
         if (players.isEmpty()) {
             return Optional.empty();
         }
@@ -149,7 +145,7 @@ class TradeReasoning {
     /**
      * A player the trade moved who starts for the team that received him.
      *
-     * @param ahead of the players who started at his position for that
+     * @param aheadOf of the players who started at his position for that
      *        team before the trade, the ones who no longer do
      */
     private record Starting(LeagueTrade.Player player, String team, List<RatedPlayer> aheadOf) {
@@ -157,11 +153,7 @@ class TradeReasoning {
 
     private static Optional<Starting> starting(LeagueTrade trade, LeagueTrade.Player player,
             LeagueProfile after, LeagueProfile was) {
-        String team = trade.moves().stream()
-                .filter(move -> move.piece().equals(player))
-                .map(LeagueTrade.Move::to)
-                .findFirst()
-                .orElse("");
+        String team = trade.receiver(player).orElse("");
         Optional<TeamProfile> now = profileOf(after, team);
         if (now.isEmpty() || now.get().lineup().stream()
                 .noneMatch(rated -> rated.playerId().equals(player.playerId()))) {
@@ -228,8 +220,10 @@ class TradeReasoning {
 
     private static Optional<Map<String, String>> needs(String manager, String position,
             LeagueProfile after, LeagueProfile was) {
-        Optional<PositionProfile> now = profileOf(after, manager).flatMap(team -> team.at(position));
-        Optional<PositionProfile> then = profileOf(was, manager).flatMap(team -> team.at(position));
+        Optional<PositionProfile> now = profileOf(after, manager)
+                .flatMap(team -> team.at(position));
+        Optional<PositionProfile> then = profileOf(was, manager)
+                .flatMap(team -> team.at(position));
         if (now.isEmpty() || then.isEmpty()) {
             return Optional.empty();
         }
@@ -252,8 +246,7 @@ class TradeReasoning {
         facts.put("player", player.name());
         facts.put("position", player.position());
         trade.sender(player).ifPresent(from -> facts.put("from", from));
-        String to = trade.moves().stream().filter(move -> move.piece().equals(player))
-                .map(LeagueTrade.Move::to).findFirst().orElse("");
+        String to = trade.receiver(player).orElse("");
         facts.put("to", to);
         Optional.ofNullable(perGame.get(player.playerId())).ifPresent(points -> facts.put(
                 "pointsPerGame", "%s points a game the rest of the season".formatted(

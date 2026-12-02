@@ -119,18 +119,24 @@ public class TradeCalculator {
                 .orElseThrow());
     }
 
-    private static int total(List<LeagueTrade.Piece> pieces, Map<LeagueTrade.Piece, Integer> values) {
+    private static int total(List<LeagueTrade.Piece> pieces,
+            Map<LeagueTrade.Piece, Integer> values) {
         return pieces.stream().mapToInt(piece -> values.getOrDefault(piece, 0)).sum();
     }
 
     private Optional<Integer> quote(LeagueWeek league, LeagueTrade.Piece piece, Instant now) {
-        SourceResult<MarketQuote> quote = switch (piece) {
-            case LeagueTrade.Player player -> valuation.quote(league.league(), league.rosters(),
-                    new MarketValuation.Subject.Player(player.playerId(), player.name()), now);
-            case LeagueTrade.Pick pick -> picks.quoteIssuedTo(league,
+        return switch (piece) {
+            case LeagueTrade.Player player -> value(valuation.quote(league.league(),
+                    league.rosters(),
+                    new MarketValuation.Subject.Player(player.playerId(), player.name()), now));
+            case LeagueTrade.Pick pick -> value(picks.quoteIssuedTo(league,
                     new DraftPick(pick.season(), pick.round(), Optional.empty()),
-                    pick.originalRosterId(), now);
+                    pick.originalRosterId(), now));
+            case LeagueTrade.Faab _ -> Optional.empty();
         };
+    }
+
+    private static Optional<Integer> value(SourceResult<MarketQuote> quote) {
         return switch (quote) {
             case SourceResult.Ok<MarketQuote> ok -> Optional.of(ok.value().value());
             case SourceResult.Unavailable<MarketQuote> _ -> Optional.empty();

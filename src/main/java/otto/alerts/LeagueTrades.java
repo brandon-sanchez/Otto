@@ -57,16 +57,24 @@ final class LeagueTrades {
         return new LeagueTrade(ordered, moves);
     }
 
+    /**
+     * Reads the piece one event moved. {@link SnapshotDiffer} writes every
+     * fact read here, so a missing number is a broken event and throws.
+     */
     private static LeagueTrade.Piece piece(Map<String, String> facts) {
-        String season = facts.get(SnapshotDiffer.PICK_SEASON);
-        if (season != null && season.matches("\\d{4}")) {
-            return new LeagueTrade.Pick(Integer.parseInt(season),
-                    Integer.parseInt(facts.getOrDefault(SnapshotDiffer.PICK_ROUND, "0")),
-                    Integer.parseInt(facts.getOrDefault(SnapshotDiffer.PICK_ORIGINAL_ROSTER, "0")),
+        return switch (facts.getOrDefault(SnapshotDiffer.PIECE, "")) {
+            case SnapshotDiffer.PICK -> new LeagueTrade.Pick(
+                    Integer.parseInt(facts.get(SnapshotDiffer.PICK_SEASON)),
+                    Integer.parseInt(facts.get(SnapshotDiffer.PICK_ROUND)),
+                    Integer.parseInt(facts.get(SnapshotDiffer.PICK_ORIGINAL_ROSTER)),
                     facts.getOrDefault(SnapshotDiffer.PICK_ORIGINAL_MANAGER, ""));
-        }
-        String playerId = facts.getOrDefault("playerId", "");
-        return new LeagueTrade.Player(playerId, facts.getOrDefault("player", playerId),
-                facts.getOrDefault("position", ""));
+            case SnapshotDiffer.FAAB -> new LeagueTrade.Faab(
+                    Integer.parseInt(facts.get(SnapshotDiffer.FAAB_AMOUNT)));
+            default -> {
+                String playerId = facts.getOrDefault("playerId", "");
+                yield new LeagueTrade.Player(playerId, facts.getOrDefault("player", playerId),
+                        facts.getOrDefault("position", ""));
+            }
+        };
     }
 }

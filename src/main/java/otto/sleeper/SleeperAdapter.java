@@ -191,13 +191,16 @@ public class SleeperAdapter {
      *        because every Alert timing rule is measured from it.
      * @param draftPicks the future rookie picks a trade moved, from
      *        Sleeper's {@code draft_picks}; empty for every other type
+     * @param waiverBudget the FAAB a trade moved, from Sleeper's
+     *        {@code waiver_budget}; empty for every other type
      */
     public record LeagueTransaction(String transactionId, String type, List<Integer> rosterIds,
             Map<String, Integer> adds, Map<String, Integer> drops, Instant statusUpdated,
-            List<MovedPick> draftPicks) {
+            List<MovedPick> draftPicks, List<MovedFaab> waiverBudget) {
 
         public LeagueTransaction {
             draftPicks = List.copyOf(draftPicks);
+            waiverBudget = List.copyOf(waiverBudget);
         }
 
         private static final String TRADE = "trade";
@@ -343,6 +346,14 @@ public class SleeperAdapter {
      */
     public record MovedPick(String season, int round, int originalRosterId, int fromRosterId,
             int toRosterId) {
+    }
+
+    /**
+     * Free agent bidding money one trade moved from one team to another.
+     *
+     * @param amount the dollars, in the league's own budget
+     */
+    public record MovedFaab(int fromRosterId, int toRosterId, int amount) {
     }
 
     public SourceResult<League> league() {
@@ -540,10 +551,22 @@ public class SleeperAdapter {
                 if (updated == null || !updated.isIntegralNumber() || updated.asLong() <= 0) {
                     return schemaDrift(path, "status_updated missing or malformed");
                 }
-                Optional<List<MovedPick>> picks = movedPicks(transaction.path("draft_picks"));
+                // Only a trade moves picks or FAAB, so drift in either block
+                // of another type is no reason to lose the week's feed.
+                boolean trade = "trade".equals(transaction.get("type").asText());
+                Optional<List<MovedPick>> picks = trade
+                        ? movedPicks(transaction.path("draft_picks"))
+                        : Optional.of(List.of());
                 if (picks.isEmpty()) {
                     return schemaDrift(path, "a moved draft pick's season, round, roster_id, "
                             + "previous_owner_id or owner_id is missing or malformed");
+                }
+                Optional<List<MovedFaab>> faab = trade
+                        ? movedFaab(transaction.path("waiver_budget"))
+                        : Optional.of(List.of());
+                if (faab.isEmpty()) {
+                    return schemaDrift(path, "a traded FAAB amount's sender, receiver or "
+                            + "amount is missing or malformed");
                 }
                 transactions.add(new LeagueTransaction(
                         transaction.get("transaction_id").asText(),
@@ -552,7 +575,7 @@ public class SleeperAdapter {
                         rosterByPlayer(transaction.path("adds")),
                         rosterByPlayer(transaction.path("drops")),
                         Instant.ofEpochMilli(updated.asLong()),
-                        picks.get()));
+                        picks.get(), faab.get()));
             }
             return ok(transactions);
         });
@@ -948,6 +971,26 @@ public class SleeperAdapter {
                     pick.get("owner_id").asInt()));
         }
         return Optional.of(picks);
+    }
+
+    /**
+     * Reads a trade's {@code waiver_budget}, or returns empty when one of
+     * its entries cannot be read. A missing or null block moves no FAAB.
+     */
+    private static Optional<List<MovedFaab>> movedFaab(JsonNode array) {
+        List<MovedFaab> moved = new ArrayList<>();
+        if (!array.isArray()) {
+            return Optional.of(moved);
+        }
+        for (JsonNode entry : array) {
+            if (!wholeNumber(entry.path("sender")) || !wholeNumber(entry.path("receiver"))
+                    || !wholeNumber(entry.path("amount"))) {
+                return Optional.empty();
+            }
+            moved.add(new MovedFaab(entry.get("sender").asInt(), entry.get("receiver").asInt(),
+                    entry.get("amount").asInt()));
+        }
+        return Optional.of(moved);
     }
 
     /** Sleeper writes an adds or drops block as player id to roster id. */
