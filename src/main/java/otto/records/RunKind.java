@@ -27,5 +27,7 @@ public enum RunKind {
     /** Named trade offers, suggested in chat when the user asks. */
     TRADE_IDEAS,
     /** A chat answer about whether to buy one injured player while he is hurt. */
-    INJURED_BUY_LOW
+    INJURED_BUY_LOW,
+    /** Why a trade in the league makes sense for each team, under its trade Alert. */
+    TRADE_ALERT
 }

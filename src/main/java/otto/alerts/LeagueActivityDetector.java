@@ -10,9 +10,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
+import otto.advice.Prose;
 import otto.check.WeekFacts;
 import otto.events.DiffKind;
 import otto.events.Event;
@@ -21,6 +23,7 @@ import otto.lineup.PositionRanking;
 import otto.lineup.PositionRankings;
 import otto.settings.SettingsStore;
 import otto.snapshot.SnapshotDiffer;
+import otto.trade.LeagueTrade;
 
 /**
  * Turns league activity into Alert candidates: any trade, any
@@ -50,17 +53,17 @@ public class LeagueActivityDetector {
 
     /**
      * Reads the Snapshot Diff events of one Check. A trade arrives as
-     * one event per player it moved, and they become the one message a
-     * trade deserves. The projection table is ranked once for the
-     * batch: every drop asks it the same question, and ranking it per
+     * one event per player or pick it moved, and they become the one
+     * message a trade deserves. The projection table is ranked once for
+     * the batch: every drop asks it the same question, and ranking it per
      * event would price the same week over and over.
      */
     public List<AlertCandidate> detect(List<Event> events, WeekFacts week) {
         List<AlertCandidate> candidates = new ArrayList<>();
-        for (Crossing crossing : Crossing.values()) {
-            byTransaction(of(events, crossing.kind())).forEach((transactionId, crossed) ->
-                    candidates.add(crossedRosters(crossing, transactionId, crossed)));
-        }
+        byTransaction(of(events, DiffKind.TRADE)).forEach((transactionId, moved) ->
+                candidates.add(trade(transactionId, moved)));
+        byTransaction(of(events, DiffKind.COMMISSIONER)).forEach((transactionId, crossed) ->
+                candidates.add(commissionerEdit(transactionId, crossed)));
         // A player the user dropped himself is not news to him, and
         // advising a claim on the man he just cut would be absurd. A
         // trade of his own still sends: it changes his lineup, and one
@@ -92,57 +95,44 @@ public class LeagueActivityDetector {
     }
 
     /**
-     * The two ways a player crosses from one roster to another, and the
-     * words each earns. The facts are the same either way - he is on a
-     * different team and it is already done - so only the sentences
-     * differ, and they live together here rather than as branches down
-     * the middle of the message.
-     *
-     * The key prefix is the diff kind's own name, so the Event Log, the
-     * Alert key and the Mute button all spell one thing one way.
+     * One trade, however many teams and pieces it moved. The Recommendation
+     * says plainly who received what, for the Event Log; the message
+     * itself is written at send time by {@link TradeAlert}, which prices
+     * the trade. The key prefix is the diff kind's own name, so the Event
+     * Log, the Alert key and the Mute button all spell one thing one way.
      */
-    private enum Crossing {
-
-        TRADE(DiffKind.TRADE,
-                "A trade just went through in your league",
-                "%s agreed to it, and it's already done",
-                "This one involves you, so your roster has changed"),
-        COMMISSIONER_EDIT(DiffKind.COMMISSIONER,
-                "The commissioner just moved players between teams",
-                "The commissioner made the move, and it's already done",
-                "This one involves you, and your roster changed without your say");
-
-        private final DiffKind kind;
-        private final String headline;
-        private final String because;
-        private final String yours;
-
-        Crossing(DiffKind kind, String headline, String because, String yours) {
-            this.kind = kind;
-            this.headline = headline;
-            this.because = because;
-            this.yours = yours;
-        }
-
-        DiffKind kind() {
-            return kind;
-        }
-
-        String key(String transactionId) {
-            return "%s:%s".formatted(kind.fact(), transactionId);
-        }
+    private static AlertCandidate trade(String transactionId, List<Event> moved) {
+        LeagueTrade trade = LeagueTrades.of(moved, Optional.empty());
+        String teams = Prose.listed(trade.managers());
+        String receives = trade.managers().stream()
+                .map(manager -> "%s receives %s".formatted(manager, Prose.listed(
+                        trade.receivedBy(manager).stream().map(LeagueTrade.Piece::name)
+                                .toList())))
+                .collect(Collectors.joining("; "));
+        boolean userInvolved = moved.stream()
+                .anyMatch(event -> "true".equals(event.facts().get("userInvolved")));
+        Map<String, String> facts = new HashMap<>();
+        facts.put("transactionId", transactionId);
+        facts.put("teams", teams);
+        facts.put("moves", receives);
+        facts.put("userInvolved", String.valueOf(userInvolved));
+        return new AlertCandidate(
+                AlertCandidate.Source.TRADE,
+                "%s:%s".formatted(DiffKind.TRADE.fact(), transactionId),
+                null,
+                "",
+                new Recommendation(null, teams, receives, Confidence.HIGH, List.of(), List.of()),
+                facts);
     }
 
     /**
-     * One transaction that changed who holds a player, however many
-     * players crossed: a trade, or a Commissioner Edit that did the
-     * same thing without anyone agreeing to it. The teams and the
-     * players are read off the per-player events rather than stored as
-     * a sentence, so the Event Log keeps the facts and this keeps the
+     * A Commissioner Edit that moved players from one roster to another,
+     * however many crossed, which needed nobody's consent. The teams and
+     * the players are read off the per-player events rather than stored
+     * as a sentence, so the Event Log keeps the facts and this keeps the
      * words.
      */
-    private AlertCandidate crossedRosters(Crossing crossing, String transactionId,
-            List<Event> crossed) {
+    private static AlertCandidate commissionerEdit(String transactionId, List<Event> crossed) {
         Set<String> managers = new LinkedHashSet<>();
         List<String> lines = new ArrayList<>();
         boolean userInvolved = false;
@@ -162,11 +152,12 @@ public class LeagueActivityDetector {
         Recommendation recommendation = new Recommendation(
                 null,
                 teams,
-                "%s. %s.".formatted(crossing.headline, swap),
+                "The commissioner just moved players between teams. %s.".formatted(swap),
                 Confidence.HIGH,
-                List.of(crossing.because.formatted(teams),
+                List.of("The commissioner made the move, and it's already done",
                         userInvolved
-                                ? crossing.yours
+                                ? "This one involves you, and your roster changed without "
+                                        + "your say"
                                 : "You don't need to do anything, but it shifts the balance "
                                         + "of power in your league"),
                 List.of());
@@ -177,8 +168,8 @@ public class LeagueActivityDetector {
         facts.put("moves", swap);
         facts.put("userInvolved", String.valueOf(userInvolved));
         return new AlertCandidate(
-                AlertCandidate.Source.TRADE,
-                crossing.key(transactionId),
+                AlertCandidate.Source.COMMISSIONER_EDIT,
+                "%s:%s".formatted(DiffKind.COMMISSIONER.fact(), transactionId),
                 null,
                 "",
                 recommendation,

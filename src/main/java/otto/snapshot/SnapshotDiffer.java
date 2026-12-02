@@ -21,8 +21,8 @@ import otto.sleeper.SleeperAdapter;
 /**
  * Computes Snapshot Diff events between two consecutive Snapshots:
  * status transitions on rostered players, and the league activity the
- * week's completed transactions record - every player a trade moved,
- * and every player dropped to free agency. The first Snapshot has no
+ * week's completed transactions record - every player, rookie pick and
+ * FAAB amount a trade moved, and every player dropped to free agency. The first Snapshot has no
  * predecessor, so it never produces events.
  *
  * Each event records one player and states its {@link DiffKind}, so the
@@ -55,6 +55,33 @@ public class SnapshotDiffer {
      * things to him.
      */
     public static final String BY_COMMISSIONER = "byCommissioner";
+
+    /**
+     * What a trade event moved when it is not a player: {@link #PICK} or
+     * {@link #FAAB}. A player's event carries no such fact.
+     */
+    public static final String PIECE = "piece";
+
+    /** The {@link #PIECE} of a future rookie pick. */
+    public static final String PICK = "pick";
+
+    /** The {@link #PIECE} of free agent bidding money. */
+    public static final String FAAB = "faab";
+
+    /** The dollars of FAAB a trade moved. */
+    public static final String FAAB_AMOUNT = "faabAmount";
+
+    /** The draft year of a pick a trade moved, such as "2027". */
+    public static final String PICK_SEASON = "pickSeason";
+
+    /** The round of a pick a trade moved. */
+    public static final String PICK_ROUND = "pickRound";
+
+    /** The roster id of the team a moved pick was issued to. */
+    public static final String PICK_ORIGINAL_ROSTER = "pickOriginalRosterId";
+
+    /** The manager of the team a moved pick was issued to. */
+    public static final String PICK_ORIGINAL_MANAGER = "pickOriginalManager";
 
     public List<Event> diff(Optional<Snapshot> previous, Snapshot current,
             List<SleeperAdapter.LeagueTransaction> transactions, Instant at) {
@@ -116,7 +143,8 @@ public class SnapshotDiffer {
 
     /**
      * The league activity in the week's transactions: one event per
-     * player a trade sent across, one per player a Commissioner Edit
+     * player, rookie pick or FAAB amount a trade sent across, one per
+     * player a Commissioner Edit
      * took from one roster and put on another, one per player claimed
      * off free agency, and one per player who left a roster and joined
      * nobody else's. A player in both the adds and the drops crossed
@@ -133,6 +161,10 @@ public class SnapshotDiffer {
                 transaction.adds().forEach((playerId, toRoster) ->
                         events.add(crossedRostersEvent(DiffKind.TRADE, previous, current,
                                 transaction, playerId, toRoster, happenedAt)));
+                transaction.draftPicks().forEach(pick ->
+                        events.add(tradedPickEvent(current, transaction, pick, happenedAt)));
+                transaction.waiverBudget().forEach(faab ->
+                        events.add(tradedFaabEvent(current, transaction, faab, happenedAt)));
                 continue;
             }
             if (transaction.isCommissionerEdit()) {
@@ -215,6 +247,51 @@ public class SnapshotDiffer {
         return new Event("snapshot-diff:%s:%s:%s".formatted(
                 kind.fact(), transaction.transactionId(), playerId),
                 EventType.SNAPSHOT_DIFF, at, Map.copyOf(facts));
+    }
+
+    /**
+     * A future rookie pick a trade sent across. It names no player, so
+     * it carries the pick's draft year, round and the team it was issued
+     * to in place of the player facts.
+     */
+    private Event tradedPickEvent(Snapshot current,
+            SleeperAdapter.LeagueTransaction transaction, SleeperAdapter.MovedPick pick,
+            Instant at) {
+        Map<String, String> facts = tradedPieceFacts(current, transaction, PICK,
+                pick.fromRosterId(), pick.toRosterId());
+        facts.put(PICK_SEASON, pick.season());
+        facts.put(PICK_ROUND, String.valueOf(pick.round()));
+        facts.put(PICK_ORIGINAL_ROSTER, String.valueOf(pick.originalRosterId()));
+        facts.put(PICK_ORIGINAL_MANAGER, manager(current, pick.originalRosterId()));
+        return new Event("snapshot-diff:trade:%s:pick:%s-%d-%d".formatted(
+                transaction.transactionId(), pick.season(), pick.round(),
+                pick.originalRosterId()),
+                EventType.SNAPSHOT_DIFF, at, Map.copyOf(facts));
+    }
+
+    /** FAAB a trade sent from one team to another. */
+    private Event tradedFaabEvent(Snapshot current, SleeperAdapter.LeagueTransaction transaction,
+            SleeperAdapter.MovedFaab faab, Instant at) {
+        Map<String, String> facts = tradedPieceFacts(current, transaction, FAAB,
+                faab.fromRosterId(), faab.toRosterId());
+        facts.put(FAAB_AMOUNT, String.valueOf(faab.amount()));
+        return new Event("snapshot-diff:trade:%s:faab:%d-%d".formatted(
+                transaction.transactionId(), faab.fromRosterId(), faab.toRosterId()),
+                EventType.SNAPSHOT_DIFF, at, Map.copyOf(facts));
+    }
+
+    private static Map<String, String> tradedPieceFacts(Snapshot current,
+            SleeperAdapter.LeagueTransaction transaction, String piece, int fromRoster,
+            int toRoster) {
+        Map<String, String> facts = new LinkedHashMap<>();
+        facts.put(DiffKind.factName(), DiffKind.TRADE.fact());
+        facts.put(PIECE, piece);
+        facts.put("transactionId", transaction.transactionId());
+        facts.put("toManager", manager(current, toRoster));
+        facts.put("fromManager", manager(current, fromRoster));
+        facts.put("userInvolved", String.valueOf(transaction.rosterIds().stream()
+                .anyMatch(rosterId -> isUser(current, rosterId))));
+        return facts;
     }
 
     private Event dropEvent(Snapshot previous, Snapshot current,
