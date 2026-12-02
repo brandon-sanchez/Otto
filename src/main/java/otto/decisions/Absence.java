@@ -45,13 +45,14 @@ public record Absence(PlayerHealth health, ReturnTimeline timeline, OptionalInt 
 
     /**
      * True when his news says he is out for the season, or out until
-     * after the last week of the league's playoffs.
+     * after the last week of the league's playoffs even at the short end
+     * of the range it gives, since dropping him cannot be undone.
      */
     public boolean pastFantasyPlayoffs() {
         return switch (timeline) {
             case ReturnTimeline.SeasonEnding _ -> true;
             case ReturnTimeline.WeeksOut out -> week.isPresent() && lastPlayoffWeek.isPresent()
-                    && week.getAsInt() + out.most() > lastPlayoffWeek.getAsInt();
+                    && week.getAsInt() + out.fewest() > lastPlayoffWeek.getAsInt();
             case ReturnTimeline.ByWeek back -> lastPlayoffWeek.isPresent()
                     && back.week() > lastPlayoffWeek.getAsInt();
             case ReturnTimeline.NoTimetable _, ReturnTimeline.Unknown _ -> false;

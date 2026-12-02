@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,9 +50,6 @@ public class DropRankings {
 
     /** The oldest market list worth rejecting a drop over, in days. */
     static final int MAX_LIST_AGE_DAYS = 7;
-
-    private static final String QB = "QB";
-    private static final String SUPER_FLEX = "SUPER_FLEX";
 
     private static final Logger log = LoggerFactory.getLogger(DropRankings.class);
 
@@ -155,8 +151,7 @@ public class DropRankings {
 
     private static int startingSlots(LeagueWeek league, String position) {
         return (int) league.week().startingSlots().stream()
-                .filter(slot -> slot.eligible().equals(Set.of(position))
-                        || QB.equals(position) && SUPER_FLEX.equals(slot.name()))
+                .filter(slot -> slot.dedicatedTo(position))
                 .count();
     }
 
