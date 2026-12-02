@@ -23,9 +23,9 @@ import otto.snapshot.RosterSnapshot;
  * week than the user's weakest bench player. The injured player's own
  * position comes first when his slot needs him: when no healthy player
  * on the bench can take his place this week, or when he is out for weeks
- * or losing his role, so the pickup might replace him. A quarterback in a Superflex or 2QB league needs a
- * healthy quarterback for every slot that takes one, so one healthy
- * backup is not always enough. Otherwise his position is left out, and
+ * or losing his role, so the pickup might replace him. A quarterback in
+ * a Superflex or 2QB league needs a healthy quarterback for every slot
+ * dedicated to one, so one healthy backup is not always enough. Otherwise his position is left out, and
  * the pickup is the free agent at another position who beats the user's
  * weakest player there by the most.
  */
@@ -106,7 +106,8 @@ public final class Pickups {
                     .max(byProjection(week));
             if (atHisPosition.isPresent()) {
                 return new Found(atHisPosition.get(), "the best projected free agent at his "
-                        + "position, who beats your weakest bench player this week");
+                        + "position" + (weakestBench.isPresent()
+                                ? ", who beats your weakest bench player this week" : ""));
             }
         }
         return beatBench.stream()
@@ -144,7 +145,9 @@ public final class Pickups {
     private static boolean covered(RosterSnapshot roster, WeekFacts week, Subject subject,
             String position) {
         if (QB.equals(position)) {
-            long slots = week.startingSlots().stream().filter(slot -> slot.accepts(QB)).count();
+            long slots = week.startingSlots().stream()
+                    .filter(slot -> slot.dedicatedTo(QB))
+                    .count();
             return healthy(roster, week, subject.playerId(), QB).count() >= slots;
         }
         int slotIndex = roster.starters().indexOf(subject.playerId());
@@ -174,7 +177,8 @@ public final class Pickups {
             DirectoryPlayer player, OptionalDouble weakestBench) {
         double points = projection(week, player.playerId(), player.position()).orElseThrow();
         OptionalDouble weakest = active(roster, subject)
-                .filter(playerId -> player.position().equals(roster.playerPositions().get(playerId)))
+                .filter(playerId -> player.position()
+                        .equals(roster.playerPositions().get(playerId)))
                 .flatMap(playerId -> projection(week, playerId, player.position()).stream())
                 .mapToDouble(Double::doubleValue)
                 .min();
@@ -192,7 +196,7 @@ public final class Pickups {
         return active(roster, subject)
                 .filter(playerId -> !roster.starters().contains(playerId))
                 .flatMap(playerId -> {
-                    String position = roster.playerPositions().get(playerId);
+                    String position = roster.playerPositions().getOrDefault(playerId, "");
                     return OTHER_POSITIONS.contains(position)
                             ? projection(week, playerId, position).stream()
                             : Stream.empty();

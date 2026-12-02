@@ -33,7 +33,8 @@ class AbsenceTest {
     @Test
     void onlyASeasonEndingReportOrAReturnAfterTheFantasyPlayoffsEndsHisSeason() {
         assertThat(out(new ReturnTimeline.SeasonEnding(STORY)).pastFantasyPlayoffs()).isTrue();
-        assertThat(out(new ReturnTimeline.WeeksOut(4, 6, STORY)).pastFantasyPlayoffs()).isTrue();
+        assertThat(out(new ReturnTimeline.WeeksOut(6, 8, STORY)).pastFantasyPlayoffs()).isTrue();
+        assertThat(out(new ReturnTimeline.WeeksOut(4, 6, STORY)).pastFantasyPlayoffs()).isFalse();
         assertThat(out(new ReturnTimeline.WeeksOut(2, 4, STORY)).pastFantasyPlayoffs()).isFalse();
         assertThat(out(new ReturnTimeline.ByWeek(18, STORY)).pastFantasyPlayoffs()).isTrue();
         assertThat(out(new ReturnTimeline.NoTimetable(STORY)).pastFantasyPlayoffs()).isFalse();
