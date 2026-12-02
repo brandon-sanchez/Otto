@@ -23,9 +23,7 @@ import otto.nflverse.NflverseStore;
 import otto.nflverse.WeekStatus;
 import otto.storage.JsonStore;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -315,8 +313,7 @@ class NflverseFreshnessScenarioTest extends WireSeamTest {
         assertThat(readiness.latestCompletedWeek("2026")).isEmpty();
         assertThatThrownBy(() -> readiness.weekStatus(FeedId.SCHEDULE, "2026", 1))
                 .isInstanceOf(IllegalArgumentException.class);
-        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
-                .withRequestBody(containing("schedules")));
+        assertOperatorToldOfOutage("schedules");
     }
 
     @Test
