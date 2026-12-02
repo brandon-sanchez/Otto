@@ -16,10 +16,14 @@ import otto.harness.StoredRecords;
 import otto.harness.WireSeamTest;
 import otto.records.DecisionRecord;
 import otto.records.DecisionRecords;
+import otto.records.Outcome;
 import otto.records.RunKind;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -40,6 +44,13 @@ class SuperflexDecisionScenarioTest extends WireSeamTest {
     private static final String DEVITO = "9221";
     private static final String SHAHEED = "9100";
     private static final String WATSON = "8160";
+
+    private static final String PURDY_IR_ADD = "Start Baker Mayfield at QB, move Brock Purdy "
+            + "to IR and add Rashid Shaheed.";
+
+    private static final String WATSON_HOLD = "Keep Christian Watson in. Keep an eye on his "
+            + "status before kickoff, but he looks likely to play: he was a full participant "
+            + "at his last practice.";
 
     private static final Instant REPORTED = Instant.parse("2026-09-15T16:00:00Z");
 
@@ -74,7 +85,7 @@ class SuperflexDecisionScenarioTest extends WireSeamTest {
     }
 
     private void statusChange(String players, String playerId, String headline,
-            String answer) {
+            String... answers) {
         clock.advance(Duration.ofSeconds(61));
         sleeper.resetAll();
         SleeperStubs.allNotModified(sleeper);
@@ -86,7 +97,7 @@ class SuperflexDecisionScenarioTest extends WireSeamTest {
                           "source": "rotowire", "sport": "nfl", "source_key": "5501",
                           "published": %d}]
                         """.formatted(headline, REPORTED.toEpochMilli()))));
-        OutboundStubs.llmAdvises(llm, answer);
+        OutboundStubs.llmAdvises(llm, answers);
         checkRunner.runCheck();
     }
 
@@ -146,6 +157,61 @@ class SuperflexDecisionScenarioTest extends WireSeamTest {
 
         assertThat(onlyDecision().comparisons().path("rosterPlans").toString())
                 .contains(plan("ir-add"), "\"add\":\"" + DEVITO + "\"");
+    }
+
+    @Test
+    void aPlayerTheAdviceDoesNotMoveIsNeverNamed() {
+        baseline("sleeper/players-nfl-superflex.json");
+        String aside = purdyAnswer("Start Baker Mayfield at QB and keep Brock Purdy for now. "
+                + "Rashid Shaheed is there if you want depth.", "hold", "\"8183\", \"4881\", "
+                + "\"9100\"");
+        String focused = purdyAnswer(PURDY_IR_ADD, "ir-add", "\"8183\", \"4881\", \"9100\"");
+        statusChange("sleeper/players-nfl-superflex-purdy-out.json", PURDY,
+                "Brock Purdy - Ruled out for Sunday", aside, focused);
+
+        DecisionRecord record = onlyDecision();
+        assertThat(record.exchanges().getFirst().checkFailures()).anySatisfy(failure ->
+                assertThat(failure).contains("Rashid Shaheed", "recommends no lineup move or "
+                        + "roster plan that involves him"));
+        assertThat(record.outcome()).isEqualTo(new Outcome.Sent(PURDY_IR_ADD));
+        assertThat(record.exchanges().getFirst().request().toString()).contains(
+                "recommends a lineup move or roster plan that involves him, and never compare");
+    }
+
+    @Test
+    void aQuestionableMustStartGetsShortNewsLedAdvice() {
+        baseline("sleeper/players-nfl-superflex.json");
+        String rambling = watsonHold("Keep Christian Watson in your WR slot. He has been a "
+                + "steady part of the passing game all season, so there is no reason to bench "
+                + "him now. He was a full participant at his last practice, which is a good sign "
+                + "for Sunday. Keep an eye on his status before kickoff, though, in case "
+                + "anything changes late in the week before the game.");
+        statusChange("sleeper/players-nfl-superflex-watson-questionable.json", WATSON,
+                "Christian Watson - Full participant in Friday's practice", rambling,
+                watsonHold(WATSON_HOLD));
+
+        DecisionRecord record = onlyDecision();
+        assertThat(record.outcome()).isEqualTo(new Outcome.Sent(WATSON_HOLD));
+        assertThat(record.exchanges().getFirst().request().toString())
+                .contains("maxLength\\\":280",
+                        "lead with what his latest report says about his chance to play");
+        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
+                .withRequestBody(matchingJsonPath("$.text",
+                        OutboundStubs.underHeadline(WATSON_HOLD))));
+    }
+
+    private static String watsonHold(String message) {
+        return """
+                {
+                  "message": "%s",
+                  "plan": "hold",
+                  "move": null,
+                  "players": ["8160"],
+                  "claims": [],
+                  "comparisons": [],
+                  "conditions": []
+                }
+                """.formatted(message);
     }
 
     @Test

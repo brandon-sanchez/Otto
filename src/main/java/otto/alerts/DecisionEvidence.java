@@ -51,6 +51,16 @@ final class DecisionEvidence {
     private static final String UNKNOWN = "unknown";
 
     /**
+     * What advice on a Questionable or Doubtful player leads with: the
+     * news on whether he plays, not projections or other players.
+     */
+    private static final String UNCERTAIN_TASK = " He may still play: lead with what his latest "
+            + "report says about his chance to play and what it points to, such as \"he looks "
+            + "likely to play: he was a full participant at his last practice\", tell the user "
+            + "to check his status before kickoff, and keep it to two or three short lines. "
+            + "Leave out projections and stats unless the advice swaps him out.";
+
+    /**
      * The share of a slipping player's projection the best free agent
      * must reach before a user might drop him for that free agent. A
      * slipping player with no projection this week, such as one on bye,
@@ -79,6 +89,11 @@ final class DecisionEvidence {
             return withAnnouncedSlotFix(change.builder(), roster.starters().indexOf(playerId),
                     leagueWeek.week(), change.task(), change.plans(), change.unknowns(),
                     AvailabilityEvidence.announced(availability));
+        }
+        if (change.to() == PlayerHealth.QUESTIONABLE || change.to() == PlayerHealth.DOUBTFUL) {
+            return change.builder().decisionDraft(change.task() + UNCERTAIN_TASK, List.of(),
+                    true, change.plans().legal(), change.unknowns(),
+                    Optional.of(change.urgent()), false, LineupEvidence.UNCERTAIN_MAX_LENGTH);
         }
         return change.builder().decisionDraft(change.task(), List.of(), true,
                 change.plans().legal(), change.unknowns(), Optional.of(change.urgent()), false);

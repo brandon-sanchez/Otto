@@ -581,6 +581,12 @@ public class AdviceCheck {
         String ids = bundle.rosterPlans().stream()
                 .map(plan -> "\"" + plan.id() + "\"")
                 .collect(Collectors.joining(", "));
+        // A plan id such as "ir-add" is code, while "hold" or "drop" is also a plain word.
+        bundle.rosterPlans().stream()
+                .map(RosterPlan::id)
+                .filter(id -> id.contains("-") && answer.message().contains(id))
+                .forEach(id -> failures.add(("The message writes the plan id \"%s\". Say the "
+                        + "plan in plain words instead.").formatted(id)));
         if (answer.plan().isEmpty()) {
             failures.add("Choose one roster plan in \"plan\". The legal plans are: %s."
                     .formatted(ids));
@@ -601,6 +607,21 @@ public class AdviceCheck {
                 .forEach(playerId -> failures.add(
                         "The plan \"%s\" moves %s, so the message must name him by full name."
                                 .formatted(plan.get().id(), name(bundle, playerId))));
+        Set<String> involved = new HashSet<>();
+        involved.add(bundle.players().getFirst().playerId());
+        plan.get().drop().ifPresent(involved::add);
+        plan.get().add().ifPresent(involved::add);
+        answer.move().ifPresent(move -> {
+            involved.add(move.start());
+            involved.add(move.bench());
+        });
+        answer.players().stream()
+                .filter(playerId -> !involved.contains(playerId))
+                .filter(playerId -> bundle.player(playerId).isPresent())
+                .forEach(playerId -> failures.add(("The message names %s, but the advice "
+                        + "recommends no lineup move or roster plan that involves him. Name "
+                        + "another player only when the advice moves him.")
+                        .formatted(name(bundle, playerId))));
     }
 
     private static void checkConditions(EvidenceBundle bundle, AdviceAnswer answer,
