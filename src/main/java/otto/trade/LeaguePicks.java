@@ -121,6 +121,17 @@ public class LeaguePicks {
         return quote;
     }
 
+    /**
+     * The market value of a pick issued to one team, placed in its round
+     * by that team's standing. A trade that already happened names who
+     * holds what, so Sleeper's traded picks are not read.
+     */
+    SourceResult<MarketQuote> quoteIssuedTo(LeagueWeek league, DraftPick pick,
+            int originalRosterId, Instant now) {
+        HeldPicks standings = HeldPicks.of(List.of(), league.rosters(), nextDraft(league));
+        return quote(league, standings.issuedTo(pick, originalRosterId), now);
+    }
+
     private Optional<Integer> value(LeagueWeek league, DraftPick pick, Instant now) {
         return switch (quote(league, pick, now)) {
             case SourceResult.Ok<MarketQuote> ok -> Optional.of(ok.value().value());

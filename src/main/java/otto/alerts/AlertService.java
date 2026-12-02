@@ -19,6 +19,7 @@ import org.springframework.stereotype.Component;
 import otto.check.WeekFacts;
 import otto.delivery.AlertDeliveryOutbox;
 import otto.directory.PlayerHealth;
+import otto.events.DiffKind;
 import otto.events.Event;
 import otto.events.EventLog;
 import otto.events.EventType;
@@ -84,6 +85,7 @@ public class AlertService {
     private final RoleSlipAdvice roleSlipAdvice;
     private final RoleSlipDetector roleSlipDetector;
     private final LockLadder lockLadder;
+    private final TradeAlert tradeAlert;
 
     public AlertService(StatusTransitionDetector transitionDetector,
             OfficialUpdateDetector officialUpdateDetector,
@@ -94,7 +96,7 @@ public class AlertService {
             AlertDeliveryOutbox outbox, Clock clock,
             PreSendResearch preSendResearch, LineupAdvice lineupAdvice,
             RoleSlipAdvice roleSlipAdvice, RoleSlipDetector roleSlipDetector,
-            LockLadder lockLadder) {
+            LockLadder lockLadder, TradeAlert tradeAlert) {
         this.transitionDetector = transitionDetector;
         this.officialUpdateDetector = officialUpdateDetector;
         this.legalityDetector = legalityDetector;
@@ -112,6 +114,7 @@ public class AlertService {
         this.roleSlipAdvice = roleSlipAdvice;
         this.roleSlipDetector = roleSlipDetector;
         this.lockLadder = lockLadder;
+        this.tradeAlert = tradeAlert;
     }
 
     /**
@@ -147,7 +150,8 @@ public class AlertService {
                 .filter(candidate -> !muted(candidate))
                 .toList();
 
-        List<Event> sent = new ArrayList<>(sendMerged(sendable, leagueWeek, userRoster, now));
+        List<Event> sent = new ArrayList<>(sendMerged(sendable, diffEvents, leagueWeek,
+                userRoster, now));
         userRoster.ifPresent(roster -> sent.addAll(lockLadder.warn(roster, leagueWeek, sendable,
                 now)));
         return sent;
@@ -262,7 +266,8 @@ public class AlertService {
         };
     }
 
-    private List<Event> sendMerged(List<AlertCandidate> sendable, LeagueWeek leagueWeek,
+    private List<Event> sendMerged(List<AlertCandidate> sendable, List<Event> diffEvents,
+            LeagueWeek leagueWeek,
             Optional<RosterSnapshot> userRoster, Instant now) {
         Map<String, List<AlertCandidate>> groups = new LinkedHashMap<>();
         for (AlertCandidate candidate : sendable) {
@@ -292,7 +297,8 @@ public class AlertService {
                     ? Map.of()
                     : preSendResearch.factsFor(primary.playerId());
             Optional<AlertText> written =
-                    alertText(keys, primary, unalerted, research, leagueWeek, userRoster, now);
+                    alertText(keys, primary, unalerted, research, diffEvents, leagueWeek,
+                            userRoster, now);
             if (written.isEmpty()) {
                 outbox.cancel(keys, "its advice was withheld");
                 continue;
@@ -309,12 +315,13 @@ public class AlertService {
         return sent;
     }
 
-    /** The Alert as sent: its headline above the checked or phrased advice. */
+    /** The Alert as sent: its headline above the checked, phrased or code-written text. */
     private Supplier<String> compose(String headline, AlertText written) {
         return switch (written) {
             case AlertText.Advised advised -> () -> headline + "\n\n" + advised.text();
             case AlertText.Phrased phrased -> () -> headline + "\n\n"
                     + phraser.phrase(phrased.facts(), phrased.recommendation());
+            case AlertText.Written text -> () -> headline + "\n\n" + text.text().get();
         };
     }
 
@@ -335,6 +342,8 @@ public class AlertService {
         ROLE_SLIP,
         /** A lineup edge or legality problem: the model advises a lineup move. */
         LINEUP_PROBLEM,
+        /** A trade in the league: code writes who receives what, with checked reasoning. */
+        TRADE,
         /** Anything else: the phrasing model words the Recommendation. */
         PHRASED
     }
@@ -364,12 +373,15 @@ public class AlertService {
                 candidate -> candidate.source() == AlertCandidate.Source.ROLE_SLIP)) {
             return Route.ROLE_SLIP;
         }
+        if (primary.key().startsWith(DiffKind.TRADE.fact() + ":")) {
+            return Route.TRADE;
+        }
         return LINEUP_PROBLEMS.contains(primary.source()) ? Route.LINEUP_PROBLEM : Route.PHRASED;
     }
 
     private Optional<AlertText> alertText(List<String> keys, AlertCandidate primary,
-            List<AlertCandidate> group, Map<String, String> research, LeagueWeek leagueWeek,
-            Optional<RosterSnapshot> userRoster, Instant now) {
+            List<AlertCandidate> group, Map<String, String> research, List<Event> diffEvents,
+            LeagueWeek leagueWeek, Optional<RosterSnapshot> userRoster, Instant now) {
         return switch (route(primary, group, userRoster)) {
             case STATUS_CHANGE -> {
                 String key = "alert:" + primary.key();
@@ -395,6 +407,8 @@ public class AlertService {
             case LINEUP_PROBLEM -> lineupAdvice.forProblem("alert:" + primary.key(), primary,
                     research, leagueWeek, userRoster.orElseThrow(), now)
                     .map(AlertText.class::cast);
+            case TRADE -> Optional.of(tradeAlert.text(keys, primary, diffEvents, leagueWeek,
+                    now));
             case PHRASED -> Optional.of(phrased(keys, primary, research));
         };
     }

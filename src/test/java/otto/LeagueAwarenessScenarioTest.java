@@ -234,11 +234,10 @@ class LeagueAwarenessScenarioTest extends WireSeamTest {
         // about every trade in the league.
         telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH)));
         assertThat(eventLog.contains("alert:trade:1210000000000000001")).isTrue();
-        llm.verify(1, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
-                .withRequestBody(containing("GridironGoblin"))
-                .withRequestBody(containing("WaiverWizard"))
-                .withRequestBody(containing("Saquon Barkley"))
-                .withRequestBody(containing("RB Depth 10")));
+        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
+                .withRequestBody(containing("Trade Alert"))
+                .withRequestBody(containing("<b>WaiverWizard</b> receives:\\n• Saquon Barkley"))
+                .withRequestBody(containing("<b>GridironGoblin</b> receives:\\n• RB Depth 10")));
 
         // The trade is news once: the next Check says nothing about it.
         nextCheckWithNothingElseChanged();
