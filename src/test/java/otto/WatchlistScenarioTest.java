@@ -600,9 +600,7 @@ class WatchlistScenarioTest extends WireSeamTest {
         telegram.resetRequests();
         checkRunner.runCheck();
 
-        assertThat(eventLog.all()).anyMatch(event ->
-                event.type() == EventType.SOURCE_UNAVAILABLE
-                        && event.facts().getOrDefault("source", "").contains("trending"));
+        assertOperatorToldOfOutage("trending");
         assertThat(alertsAbout("watchlist:trending:" + NACUA)).isEmpty();
 
         // Back up, and now he is in the list: still news.

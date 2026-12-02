@@ -21,9 +21,7 @@ import otto.nflverse.PbpParticipation;
 import otto.nflverse.PbpParticipation.DefenseTendencies;
 import otto.nflverse.PbpParticipation.DropbackShare;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlMatching;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -169,7 +167,6 @@ class LastSeasonCoverageScenarioTest extends WireSeamTest {
                 .isInstanceOf(NflverseFeedService.Update.Unavailable.class);
         assertThat(store.pbpParticipation()).isEmpty();
         assertThat(lastSeason().defense("KC")).isEmpty();
-        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
-                .withRequestBody(containing("defense_man_zone_type")));
+        assertOperatorToldOfOutage("defense_man_zone_type");
     }
 }

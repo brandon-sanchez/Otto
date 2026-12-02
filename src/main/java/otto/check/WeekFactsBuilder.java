@@ -14,7 +14,6 @@ import otto.lineup.LeagueScoring;
 import otto.lineup.ProjectionTable;
 import otto.lineup.Slot;
 import otto.sleeper.SleeperAdapter;
-import otto.sleeper.SleeperSources;
 import otto.sleeper.SourceResult;
 
 /**
@@ -71,9 +70,12 @@ public class WeekFactsBuilder {
             OptionalInt namedWeek) {
         List<Slot> slots = Slot.startingSlots(league.rosterPositions());
         LeagueScoring scoring = new LeagueScoring(league.scoringSettings());
+        String settingsSource = "sleeper:league-settings:" + league.leagueId();
         if (slots.isEmpty() || scoring.isEmpty()) {
-            selfReport.report(SleeperSources.LEAGUE_SETTINGS,
+            selfReport.report(settingsSource,
                     "league document lacks roster_positions or scoring_settings");
+        } else {
+            selfReport.recovered(settingsSource);
         }
 
         SourceResult<SleeperAdapter.NflState> state = sleeper.nflState();

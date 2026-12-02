@@ -159,7 +159,7 @@ class MultiLeagueCheckScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void aFeedEveryLeagueSharesIsReportedDownOnceWithNoLeagueName() {
+    void aFeedEveryLeagueSharesIsReportedToTheOperatorOnce() {
         TwoLeagues.healthyInSeason(sleeper);
         sleeper.stubFor(get(urlEqualTo(SleeperStubs.PROJECTIONS_PATH))
                 .willReturn(aResponse().withStatus(500)));
@@ -168,13 +168,13 @@ class MultiLeagueCheckScenarioTest extends WireSeamTest {
 
         checkRunner.runCheck();
 
-        assertThat(headsUps()).singleElement().satisfies(text ->
-                assertThat(text).startsWith("Heads up, I can't read sleeper:"
-                        + SleeperStubs.PROJECTIONS_PATH));
+        assertThat(headsUps()).isEmpty();
+        assertThat(operator.sent()).filteredOn(sent -> sent.body().contains(
+                "sleeper:" + SleeperStubs.PROJECTIONS_PATH)).hasSize(1);
     }
 
     @Test
-    void aLeaguesOwnFeedIsReportedDownUnderThatLeaguesName() {
+    void aLeaguesOwnFeedIsReportedToTheOperatorNotTheChat() {
         TwoLeagues.healthyInSeason(sleeper);
         sleeper.stubFor(get(urlEqualTo("/v1/league/" + TwoLeagues.DYNASTY_LEAGUE + "/rosters"))
                 .willReturn(aResponse().withStatus(500)));
@@ -183,10 +183,8 @@ class MultiLeagueCheckScenarioTest extends WireSeamTest {
 
         checkRunner.runCheck();
 
-        assertThat(headsUps()).singleElement().satisfies(text ->
-                assertThat(text).startsWith("🏈 <b>" + TwoLeagues.DYNASTY_LEAGUE_NAME
-                        + "</b>\n\nHeads up, I can't read sleeper:/v1/league/"
-                        + TwoLeagues.DYNASTY_LEAGUE + "/rosters"));
+        assertThat(headsUps()).isEmpty();
+        assertOperatorToldOfOutage("sleeper:/v1/league/" + TwoLeagues.DYNASTY_LEAGUE + "/rosters");
     }
 
     @Test

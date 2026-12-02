@@ -19,7 +19,6 @@ import org.springframework.stereotype.Component;
 import otto.alerts.SelfReportService;
 import otto.lineup.LeagueScoring;
 import otto.sleeper.SleeperAdapter;
-import otto.sleeper.SleeperSources;
 import otto.sleeper.SourceResult;
 
 /**
@@ -39,6 +38,8 @@ public class DefenseVersusPositionBuilder {
 
     private static final Logger log = LoggerFactory.getLogger(DefenseVersusPositionBuilder.class);
 
+    private static final String STATS_SOURCE = "nflverse:stats_player";
+
     private final NflverseStore store;
     private final SleeperAdapter sleeper;
     private final SelfReportService selfReport;
@@ -56,7 +57,7 @@ public class DefenseVersusPositionBuilder {
     public Optional<DefenseVersusPosition> build() {
         Optional<WeeklyStats> stats = store.weeklyStats();
         if (stats.isEmpty()) {
-            selfReport.report("nflverse:stats_player",
+            selfReport.report(STATS_SOURCE,
                     "no weekly player stats stored yet, so I cannot rank defenses");
             return Optional.empty();
         }
@@ -67,11 +68,14 @@ public class DefenseVersusPositionBuilder {
             return Optional.empty();
         }
         LeagueScoring scoring = new LeagueScoring(leagueOk.value().scoringSettings());
+        String scoringSource = "sleeper:league-scoring:" + leagueOk.value().leagueId();
         if (scoring.isEmpty()) {
-            selfReport.report(SleeperSources.LEAGUE_SETTINGS,
+            selfReport.report(scoringSource,
                     "league document lacks scoring_settings, so points allowed cannot be priced");
             return Optional.empty();
         }
+        selfReport.recovered(STATS_SOURCE);
+        selfReport.recovered(scoringSource);
 
         DefenseVersusPosition table = rank(stats.get(), scoring, clock.instant());
         store.writeDefenseVersusPosition(table);
