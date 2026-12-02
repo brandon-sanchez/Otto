@@ -63,12 +63,7 @@ public class AdviceWriter {
             such as when a team says he is Out but Sleeper still shows Questionable. Name every
             player the plan drops or adds. Name another player only when the advice
             recommends a lineup move or roster plan that involves him, and never compare
-            the player with anyone the advice leaves where he is. When the player is
-            Questionable or Doubtful, lead with what his latest report says about his
-            chance to play and what it points to, such as "he looks likely to play: he
-            was a full participant at his last practice", tell the user to check his
-            status before kickoff, and leave out projections and stats unless a swap is
-            recommended. Weigh the
+            the player with anyone the advice leaves where he is. Weigh the
             league's format: redraft is about this season, dynasty and keeper leagues
             also value the seasons after it. A missing projection or report is
             unknown, never zero. When "unknowns" lists evidence ids, the decision

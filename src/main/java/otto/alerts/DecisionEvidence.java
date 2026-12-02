@@ -55,8 +55,10 @@ final class DecisionEvidence {
      * news on whether he plays, not projections or other players.
      */
     private static final String UNCERTAIN_TASK = " He may still play: lead with what his latest "
-            + "report says about his chance to play, such as how he practiced, tell the user to "
-            + "check his status before kickoff, and keep it to two or three short lines.";
+            + "report says about his chance to play and what it points to, such as \"he looks "
+            + "likely to play: he was a full participant at his last practice\", tell the user "
+            + "to check his status before kickoff, and keep it to two or three short lines. "
+            + "Leave out projections and stats unless the advice swaps him out.";
 
     /**
      * The share of a slipping player's projection the best free agent
