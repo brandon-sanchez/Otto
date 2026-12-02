@@ -189,9 +189,16 @@ public class SleeperAdapter {
      *        the thing it records actually happened. Never null: a
      *        transaction whose timestamp cannot be read is schema drift,
      *        because every Alert timing rule is measured from it.
+     * @param draftPicks the future rookie picks a trade moved, from
+     *        Sleeper's {@code draft_picks}; empty for every other type
      */
     public record LeagueTransaction(String transactionId, String type, List<Integer> rosterIds,
-            Map<String, Integer> adds, Map<String, Integer> drops, Instant statusUpdated) {
+            Map<String, Integer> adds, Map<String, Integer> drops, Instant statusUpdated,
+            List<MovedPick> draftPicks) {
+
+        public LeagueTransaction {
+            draftPicks = List.copyOf(draftPicks);
+        }
 
         private static final String TRADE = "trade";
 
@@ -323,6 +330,19 @@ public class SleeperAdapter {
      */
     public record TradedPick(String season, int round, int originalRosterId,
             int ownerRosterId) {
+    }
+
+    /**
+     * A future rookie pick one trade moved from one team to another.
+     *
+     * @param season the draft year, such as "2027"
+     * @param originalRosterId the team the pick was issued to, whose
+     *        finish sets where it falls in the round
+     * @param fromRosterId the team that gave it up
+     * @param toRosterId the team that holds it now
+     */
+    public record MovedPick(String season, int round, int originalRosterId, int fromRosterId,
+            int toRosterId) {
     }
 
     public SourceResult<League> league() {
@@ -520,13 +540,19 @@ public class SleeperAdapter {
                 if (updated == null || !updated.isIntegralNumber() || updated.asLong() <= 0) {
                     return schemaDrift(path, "status_updated missing or malformed");
                 }
+                Optional<List<MovedPick>> picks = movedPicks(transaction.path("draft_picks"));
+                if (picks.isEmpty()) {
+                    return schemaDrift(path, "a moved draft pick's season, round, roster_id, "
+                            + "previous_owner_id or owner_id is missing or malformed");
+                }
                 transactions.add(new LeagueTransaction(
                         transaction.get("transaction_id").asText(),
                         transaction.get("type").asText(),
                         intList(transaction.path("roster_ids")),
                         rosterByPlayer(transaction.path("adds")),
                         rosterByPlayer(transaction.path("drops")),
-                        Instant.ofEpochMilli(updated.asLong())));
+                        Instant.ofEpochMilli(updated.asLong()),
+                        picks.get()));
             }
             return ok(transactions);
         });
@@ -899,6 +925,29 @@ public class SleeperAdapter {
             });
         }
         return values;
+    }
+
+    /**
+     * Reads a transaction's {@code draft_picks}, or returns empty when one
+     * of them cannot be read. A missing or null block moves no pick.
+     */
+    private static Optional<List<MovedPick>> movedPicks(JsonNode array) {
+        List<MovedPick> picks = new ArrayList<>();
+        if (!array.isArray()) {
+            return Optional.of(picks);
+        }
+        for (JsonNode pick : array) {
+            if (!pick.hasNonNull("season") || !wholeNumber(pick.path("round"))
+                    || !wholeNumber(pick.path("roster_id"))
+                    || !wholeNumber(pick.path("previous_owner_id"))
+                    || !wholeNumber(pick.path("owner_id"))) {
+                return Optional.empty();
+            }
+            picks.add(new MovedPick(pick.get("season").asText(), pick.get("round").asInt(),
+                    pick.get("roster_id").asInt(), pick.get("previous_owner_id").asInt(),
+                    pick.get("owner_id").asInt()));
+        }
+        return Optional.of(picks);
     }
 
     /** Sleeper writes an adds or drops block as player id to roster id. */
