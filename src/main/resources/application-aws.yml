@@ -6,6 +6,7 @@ otto:
     table: "${OTTO_TABLE}"
     records-bucket: "${OTTO_RECORDS_BUCKET}"
     account-deletion-function: "${OTTO_ACCOUNT_DELETION_FUNCTION}"
+    alarm-topic: "${OTTO_ALARM_TOPIC}"
 
 logging:
   pattern:

@@ -98,6 +98,9 @@ Two optional values shape the Decision Records bucket:
   `-c recordReaderArns=arn:aws:iam::ACCOUNT_ID:user/you`.
 
 Confirm the subscription email AWS sends, or no alarm will reach you.
+The same address gets a message when a data source such as Sleeper or
+nflverse stops answering, and another when it answers again. Users never
+see these in the chat.
 
 **On a new AWS account**, add `-c scheduledReservedConcurrency=0`. New
 accounts are capped at 10 concurrent Lambda executions, and AWS refuses

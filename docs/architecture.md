@@ -52,6 +52,8 @@ flowchart LR
     tg -- messages and button taps --> hookfn
     tg <--> owner
     checkfn -. logs .-> alarm
+    checkfn -. data-source outages .-> alarm
+    hookfn -. data-source outages .-> alarm
 ```
 
 There are two ways in:
@@ -199,6 +201,7 @@ One CDK stack in Java, [`OttoStack`](../infra/src/main/java/otto/infra/OttoStack
 | S3 Decision Records bucket | One record per recommendation run. Object Lock in governance mode, and writes that can only create, never replace. Copied article text expires after 3 seasons by default. |
 | Parameter Store | The bot token, chat id, webhook secret and model keys, as SecureStrings read once at startup. |
 | CloudWatch alarms | An error alarm on `ERROR` log lines, and a heartbeat alarm that fires if the Check stops logging for 15 minutes. Both email the owner. Logs are kept for 14 days. |
+| Alarm topic | The SNS topic the alarms publish to, which emails the owner. The two main functions also publish to it when a data source goes down and when it comes back, once each per outage. They may publish to this topic and no other. A broken feed never reaches the Telegram chat. |
 | AWS Budget | Emails at 80% of $20 a month spent, and when the forecast passes $20. |
 
 Both main functions use SnapStart, which starts a function from a saved snapshot of the running app instead of booting Spring each time. SnapStart only works on a published version, so the schedules and the function URL point at a `live` alias.

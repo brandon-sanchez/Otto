@@ -11,8 +11,6 @@ import otto.directory.PlayerDirectory;
 import otto.directory.PlayerDirectoryService;
 import otto.directory.PlayerDirectoryStore;
 import otto.directory.PlayerHealth;
-import otto.events.EventLog;
-import otto.events.EventType;
 import otto.harness.NflverseStubs;
 import otto.harness.OutboundStubs;
 import otto.harness.SleeperStubs;
@@ -48,9 +46,6 @@ class DefensiveStartersScenarioTest extends WireSeamTest {
     private DefensiveStarters starters() {
         return sources.open().starters();
     }
-
-    @Autowired
-    private EventLog eventLog;
 
     private void aWeekWithInjuredDefenders(String depthCharts) {
         SleeperStubs.healthyInSeason(sleeper);
@@ -197,8 +192,6 @@ class DefensiveStartersScenarioTest extends WireSeamTest {
                 .extracting(Starter::place, Starter::group)
                 .containsExactlyInAnyOrder(tuple("WLB1", DefensiveGroup.UNPLACED),
                         tuple("JACK1", DefensiveGroup.UNPLACED));
-        assertThat(eventLog.all())
-                .noneMatch(event -> event.type() == EventType.SOURCE_UNAVAILABLE
-                        && event.key().contains("depth_charts"));
+        assertThat(operator.sent()).noneMatch(sent -> sent.body().contains("depth charts"));
     }
 }

@@ -15,7 +15,6 @@ import otto.nflverse.NflverseFeedService;
 import otto.nflverse.NflverseStore;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
@@ -176,10 +175,9 @@ class DefenseVersusPositionScenarioTest extends WireSeamTest {
         builder.build();
 
         // No weekly stats ever landed, so there is nothing to rank. The
-        // job writes no table rather than an empty one, and the user
-        // hears about the blind spot from the assistant.
+        // job writes no table rather than an empty one, and the operator
+        // hears about the blind spot.
         assertThat(store.defenseVersusPosition()).isEmpty();
-        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
-                .withRequestBody(containing("stats_player")));
+        assertOperatorToldOfOutage("stats_player");
     }
 }

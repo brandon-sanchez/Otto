@@ -99,8 +99,7 @@ class SnapshotScenarioTest extends WireSeamTest {
                 .findFirst().orElseThrow();
         assertThat(mine.ownerName()).isEqualTo("SenorMustache");
 
-        assertThat(eventLog.all()).noneMatch(event ->
-                event.type() == EventType.SOURCE_UNAVAILABLE);
+        assertThat(operator.sent()).isEmpty();
     }
 
     /**
