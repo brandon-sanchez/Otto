@@ -55,8 +55,10 @@ public record OttoProperties(
      *
      * @param accountDeletionFunction the function that deletes a user's
      *        Decision Records, which only the webhook's role may invoke
+     * @param alarmTopic the ARN of the SNS topic that emails the
+     *        operator, where data-source outages are reported
      */
     public record Aws(String bucket, String table, String recordsBucket,
-            String accountDeletionFunction) {
+            String accountDeletionFunction, String alarmTopic) {
     }
 }

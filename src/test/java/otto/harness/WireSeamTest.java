@@ -112,6 +112,10 @@ public abstract class WireSeamTest {
     @Autowired
     protected MutableClock clock;
 
+    /** Every message sent to the operator, never to the user. */
+    @Autowired
+    protected RecordingOperatorAlerts operator;
+
     @Autowired
     private otto.sleeper.SleeperCache sleeperCache;
 
@@ -121,7 +125,8 @@ public abstract class WireSeamTest {
     /**
      * Holds every scenario to what the user sees in Telegram: no literal
      * Markdown marks, no formatting tag shown as text, and HTML that Telegram parses,
-     * with only supported tags, each closed inside its own message.
+     * with only supported tags, each closed inside its own message. A broken
+     * data source is the operator's news, so no message names one.
      */
     @AfterEach
     void everySentMessageIsCleanTelegramHtml() throws IOException {
@@ -131,6 +136,8 @@ public abstract class WireSeamTest {
                 String text = message.path("text").asText();
                 assertThat(text).as("a sent message")
                         .doesNotContain("**");
+                assertThat(text).as("a sent message, which never reports a data-source outage")
+                        .doesNotContain("sleeper:", "nflverse:", "I can't read");
                 if (message.path("parse_mode").asText().equals("HTML")) {
                     assertThat(TelegramHtml.normalize(text))
                             .as("a sent message as Telegram HTML").isEqualTo(text);
@@ -166,6 +173,14 @@ public abstract class WireSeamTest {
         }
     }
 
+    /** Asserts the operator heard that a data source is down, in words holding every fragment. */
+    protected void assertOperatorToldOfOutage(String... fragments) {
+        assertThat(operator.sent()).anySatisfy(sent -> {
+            assertThat(sent.subject()).isEqualTo("Otto: a data source is down");
+            assertThat(sent.body()).contains(fragments);
+        });
+    }
+
     @BeforeEach
     void resetSeam() throws IOException {
         sentBodies.clear();
@@ -177,6 +192,7 @@ public abstract class WireSeamTest {
         teamSites.resetAll();
         fantasyCalc.resetAll();
         clock.set(TEST_START);
+        operator.reset();
         sleeperCache.clear();
         breakers.reset();
         wipe(storageDir);
@@ -206,6 +222,12 @@ public abstract class WireSeamTest {
         @Primary
         MutableClock mutableClock() {
             return new MutableClock(TEST_START, ZoneId.of("America/Los_Angeles"));
+        }
+
+        @Bean
+        @Primary
+        RecordingOperatorAlerts recordingOperatorAlerts() {
+            return new RecordingOperatorAlerts();
         }
     }
 }

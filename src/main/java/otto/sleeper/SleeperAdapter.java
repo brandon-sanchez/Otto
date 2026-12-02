@@ -812,6 +812,8 @@ public class SleeperAdapter {
         Instant now = clock.instant();
         Optional<JsonNode> cached = cache.fresh(path, maxAge, now);
         if (cached.isPresent()) {
+            // A cached copy says nothing about whether Sleeper answers
+            // now, so it names no source.
             return new SourceResult.Ok<>(cached.get());
         }
         String knownEtag = cache.get(path).map(SleeperCache.Entry::etag).orElse(null);
@@ -825,13 +827,13 @@ public class SleeperAdapter {
                                 // A 304 confirms the stored copy: it is
                                 // current as of now, not as of its download.
                                 cache.put(path, entry.etag(), entry.body(), now);
-                                return new SourceResult.Ok<>(entry.body());
+                                return new SourceResult.Ok<>(entry.body(), ok.source());
                             })
                             .orElseGet(() -> new SourceResult.Unavailable<>(
                                     "sleeper:" + path, "304 without a cached body"));
                 }
                 cache.put(path, ok.value().etag(), ok.value().body(), now);
-                yield new SourceResult.Ok<>(ok.value().body());
+                yield new SourceResult.Ok<>(ok.value().body(), ok.source());
             }
         };
     }
