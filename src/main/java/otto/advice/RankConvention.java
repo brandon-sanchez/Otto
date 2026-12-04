@@ -14,10 +14,18 @@ public final class RankConvention {
             matchup and the last the easiest, for a remaining schedule 1st is the hardest, \
             and for a player's own stat 1st is the most.""";
 
-    /** What a rank's red, green or neutral tone means for the fantasy player. */
+    /**
+     * How a rank's meaning for the fantasy player is written: in words,
+     * the opponent named, and a defense or schedule rank shown with its
+     * matchup dot. {@link MatchupWording} holds the answer to it.
+     */
     public static final String TONE = """
-            A rank's "matchup" says whether it is good or bad news for the fantasy player: \
-            red is a hard matchup or bad news, green an easy matchup or good news.""";
+            A rank's "matchup" says in words what it means for the fantasy player: how \
+            tough a matchup or remaining schedule is (tough, tricky, OK or easy), or whether \
+            his own stat is good or bad news. Use those words and never describe a matchup \
+            by a colour. When you mention a defense or schedule rank, name the opponent and \
+            copy the item's "line" exactly, its dot included, as in "he faces a tough \
+            matchup with Denver this week: 🔴 <b>1st</b> against WRs".""";
 
     /** How advice writes and weighs ranked and last-season evidence. */
     public static final String ADVICE_RULES = """

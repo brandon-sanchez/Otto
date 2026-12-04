@@ -186,8 +186,13 @@ public class CheckRunner {
         PlayerDirectoryService.Update updateIfDue() {
             if (update == null) {
                 update = directoryService.updateIfDue();
-                if (update instanceof PlayerDirectoryService.Update.Unavailable unavailable) {
-                    selfReport.report(unavailable.source(), unavailable.reason());
+                switch (update) {
+                    case PlayerDirectoryService.Update.Unavailable unavailable ->
+                        selfReport.report(unavailable.source(), unavailable.reason());
+                    case PlayerDirectoryService.Update.Current _ ->
+                        selfReport.recovered(PlayerDirectoryService.SOURCE);
+                    case PlayerDirectoryService.Update.Skipped _ -> {
+                    }
                 }
             }
             return update;

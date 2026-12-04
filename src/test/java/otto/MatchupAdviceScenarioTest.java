@@ -149,6 +149,30 @@ class MatchupAdviceScenarioTest extends WireSeamTest {
         assertThat(record.outcome()).isEqualTo(new Outcome.Sent(MESSAGE));
     }
 
+    @Test
+    void aMatchupCalledByItsColourIsCorrected() {
+        String coloured = answer(MESSAGE.replace("an easy matchup", "a green matchup"), "4th");
+        checkWithTheFeedsStored(coloured, answer(MESSAGE, "4th"));
+
+        DecisionRecord record = onlyRecord();
+        assertThat(record.exchanges().getFirst().checkFailures()).anySatisfy(failure ->
+                assertThat(failure).contains("Never describe a matchup by a colour"));
+        assertThat(record.outcome()).isEqualTo(new Outcome.Sent(MESSAGE));
+    }
+
+    @Test
+    void aDefenseRankWithoutItsMatchupDotIsCorrected() {
+        String undotted = MESSAGE.replace(", 4th of 4 defenses in fantasy points allowed per game "
+                + "to running backs, an easy matchup.", " this week: <b>4th</b> against RBs.");
+        String dotted = undotted.replace("<b>4th</b>", "🔴 <b>4th</b>");
+        checkWithTheFeedsStored(answer(undotted, "4th"), answer(dotted, "4th"));
+
+        DecisionRecord record = onlyRecord();
+        assertThat(record.exchanges().getFirst().checkFailures()).anySatisfy(failure ->
+                assertThat(failure).contains("\"🔴 4th against RBs\""));
+        assertThat(record.outcome()).isEqualTo(new Outcome.Sent(dotted));
+    }
+
     private DecisionRecord onlyRecord() {
         Path league = Path.of(properties.storageDir(), "decision-records", "records",
                 "user=" + USER_ID, "league=" + LEAGUE_ID);

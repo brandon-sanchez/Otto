@@ -30,6 +30,10 @@ import otto.snapshot.RosterSnapshot;
  * a current report explains his absence: an unknown recovery is not
  * evidence that he has lost his value.
  *
+ * <p>A plan adds a free agent only when {@link Pickups} found one worth
+ * a roster spot. Moving the player to IR opens a spot, so when a pickup
+ * is found IR is offered only with him.
+ *
  * <p>Taxi plans appear only in a league with a taxi squad. A player
  * goes onto taxi only from the bench, because Sleeper takes nobody
  * onto taxi straight from free agency, and only while a taxi slot is
@@ -98,13 +102,13 @@ public final class RosterPlans {
      * @param health his designation now
      * @param recoveryReported whether a current report explains his
      *        status; without one, dropping him is not offered
-     * @param replacement the free agent a plan that opens a roster spot
-     *        would add, empty when none could be priced
+     * @param pickup the free agent a plan that opens a roster spot
+     *        would add, or why there is none
      * @param yearsInLeague the NFL seasons he has completed, empty when
      *        unknown; taxi eligibility turns on it
      */
     public record DecisionSubject(String playerId, PlayerHealth health, boolean recoveryReported,
-            Optional<String> replacement, Optional<Integer> yearsInLeague) {
+            Pickups.Choice pickup, Optional<Integer> yearsInLeague) {
     }
 
     /**
@@ -136,7 +140,7 @@ public final class RosterPlans {
 
     private void onActiveRoster(DecisionSubject subject) {
         String playerId = subject.playerId();
-        Optional<String> replacement = subject.replacement();
+        Optional<String> replacement = subject.pickup().playerId();
         String name = names.apply(playerId);
         add(new RosterPlan(HOLD, "Keep %s where he is.".formatted(name),
                 Optional.empty(), Optional.empty()));
@@ -144,8 +148,7 @@ public final class RosterPlans {
             replacement.ifPresentOrElse(
                     add -> add(new RosterPlan(HOLD_ADD, "Keep %s and add %s into the open roster spot."
                             .formatted(name, names.apply(add)), Optional.empty(), replacement)),
-                    () -> ruledOut.put(HOLD_ADD, "no free agent at his position has a projection "
-                            + "this week"));
+                    () -> ruledOut.put(HOLD_ADD, subject.pickup().reason()));
             ruledOut.put("drop-other",
                     "an active roster spot is open, so nobody has to be dropped to add a player");
         } else {
@@ -161,18 +164,22 @@ public final class RosterPlans {
         Optional<String> irBlocked = irBlockReason(playerId, subject.health());
         if (irBlocked.isPresent()) {
             ruledOut.put(MOVE_TO_IR, irBlocked.get());
+        } else if (replacement.isPresent()) {
+            String add = names.apply(replacement.get());
+            add(new RosterPlan(MOVE_TO_IR_ADD, "Move %s to IR and add %s.".formatted(name, add),
+                    Optional.empty(), replacement));
+            ruledOut.put(MOVE_TO_IR, "moving him to IR opens a roster spot, and %s is worth "
+                    .formatted(add) + "adding to it");
         } else {
             add(new RosterPlan(MOVE_TO_IR, "Move %s to IR.".formatted(name),
                     Optional.empty(), Optional.empty()));
-            replacement.ifPresent(add -> add(new RosterPlan(MOVE_TO_IR_ADD,
-                    "Move %s to IR and add %s.".formatted(name, names.apply(add)),
-                    Optional.empty(), replacement)));
+            ruledOut.put(MOVE_TO_IR_ADD, subject.pickup().reason());
         }
     }
 
     private void toTaxi(DecisionSubject subject) {
         String playerId = subject.playerId();
-        Optional<String> replacement = subject.replacement();
+        Optional<String> replacement = subject.pickup().playerId();
         LeagueRules rules = league.rules();
         if (rules.taxi().slots().isEmpty()
                 && rules.dynasty()) {
@@ -240,7 +247,6 @@ public final class RosterPlans {
     private void onReserve(DecisionSubject subject) {
         String playerId = subject.playerId();
         PlayerHealth health = subject.health();
-        Optional<String> replacement = subject.replacement();
         String name = names.apply(playerId);
         Optional<Boolean> allowed = irAllows(health);
         if (allowed.orElse(false)) {
@@ -275,7 +281,7 @@ public final class RosterPlans {
     private void drop(DecisionSubject subject) {
         String playerId = subject.playerId();
         PlayerHealth health = subject.health();
-        Optional<String> replacement = subject.replacement();
+        Optional<String> replacement = subject.pickup().playerId();
         if (health.isWorseThan(PlayerHealth.PROBABLE) && !subject.recoveryReported()) {
             ruledOut.put(DROP, "no current report explains his status or how long he will be "
                     + "out, and an unknown recovery is not a reason to cut him");

@@ -155,13 +155,15 @@ public class NflverseFeedService {
 
     /**
      * Runs the timestamp checks whose interval has elapsed. One broken
-     * feed self-reports and leaves the others to finish their work.
+     * feed is reported to the operator and leaves the others to finish
+     * their work.
      */
     public Result updateIfDue() {
         Instant now = clock.instant();
         Map<FeedId, Update> feeds = new LinkedHashMap<>();
-        Feeds.ALL.forEach(spec -> feeds.put(spec.id(), report(update(spec, now))));
-        Result result = new Result(feeds, report(updatePlayerIds(now)));
+        Feeds.ALL.forEach(spec ->
+                feeds.put(spec.id(), report(feedName(spec.id()), update(spec, now))));
+        Result result = new Result(feeds, report("nflverse player ids", updatePlayerIds(now)));
         log.info("nflverse run: {}", result.summary());
         return result;
     }
@@ -216,11 +218,25 @@ public class NflverseFeedService {
         };
     }
 
-    private Update report(Update update) {
-        if (update instanceof Update.Unavailable unavailable) {
-            selfReport.report(unavailable.source(), unavailable.reason());
+    /**
+     * Reports one feed's update under the feed's own name. The failure
+     * can come from the release index, the file itself or Sleeper's NFL
+     * state, so the source that failed goes in the reason, and any later
+     * update that gets through ends the same outage.
+     */
+    private Update report(String feed, Update update) {
+        switch (update) {
+            case Update.Unavailable unavailable -> selfReport.report(feed,
+                    "%s: %s".formatted(unavailable.source(), unavailable.reason()));
+            case Update.Skipped _ -> {
+            }
+            case Update.Unchanged _, Update.Downloaded _ -> selfReport.recovered(feed);
         }
         return update;
+    }
+
+    private static String feedName(FeedId id) {
+        return "nflverse " + id.name().toLowerCase(Locale.ROOT).replace('_', ' ');
     }
 
     private boolean due(Optional<? extends NflverseFeed> stored, Instant now) {

@@ -46,13 +46,14 @@ public record AlertCandidate(
         LEGALITY(Trigger.LINEUP_LEGALITY, "class:legality", false),
         EDGE(Trigger.BENCH_EDGE, "class:edge", false),
         WATCHLIST(Trigger.WATCHLIST, "class:watchlist", true),
-        /**
-         * A player changed rosters: a trade, or the Commissioner Edit
-         * that does the same thing without anyone agreeing to it. Both
-         * are the news the user opted into when he asked to hear about
-         * trades, so one mute class covers them.
-         */
+        /** A trade between managers in the league. */
         TRADE(Trigger.LEAGUE_ACTIVITY, "class:trade", false),
+        /**
+         * A Commissioner Edit that moved players from one roster to
+         * another, which needed nobody's consent. It is the same news as a
+         * trade by another route, so the trade mute class covers it too.
+         */
+        COMMISSIONER_EDIT(Trigger.LEAGUE_ACTIVITY, "class:trade", false),
         DROP(Trigger.LEAGUE_ACTIVITY, "class:drop", true);
 
         private final Trigger trigger;

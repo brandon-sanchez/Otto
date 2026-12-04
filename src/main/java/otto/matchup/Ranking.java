@@ -180,9 +180,9 @@ public record Ranking(RankedStat stat, Position position, Weeks weeks, Populatio
     }
 
     /**
-     * Returns what the place means for the fantasy player: red for a
-     * tough defense, a hard remaining schedule or a stat that hurts him,
-     * green for an easy defense or schedule or a stat that helps him.
+     * Returns what the place means for the fantasy player: bad news for
+     * a tough defense, a hard remaining schedule or a stat that hurts him,
+     * good news for an easy defense or schedule or a stat that helps him.
      */
     public Tone tone(Placement placement) {
         boolean firstIsGood = switch (stat) {
