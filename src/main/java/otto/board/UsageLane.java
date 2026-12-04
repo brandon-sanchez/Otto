@@ -94,8 +94,8 @@ class UsageLane implements EvidenceLane {
 
             private EvidenceItem sleeperItem(DirectoryPlayer player, RecentGames.Usage played) {
                 int week = played.game().week();
-                Set<RecentGames.Part> fromNflverse = EnumSet.complementOf(
-                        EnumSet.copyOf(played.fromSleeper()));
+                Set<RecentGames.Part> fromNflverse = EnumSet.copyOf(RecentGames.Part.USAGE);
+                fromNflverse.removeAll(played.fromSleeper());
                 Map<String, String> facts = new LinkedHashMap<>();
                 facts.put("season", usage.get().season());
                 facts.put("week " + week, describe(played.game()));
@@ -110,12 +110,10 @@ class UsageLane implements EvidenceLane {
             }
 
             private Optional<Double> latestSnapShare(DirectoryPlayer player) {
-                return recent.usage(player).stream()
+                return recent.latestUsage(player)
                         .map(RecentGames.Usage::game)
-                        .filter(game -> game.week() == recent.latestWeek()
-                                && game.snaps() != null)
-                        .map(game -> game.snaps().share())
-                        .findFirst();
+                        .filter(game -> game.snaps() != null)
+                        .map(game -> game.snaps().share());
             }
         };
     }

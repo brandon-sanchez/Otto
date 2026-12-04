@@ -62,9 +62,7 @@ class ProductionLane implements EvidenceLane {
                 if (lastSeason) {
                     return Map.of();
                 }
-                return Facts.leaders(freeAgents, player -> recent.production(player).stream()
-                                .filter(game -> game.week() == recent.latestWeek())
-                                .findFirst()
+                return Facts.leaders(freeAgents, player -> recent.latestProduction(player)
                                 .flatMap(game -> scoring.price(game.stats(), player.position())),
                         player -> "among the free agents at %s who scored the most in the "
                                 .formatted(player.position()) + "latest week");
@@ -82,7 +80,7 @@ class ProductionLane implements EvidenceLane {
                     facts.put("games", "no stat line of his is recorded this season");
                 }
                 games.stream()
-                        .filter(game -> !game.fromSleeper())
+                        .filter(game -> game.fromSleeper().isEmpty())
                         .forEach(game -> facts.put("week " + game.week(),
                                 describe(game, scoring, player.position())));
                 List<EvidenceItem> items = new ArrayList<>();
@@ -93,7 +91,7 @@ class ProductionLane implements EvidenceLane {
                                 : "actual points in league scoring in his most recent games",
                         facts));
                 games.stream()
-                        .filter(RecentGames.Production::fromSleeper)
+                        .filter(game -> !game.fromSleeper().isEmpty())
                         .forEach(game -> items.add(new EvidenceItem(
                                 "production-sleeper-" + player.playerId(), SleeperFill.SOURCE,
                                 Optional.empty(), inputs.now(),

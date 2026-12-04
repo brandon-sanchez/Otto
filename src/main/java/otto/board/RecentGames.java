@@ -1,7 +1,6 @@
 package otto.board;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
@@ -38,7 +37,11 @@ final class RecentGames {
     /** A part of a game Sleeper can give in place of nflverse. */
     enum Part {
         SNAPS("snaps"),
-        VOLUME("targets and carries");
+        VOLUME("targets and carries"),
+        BOX_SCORE("box score");
+
+        /** The parts a game of role and opportunity is made of. */
+        static final Set<Part> USAGE = Set.of(SNAPS, VOLUME);
 
         private final String words;
 
@@ -47,31 +50,48 @@ final class RecentGames {
         }
 
         /**
-         * Returns the parts in plain words, such as "snaps and targets
-         * and carries"; an {@link EnumSet} keeps them in that order.
+         * Returns the parts in plain words, in declaration order, such as
+         * "snaps and targets and carries".
          */
         static String join(Set<Part> parts) {
-            return parts.stream().map(part -> part.words).collect(Collectors.joining(" and "));
+            return parts.stream().sorted().map(part -> part.words)
+                    .collect(Collectors.joining(" and "));
         }
     }
 
-    /**
-     * One game of a player's role and opportunity.
-     *
-     * @param fromSleeper the parts Sleeper gave; empty for a game
-     *        nflverse gave in full
-     */
-    record Usage(PlayerUsage.Game game, Set<Part> fromSleeper) {
+    private sealed interface Game permits Usage, Production {
+
+        int week();
+
+        /** Returns the parts Sleeper gave; empty when nflverse gave the whole game. */
+        Set<Part> fromSleeper();
+    }
+
+    /** One game of a player's role and opportunity. */
+    record Usage(PlayerUsage.Game game, Set<Part> fromSleeper) implements Game {
+
+        Usage {
+            fromSleeper = Set.copyOf(fromSleeper);
+        }
+
+        @Override
+        public int week() {
+            return game.week();
+        }
     }
 
     /**
      * One game's box score in the weekly stats' vocabulary.
      *
      * @param opponent the team he played; null when unknown
-     * @param fromSleeper true when the whole line is Sleeper's
+     * @param fromSleeper {@link Part#BOX_SCORE} when the whole line is Sleeper's
      */
     record Production(int week, Map<String, Double> stats, String opponent,
-            boolean fromSleeper) {
+            Set<Part> fromSleeper) implements Game {
+
+        Production {
+            fromSleeper = Set.copyOf(fromSleeper);
+        }
     }
 
     private final Optional<PlayerUsage> usage;
@@ -127,24 +147,19 @@ final class RecentGames {
         return ids.isPresent();
     }
 
-    /** Returns the latest week either nflverse or Sleeper holds; 0 when neither holds one. */
-    int latestWeek() {
-        return latestWeek;
-    }
-
     /** Returns the player's last {@link #COUNT} games of role and opportunity, oldest first. */
     List<Usage> usage(DirectoryPlayer player) {
-        List<Usage> all = new ArrayList<>(usage.flatMap(held -> gsisId(player).map(held::games))
+        List<Usage> held = usage.flatMap(feed -> gsisId(player).map(feed::games))
                 .orElse(List.of())
                 .stream()
                 .map(game -> new Usage(game, Set.of()))
-                .toList());
-        filledUsage(player, all).ifPresent(filled -> {
-            all.removeIf(held -> held.game().week() == filled.game().week());
-            all.add(filled);
-            all.sort(Comparator.comparingInt(held -> held.game().week()));
-        });
-        return List.copyOf(last(all, COUNT));
+                .toList();
+        return lastGamesWithFill(held, sleeperGapFill(player, held));
+    }
+
+    /** Returns the player's game of role and opportunity in the latest week, if he has one. */
+    Optional<Usage> latestUsage(DirectoryPlayer player) {
+        return latest(usage(player));
     }
 
     /**
@@ -153,30 +168,40 @@ final class RecentGames {
      * of his that week.
      */
     List<Production> production(DirectoryPlayer player) {
-        List<WeeklyStats.StatLine> held = gsisId(player)
+        List<Production> held = gsisId(player)
                 .map(gsis -> lines.getOrDefault(gsis, List.of()))
                 .orElse(List.of())
                 .stream()
-                .sorted(Comparator.comparingInt(WeeklyStats.StatLine::week))
+                .map(line -> new Production(line.week(), line.stats(), line.opponent(),
+                        Set.of()))
                 .toList();
-        boolean heldThatWeek = held.stream().anyMatch(line -> line.week() == sleeper.week());
-        Optional<Map<String, Double>> filled = heldThatWeek ? Optional.empty()
-                : sleeper.stats(player);
-        List<Production> games = new ArrayList<>(last(held,
-                filled.isPresent() ? COUNT - 1 : COUNT).stream()
-                .map(line -> new Production(line.week(), line.stats(), line.opponent(), false))
-                .toList());
-        filled.ifPresent(stats -> games.add(new Production(sleeper.week(), stats,
-                sleeper.opponent(player), true)));
-        return List.copyOf(games);
+        boolean heldThatWeek = held.stream().anyMatch(game -> game.week() == sleeper.week());
+        Optional<Production> filled = heldThatWeek ? Optional.empty()
+                : sleeper.stats(player).map(stats -> new Production(sleeper.week(), stats,
+                        sleeper.opponent(player), Set.of(Part.BOX_SCORE)));
+        return lastGamesWithFill(held, filled);
     }
 
-    /**
-     * Returns the player's game in the week Sleeper fills, with each part
-     * nflverse lacks taken from Sleeper; empty when Sleeper gives nothing
-     * nflverse lacks.
-     */
-    private Optional<Usage> filledUsage(DirectoryPlayer player, List<Usage> held) {
+    /** Returns the player's box score in the latest week, if he has one. */
+    Optional<Production> latestProduction(DirectoryPlayer player) {
+        return latest(production(player));
+    }
+
+    private static <T extends Game> List<T> lastGamesWithFill(List<T> held, Optional<T> filled) {
+        List<T> all = new ArrayList<>(held);
+        filled.ifPresent(game -> {
+            all.removeIf(each -> each.week() == game.week());
+            all.add(game);
+        });
+        all.sort(Comparator.comparingInt(Game::week));
+        return List.copyOf(all.subList(Math.max(0, all.size() - COUNT), all.size()));
+    }
+
+    private <T extends Game> Optional<T> latest(List<T> games) {
+        return games.stream().filter(game -> game.week() == latestWeek).findFirst();
+    }
+
+    private Optional<Usage> sleeperGapFill(DirectoryPlayer player, List<Usage> held) {
         if (sleeper.week() == 0) {
             return Optional.empty();
         }
@@ -200,14 +225,10 @@ final class RecentGames {
         return Optional.of(new Usage(new PlayerUsage.Game(game.gsisId(), game.player(),
                 game.position(), game.team(), game.week(), snaps.orElse(game.snaps()),
                 volume.orElse(game.volume()), game.receiving(), game.opportunities(),
-                game.expected()), Collections.unmodifiableSet(fromSleeper)));
+                game.expected()), fromSleeper));
     }
 
     private Optional<String> gsisId(DirectoryPlayer player) {
         return ids.flatMap(map -> map.gsisFor(player.playerId()));
-    }
-
-    private static <T> List<T> last(List<T> games, int count) {
-        return games.subList(Math.max(0, games.size() - count), games.size());
     }
 }
