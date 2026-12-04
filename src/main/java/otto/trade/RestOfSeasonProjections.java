@@ -16,7 +16,6 @@ import otto.lineup.GameWeek;
 import otto.lineup.LeagueScoring;
 import otto.lineup.ProjectionTable;
 import otto.sleeper.SleeperAdapter;
-import otto.sleeper.SleeperSources;
 import otto.sleeper.SourceResult;
 
 /**
@@ -64,13 +63,13 @@ public class RestOfSeasonProjections {
                             + "season");
         }
         if (league.lastRegularWeek().isEmpty()) {
-            return new SourceResult.Unavailable<>(SleeperSources.LEAGUE,
+            return new SourceResult.Unavailable<>("sleeper:league",
                     "the league document does not say when the playoffs start, so I cannot "
                             + "tell how much of the regular season is left");
         }
         LeagueScoring scoring = new LeagueScoring(league.league().scoringSettings());
         if (scoring.isEmpty()) {
-            return new SourceResult.Unavailable<>(SleeperSources.LEAGUE_SETTINGS,
+            return new SourceResult.Unavailable<>("sleeper:league-settings",
                     "the league document carries no scoring settings, so I can price nothing");
         }
 
