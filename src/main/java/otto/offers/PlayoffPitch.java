@@ -8,6 +8,7 @@ import java.util.stream.IntStream;
 
 import otto.advice.Ordinal;
 import otto.advice.Prose;
+import otto.format.Dot;
 import otto.matchup.Position;
 import otto.nflverse.DefenseVersusPosition;
 import otto.nflverse.Schedule;
@@ -88,7 +89,7 @@ record PlayoffPitch(int firstWeek, int lastWeek, Schedule schedule,
             return Optional.empty();
         }
         return gives.stream()
-                .flatMap(player -> byeWeek(player).map(week -> ("%s, whom he would give up, "
+                .flatMap(player -> byeWeek(player).map(week -> ("%s, whom they would give up, "
                         + "has his bye in week %d, a playoff week, while %s %s every playoff "
                         + "week from %d to %d").formatted(player.name(), week,
                         Prose.listed(receives.stream().map(Player::name).toList()),
@@ -114,8 +115,9 @@ record PlayoffPitch(int firstWeek, int lastWeek, Schedule schedule,
                 .map(run -> ("%s gets a soft playoff run, facing %s in weeks %d to %d, "
                         + "defenses that rank %s against %s").formatted(run.player().name(),
                         Prose.listed(run.opponents()), firstWeek, lastWeek,
-                        Prose.listed(run.ranks().stream().map(rank -> Ordinal.standing(rank,
-                                defenses.teams())).toList()),
+                        Prose.listed(run.ranks().stream().map(rank -> "%s %s".formatted(
+                                Dot.matchup(rank).emoji(),
+                                Ordinal.standing(rank, defenses.teams()))).toList()),
                         run.position().plural()));
     }
 

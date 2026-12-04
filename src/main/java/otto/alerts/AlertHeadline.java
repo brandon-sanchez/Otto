@@ -47,7 +47,8 @@ final class AlertHeadline {
      * cleared, or 🔔 for a status with no dot such as not active, or one
      * this code doesn't know; 🔴 or ✅ for a team announcement, by
      * whether the team says he plays; 📉 for a role slip or a notable
-     * drop; 🔁 for a trade in the league; 👀 for a Watchlist player; ⚠️
+     * drop; 🔁 for a trade, or for a Commissioner Edit that moved
+     * players, which is not called a trade alert; 👀 for a Watchlist player; ⚠️
      * for a lineup that can't score; ⬆️ for a better lineup.
      */
     static String of(AlertCandidate candidate) {
@@ -59,7 +60,8 @@ final class AlertHeadline {
             case TRANSITION -> status(player, candidate);
             case ROLE_SLIP -> "📉 %s's role is slipping".formatted(player);
             case DROP -> "📉 %s was dropped in your league".formatted(player);
-            case TRADE -> "🔁 <b>Trade in your league</b>";
+            case TRADE -> "🔁 <b>Trade Alert</b>";
+            case COMMISSIONER_EDIT -> "🔁 <b>Trade in your league</b>";
             case WATCHLIST -> "👀 %s, on your watchlist".formatted(player);
             case LEGALITY -> "⚠️ <b>Your lineup has a problem</b>";
             case EDGE -> "⬆️ <b>Your lineup can score more</b>";

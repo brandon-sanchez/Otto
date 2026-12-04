@@ -34,7 +34,9 @@ import otto.storage.OttoJson;
  * players it moves, that the advice is conditional on every unknown,
  * that every claim cites evidence that supports it, and the message's
  * voice: no "lock", no confidence labels, no evidence id written out,
- * the kickoff phrase when one is required, and the length limit. It
+ * the kickoff phrase when one is required, the length limit, and
+ * matchups written in words with every defense rank dotted
+ * ({@link MatchupWording}). It
  * reads the words the user sees: the message with its formatting tags
  * and emoji removed, so bold or a coloured dot never fails a check and
  * never counts toward the length.
@@ -56,6 +58,7 @@ public class AdviceCheck {
     private static final Pattern CONFIDENCE_LABEL =
             Pattern.compile("(?i:\\bconfidence\\b)|\\b(HIGH|MEDIUM|LOW)\\b");
     private static final Pattern DOLLARS = Pattern.compile("\\$\\s?(\\d+)");
+    private static final Pattern NUMBER = Pattern.compile("\\d+");
     private static final Pattern CODE_FENCE = Pattern.compile("(?s)^```(?:json)?\\s*(.*?)\\s*```$");
     private static final String PROJECTION = "projection";
     private static final String MATCHUP_PREFIX = "matchup-";
@@ -95,6 +98,9 @@ public class AdviceCheck {
      * the text named last, whoever else it goes on to name.
      */
     private static final Pattern OPENS_WITH_PRONOUN = Pattern.compile("^\\s*(?:He|His)\\b");
+
+    /** A pronoun that stands for a player the text named earlier. */
+    private static final Pattern PRONOUN = Pattern.compile("(?i)\\b(?:he|his|him)\\b");
 
     private static final Pattern BEFORE_SENTENCE_START = Pattern.compile("(?:^|[.!?\\n])\\s*$");
 
@@ -194,7 +200,8 @@ public class AdviceCheck {
      */
     public List<String> checkAnswer(EvidenceBundle bundle, AdviceAnswer written,
             Set<String> citedInText) {
-        AdviceAnswer answer = written.withMessage(TelegramHtml.words(written.message()));
+        AdviceAnswer answer = citingExactIds(bundle, written)
+                .withMessage(TelegramHtml.words(written.message()));
         List<String> failures = new ArrayList<>();
         List<BundlePlayer> outsiders = citedOutsiders(bundle, answer, citedInText);
         checkPlayers(bundle, answer, outsiders, failures);
@@ -206,13 +213,28 @@ public class AdviceCheck {
         checkConditions(bundle, answer, failures);
         checkBudget(bundle, answer, failures);
         checkVoice(bundle, answer, failures);
+        failures.addAll(MatchupWording.failures(written.message()));
         return failures;
+    }
+
+    /** Returns the answer with every claim's cited ids read by {@link Citations#resolve}. */
+    private static AdviceAnswer citingExactIds(EvidenceBundle bundle, AdviceAnswer answer) {
+        List<AdviceAnswer.Claim> claims = answer.claims().stream()
+                .map(claim -> new AdviceAnswer.Claim(claim.text(), claim.evidence().stream()
+                        .map(id -> Citations.resolve(id, bundle))
+                        .toList()))
+                .toList();
+        return new AdviceAnswer(answer.message(), answer.move(), answer.players(), claims,
+                answer.comparisons(), answer.plan(), answer.conditions());
     }
 
     /**
      * Returns the answer with its text replaced, every claim's citation
-     * lists taken out, and every player written by full name in an id
-     * field read as his id.
+     * lists taken out, every player written by full name in an id field
+     * read as his id, and every bundle player the message names by full
+     * name listed in "players" whether or not the model listed him, so
+     * the list of who an answer is about never depends on the model
+     * remembering it.
      */
     private static AdviceAnswer read(EvidenceBundle bundle, AdviceAnswer answer,
             String message) {
@@ -221,7 +243,14 @@ public class AdviceCheck {
         return new AdviceAnswer(message,
                 answer.move().map(move -> new LineupMove(NamedIds.resolve(move.start(), names),
                         NamedIds.resolve(move.bench(), names), move.slot())),
-                answer.players().stream().map(id -> NamedIds.resolve(id, names)).toList(),
+                Stream.concat(
+                        answer.players().stream().map(id -> NamedIds.resolve(id, names)),
+                        bundle.players().stream()
+                                .filter(player -> word(player.fullName())
+                                        .matcher(TelegramHtml.words(message)).find())
+                                .map(BundlePlayer::playerId))
+                        .distinct()
+                        .toList(),
                 Citations.strip(answer.claims(), bundle),
                 answer.comparisons().stream()
                         .map(comparison -> new AdviceAnswer.Comparison(
@@ -293,8 +322,10 @@ public class AdviceCheck {
      * The evidence about a player is every item that names him or his
      * id, every item that names no player, his projection, and the items
      * cited by claims about him. A sentence that opens with "He" or "His"
-     * is also about whoever the text named last, and a person named from
-     * cited evidence is held to the items that name him.
+     * is also about whoever the text named last, and so are the words a
+     * sentence writes after "he", "his" or "him" and before its first
+     * name. A person named from cited evidence is held to the items that
+     * name him.
      */
     private void checkQuantities(EvidenceBundle bundle, AdviceAnswer answer,
             List<BundlePlayer> outsiders, List<String> failures) {
@@ -313,28 +344,51 @@ public class AdviceCheck {
         List<BundlePlayer> nameable = Stream.concat(bundle.players().stream(),
                 outsiders.stream()).toList();
         List<BundlePlayer> namedLast = List.of();
+        Set<BundlePlayer> introduced = new HashSet<>();
         for (String sentence : SENTENCE_END.split(message)) {
+            nameable.stream()
+                    .filter(player -> sentence.contains(player.fullName()))
+                    .forEach(introduced::add);
             List<BundlePlayer> inSentence = nameable.stream()
                     .filter(player -> names(sentence, player))
+                    .filter(player -> !isNamesakesSurname(player, nameable, introduced))
                     .toList();
             if (inSentence.isEmpty()) {
                 continue;
             }
-            List<BundlePlayer> named = OPENS_WITH_PRONOUN.matcher(sentence).find()
-                    ? Stream.concat(inSentence.stream(), namedLast.stream()).distinct().toList()
-                    : inSentence;
-            namedLast = named;
-            Set<Quantity> about = quantitiesAbout(bundle, answer, named);
-            Quantity.in(sentence).stream()
-                    .filter(stated -> known.contains(stated.quantity()))
-                    .filter(stated -> !about.contains(stated.quantity()))
-                    .map(Quantity.Stated::describe)
-                    .distinct()
-                    .forEach(stated -> failures.add(
-                            "The %s is not in the evidence about %s.".formatted(stated,
-                                    named.stream().map(BundlePlayer::fullName)
-                                            .collect(Collectors.joining(" or ")))));
+            List<BundlePlayer> withLast = Stream.concat(inSentence.stream(),
+                    namedLast.stream()).distinct().toList();
+            int firstName = firstNameAt(sentence, inSentence);
+            Matcher pronoun = PRONOUN.matcher(sentence);
+            if (OPENS_WITH_PRONOUN.matcher(sentence).find()) {
+                checkAbout(bundle, answer, sentence, withLast, known, failures);
+                namedLast = withLast;
+            } else if (pronoun.find() && pronoun.start() < firstName) {
+                checkAbout(bundle, answer, sentence.substring(0, firstName), withLast, known,
+                        failures);
+                checkAbout(bundle, answer, sentence.substring(firstName), inSentence, known,
+                        failures);
+                namedLast = withLast;
+            } else {
+                checkAbout(bundle, answer, sentence, inSentence, known, failures);
+                namedLast = inSentence;
+            }
         }
+    }
+
+    /** Holds the text's known numbers and ranks to the evidence about the players. */
+    private static void checkAbout(EvidenceBundle bundle, AdviceAnswer answer, String text,
+            List<BundlePlayer> named, Set<Quantity> known, List<String> failures) {
+        Set<Quantity> about = quantitiesAbout(bundle, answer, named);
+        Quantity.in(text).stream()
+                .filter(stated -> known.contains(stated.quantity()))
+                .filter(stated -> !about.contains(stated.quantity()))
+                .map(Quantity.Stated::describe)
+                .distinct()
+                .forEach(stated -> failures.add(
+                        "The %s is not in the evidence about %s.".formatted(stated,
+                                named.stream().map(BundlePlayer::fullName)
+                                        .collect(Collectors.joining(" or ")))));
     }
 
     private static Set<Quantity> quantitiesAbout(EvidenceBundle bundle, AdviceAnswer answer,
@@ -359,9 +413,50 @@ public class AdviceCheck {
                         value.equals(player.playerId()) || value.contains(player.fullName()));
     }
 
+    /**
+     * Returns where the sentence first names one of the players, by full
+     * name or surname. The words before it can only be about a player
+     * named earlier, so "his 13 targets" there is that earlier player's.
+     */
+    private static int firstNameAt(String sentence, List<BundlePlayer> named) {
+        return named.stream()
+                .mapToInt(player -> {
+                    int fullName = sentence.indexOf(player.fullName());
+                    Matcher surname = surname(lastName(player.fullName())).matcher(sentence);
+                    return fullName >= 0 ? fullName
+                            : surname.find() ? surname.start() : sentence.length();
+                })
+                .min()
+                .orElse(sentence.length());
+    }
+
+    /**
+     * Returns whether a surname in the text so far belongs to another
+     * player: this one has not been written by full name and a player
+     * who shares his surname has, so "Robinson" after "Wandale Robinson"
+     * is not Bijan Robinson and Bijan Robinson's numbers do not back it.
+     */
+    private static boolean isNamesakesSurname(BundlePlayer player, List<BundlePlayer> nameable,
+            Set<BundlePlayer> introduced) {
+        String lastName = lastName(player.fullName());
+        return !introduced.contains(player) && nameable.stream()
+                .anyMatch(other -> introduced.contains(other)
+                        && lastName(other.fullName()).equals(lastName));
+    }
+
     private static boolean names(String text, BundlePlayer player) {
         return text.contains(player.fullName())
-                || surname(lastName(player.fullName())).matcher(text).find();
+                || hasSurname(player)
+                        && surname(lastName(player.fullName())).matcher(text).find();
+    }
+
+    /**
+     * Returns whether the last word of his name can stand alone as his
+     * name. A number cannot, as in "RB Depth 12": the same digits written
+     * anywhere else are a figure, not him.
+     */
+    private static boolean hasSurname(BundlePlayer player) {
+        return !NUMBER.matcher(lastName(player.fullName())).matches();
     }
 
     /**
@@ -486,6 +581,12 @@ public class AdviceCheck {
         String ids = bundle.rosterPlans().stream()
                 .map(plan -> "\"" + plan.id() + "\"")
                 .collect(Collectors.joining(", "));
+        // A plan id such as "ir-add" is code, while "hold" or "drop" is also a plain word.
+        bundle.rosterPlans().stream()
+                .map(RosterPlan::id)
+                .filter(id -> id.contains("-") && answer.message().contains(id))
+                .forEach(id -> failures.add(("The message writes the plan id \"%s\". Say the "
+                        + "plan in plain words instead.").formatted(id)));
         if (answer.plan().isEmpty()) {
             failures.add("Choose one roster plan in \"plan\". The legal plans are: %s."
                     .formatted(ids));
@@ -506,6 +607,21 @@ public class AdviceCheck {
                 .forEach(playerId -> failures.add(
                         "The plan \"%s\" moves %s, so the message must name him by full name."
                                 .formatted(plan.get().id(), name(bundle, playerId))));
+        Set<String> involved = new HashSet<>();
+        involved.add(bundle.players().getFirst().playerId());
+        plan.get().drop().ifPresent(involved::add);
+        plan.get().add().ifPresent(involved::add);
+        answer.move().ifPresent(move -> {
+            involved.add(move.start());
+            involved.add(move.bench());
+        });
+        answer.players().stream()
+                .filter(playerId -> !involved.contains(playerId))
+                .filter(playerId -> bundle.player(playerId).isPresent())
+                .forEach(playerId -> failures.add(("The message names %s, but the advice "
+                        + "recommends no lineup move or roster plan that involves him. Name "
+                        + "another player only when the advice moves him.")
+                        .formatted(name(bundle, playerId))));
     }
 
     private static void checkConditions(EvidenceBundle bundle, AdviceAnswer answer,
@@ -620,31 +736,46 @@ public class AdviceCheck {
 
     private static int firstSurnameOutsideOtherNames(BundlePlayer player, EvidenceBundle bundle,
             String message) {
+        if (!hasSurname(player)) {
+            return -1;
+        }
         String lastName = lastName(player.fullName());
         boolean commonWord = COMMON_WORD_SURNAMES.contains(lastName);
+        List<String> namesakes = bundle.players().stream()
+                .map(BundlePlayer::fullName)
+                .filter(name -> !name.equals(player.fullName())
+                        && lastName(name).equals(lastName))
+                .toList();
         Matcher surname = surname(lastName).matcher(message);
         while (surname.find()) {
             int at = surname.start();
             if (commonWord && opensASentence(message, at)) {
                 continue;
             }
-            boolean insideAnotherName = bundle.players().stream()
-                    .map(BundlePlayer::fullName)
-                    .filter(name -> !name.equals(player.fullName()))
-                    .anyMatch(name -> {
-                        Matcher other = word(name).matcher(message);
-                        while (other.find()) {
-                            if (other.start() <= at && at < other.end()) {
-                                return true;
-                            }
-                        }
-                        return false;
-                    });
-            if (!insideAnotherName) {
+            if (namesakes.stream().anyMatch(name -> introducedBefore(message, name, at))) {
+                continue;
+            }
+            if (!insideAnotherName(player, bundle, message, at)) {
                 return at;
             }
         }
         return -1;
+    }
+
+    /** Returns whether the position falls inside another bundle player's full name. */
+    private static boolean insideAnotherName(BundlePlayer player, EvidenceBundle bundle,
+            String message, int at) {
+        return bundle.players().stream()
+                .map(BundlePlayer::fullName)
+                .filter(name -> !name.equals(player.fullName()))
+                .anyMatch(name -> word(name).matcher(message).results()
+                        .anyMatch(other -> other.start() <= at && at < other.end()));
+    }
+
+    /** Returns whether the full name is written before the position, so a surname there is his. */
+    private static boolean introducedBefore(String message, String fullName, int at) {
+        int introduced = message.indexOf(fullName);
+        return introduced >= 0 && introduced + fullName.length() <= at;
     }
 
     private static boolean opensASentence(String message, int at) {

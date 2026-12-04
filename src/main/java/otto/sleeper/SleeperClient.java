@@ -39,6 +39,7 @@ public class SleeperClient {
      * @param etag the ETag from the last stored copy, or null on first fetch
      */
     public SourceResult<Fetched> get(String path, String etag) {
+        String source = "sleeper:" + path;
         try {
             RestClient.RequestHeadersSpec<?> request = http.get().uri(path);
             if (etag != null) {
@@ -46,12 +47,12 @@ public class SleeperClient {
             }
             ResponseEntity<byte[]> response = request.retrieve().toEntity(byte[].class);
             if (response.getStatusCode() == HttpStatus.NOT_MODIFIED) {
-                return new SourceResult.Ok<>(Fetched.notModified(etag));
+                return new SourceResult.Ok<>(Fetched.notModified(etag), source);
             }
             JsonNode body = OttoJson.MAPPER.readTree(response.getBody());
-            return new SourceResult.Ok<>(Fetched.of(body, response.getHeaders().getETag()));
+            return new SourceResult.Ok<>(Fetched.of(body, response.getHeaders().getETag()), source);
         } catch (Exception e) {
-            return new SourceResult.Unavailable<>("sleeper:" + path, e.getMessage());
+            return new SourceResult.Unavailable<>(source, e.getMessage());
         }
     }
 
