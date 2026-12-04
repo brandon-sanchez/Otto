@@ -30,6 +30,13 @@ final class LineupEvidence {
     static final int PREGAME_MAX_LENGTH = 280;
     static final int MAX_LENGTH = 600;
 
+    /**
+     * The longest advice on a Questionable or Doubtful player: what his
+     * news says about his chance to play and a reminder to check before
+     * kickoff, in two or three short lines.
+     */
+    static final int UNCERTAIN_MAX_LENGTH = 280;
+
     private static final int MINUTE_ROUNDING = 5;
     private static final String EMPTY_STARTER = "0";
 
@@ -136,7 +143,7 @@ final class LineupEvidence {
         problem.put("slot", slot.name());
         builder.addProblem(problem);
         String fact = "%s in your %s slot.".formatted(TelegramHtml.bold("%s is still %s"
-                .formatted(builder.name(playerId), builder.designation(playerId))), slot.name());
+                .formatted(builder.name(playerId), builder.designation(playerId))), slot.label());
         return builder.draft("Advise whether to keep this starter in or replace him.",
                 builder.legalStarts(slotIndex), true, kickoff, Optional.of(fact),
                 false);
@@ -162,8 +169,19 @@ final class LineupEvidence {
     Draft decisionDraft(String task, List<LineupMove> moves, boolean noChangeAllowed,
             List<RosterPlan> plans, List<String> unknowns, Optional<String> urgentFacts,
             boolean holdStaysSilent) {
+        return decisionDraft(task, moves, noChangeAllowed, plans, unknowns, urgentFacts,
+                holdStaysSilent, MAX_LENGTH);
+    }
+
+    /**
+     * As {@link #decisionDraft(String, List, boolean, List, List, Optional, boolean)}, with
+     * the longest message allowed, in characters.
+     */
+    Draft decisionDraft(String task, List<LineupMove> moves, boolean noChangeAllowed,
+            List<RosterPlan> plans, List<String> unknowns, Optional<String> urgentFacts,
+            boolean holdStaysSilent, int maxLength) {
         EvidenceBundle bundle = new EvidenceBundle(task, evidence, List.copyOf(players.values()),
-                moves, noChangeAllowed, Optional.empty(), MAX_LENGTH, Optional.empty(), plans,
+                moves, noChangeAllowed, Optional.empty(), maxLength, Optional.empty(), plans,
                 unknowns);
         return new Draft(bundle, urgentFacts, holdStaysSilent, Map.copyOf(reasons));
     }
@@ -206,7 +224,7 @@ final class LineupEvidence {
                         .thenComparing(Comparator.naturalOrder()))
                 .forEach(playerId -> {
                     addPlayer(playerId, "playable bench option for the %s slot"
-                            .formatted(slot.name()), !moves.isEmpty());
+                            .formatted(slot.label()), !moves.isEmpty());
                     moves.add(new LineupMove(playerId, bench, slot.name()));
                 });
         return moves;
@@ -227,7 +245,7 @@ final class LineupEvidence {
     }
 
     static String fillSlot(Slot slot) {
-        return TelegramHtml.bold("Fill your %s slot".formatted(slot.name()));
+        return TelegramHtml.bold("Fill your %s slot".formatted(slot.label()));
     }
 
     void addPlayer(String playerId, String reason) {
@@ -294,7 +312,7 @@ final class LineupEvidence {
     private String lineupRole(String playerId) {
         int index = roster.starters().indexOf(playerId);
         if (index >= 0 && index < week.startingSlots().size()) {
-            return "starting in the %s slot".formatted(week.startingSlots().get(index).name());
+            return "starting in the %s slot".formatted(week.startingSlots().get(index).label());
         }
         if (roster.reserve().contains(playerId)) {
             return "on IR";

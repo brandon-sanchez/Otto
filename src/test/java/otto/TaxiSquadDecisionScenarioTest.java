@@ -116,7 +116,7 @@ class TaxiSquadDecisionScenarioTest extends WireSeamTest {
                 .withRequestBody(matchingJsonPath("$.text", OutboundStubs.underHeadline(TAXI_ROOKIE))));
         DecisionRecord record = onlyRecord();
         assertThat(record.outcome()).isEqualTo(new Outcome.Sent(TAXI_ROOKIE));
-        assertThat(planIds(record)).contains("taxi", "taxi-add", "hold");
+        assertThat(planIds(record)).contains("taxi", "hold").doesNotContain("taxi-add");
         assertThat(evidence(record, "experience-" + ROOKIE).path("facts").toString())
                 .contains("\"yearsInLeague\":\"0\"", "\"rookie\":\"yes\"",
                         "\"taxiEligibility\":\"eligible\"");

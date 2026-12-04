@@ -27,7 +27,8 @@ import otto.storage.DocumentNaming;
  * <p>Small means a record whose size is settled by its shape: the
  * user's Settings, Watchlist and Mutes, one conversation trimmed to
  * its newest turns, three markers, the list of followed leagues, the
- * league the chat is about, each Alert delivery record, where each
+ * league the chat is about, the data sources that are down, each Alert
+ * delivery record, where each
  * waiver board's full list resumes, and the research cache: one
  * player's stories, capped at a fixed count, and the index of when
  * each player was last read. The market values are small too: one day
@@ -62,7 +63,8 @@ public enum DocumentPlacement {
             "telegram-updates",
             "account-deletion-request",
             "followed-leagues",
-            "chat-league");
+            "chat-league",
+            "source-outages");
 
     private static final Set<String> SMALL_PREFIXES = Set.of(
             "alert-delivery-",

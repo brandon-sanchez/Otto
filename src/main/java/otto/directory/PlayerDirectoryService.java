@@ -29,6 +29,9 @@ import otto.sleeper.SourceResult;
 public class PlayerDirectoryService {
 
     private static final String PLAYERS_PATH = "/v1/players/nfl";
+
+    /** The source an {@link Update.Unavailable} from this service names. */
+    public static final String SOURCE = "sleeper:" + PLAYERS_PATH;
     private static final Set<String> KEPT_POSITIONS = Set.of("QB", "RB", "WR", "TE");
 
     /** Every letter Sleeper's players file writes for a defender. */
@@ -113,7 +116,7 @@ public class PlayerDirectoryService {
                 new Update.Unavailable(unavailable.source(), unavailable.reason());
             case SourceResult.Ok<SleeperClient.Fetched> ok -> {
                 if (ok.value().notModified() && existing.isEmpty()) {
-                    yield new Update.Unavailable("sleeper:" + PLAYERS_PATH,
+                    yield new Update.Unavailable(SOURCE,
                             "304 without a stored directory");
                 }
                 PlayerDirectory updated;
