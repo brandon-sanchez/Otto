@@ -1,21 +1,21 @@
 package otto.matchup;
 
 /**
- * What a rank means for the fantasy player, as a colour: red is bad news
- * for him, green good news. A rank in the top third of its population or
- * the bottom third takes a colour; one in the middle third, or one that
- * is in both because the population is tiny, is neutral.
+ * Whether a rank is good or bad news for the fantasy player. A rank in
+ * the top third of its population or the bottom third is one or the
+ * other; one in the middle third, or one that is in both because the
+ * population is tiny, is neutral.
  */
 public enum Tone {
 
     /** Bad news for him: a hard matchup, or a stat that hurts his output. */
-    RED,
+    BAD,
 
     /** Neither clearly good nor clearly bad. */
     NEUTRAL,
 
     /** Good news for him: an easy matchup, or a stat that helps his output. */
-    GREEN;
+    GOOD;
 
     /**
      * Returns the tone of one place in a ranking.
@@ -32,6 +32,6 @@ public enum Tone {
         if (top == bottom) {
             return NEUTRAL;
         }
-        return top == firstIsGood ? GREEN : RED;
+        return top == firstIsGood ? GOOD : BAD;
     }
 }

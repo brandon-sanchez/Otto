@@ -1,6 +1,7 @@
 package otto.decisions;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -18,7 +19,8 @@ class DropRankingTest {
                             Optional.of(21.4)),
                     valued("Juwan Johnson", "TE", 600), valued("Khalil Shakir", "WR", 900),
                     valued("Parker Washington", "WR", 2400),
-                    valued("Travis Etienne Jr.", "RB", 3100), valued("Breece Hall", "RB", 5200)));
+                    valued("Travis Etienne Jr.", "RB", 3100), valued("Breece Hall", "RB", 5200)),
+            Map.of());
 
     @Test
     void aClaimMayDropTheThreeLeastValuablePlayersOrTheLeastValuableAtItsPosition() {
@@ -52,5 +54,19 @@ class DropRankingTest {
         assertThat(RANKING.lowestFirst().getFirst().describe())
                 .isEqualTo("no market value, 21.4 rest-of-season projected points");
         assertThat(RANKING.lowestFirst().get(1).describe()).isEqualTo("market value 600");
+    }
+
+    @Test
+    void aMustStartIsNeverAllowedAsADropEvenAtTheBottomOfTheRanking() {
+        DropRanking ranking = new DropRanking("FantasyCalc redraft market value",
+                List.of(valued("Christian Watson", "WR", 300), valued("Khalil Shakir", "WR", 900),
+                        valued("Juwan Johnson", "TE", 1000), valued("Breece Hall", "RB", 5200)),
+                Map.of("Christian Watson", 18));
+
+        assertThat(ranking.mustStart("Christian Watson")).contains(18);
+        assertThat(ranking.allowsDrop("Christian Watson", "WR", "WR")).isFalse();
+        assertThat(ranking.droppableFor("WR")).extracting(DropRanking.Ranked::fullName)
+                .containsExactly("Khalil Shakir", "Juwan Johnson", "Breece Hall");
+        assertThat(ranking.mustStart("Khalil Shakir")).isEmpty();
     }
 }

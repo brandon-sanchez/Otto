@@ -16,6 +16,7 @@ import otto.check.WeekFacts;
 import otto.directory.DirectoryPlayer;
 import otto.directory.PlayerHealth;
 import otto.directory.PlayerLookup;
+import otto.format.Dot;
 import otto.lineup.GameWeek;
 import otto.lineup.LeagueScoring;
 import otto.lineup.ProjectionTable;
@@ -347,8 +348,9 @@ public class PlayerAnalysis {
                 allowed.get().display(),
                 allowed.get().rank(),
                 table.get().teams(),
-                "%s allow %s points per game to %s - %s toughest of %d (%s)".formatted(
+                "%s allow %s points per game to %s - %s %s toughest of %d (%s)".formatted(
                         opponent.get(), allowed.get().display(), player.position(),
+                        Dot.matchup(allowed.get().rank()).emoji(),
                         ordinal(allowed.get().rank()), table.get().teams(),
                         table.get().basis()));
     }

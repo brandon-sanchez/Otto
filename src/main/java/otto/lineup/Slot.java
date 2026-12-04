@@ -22,6 +22,9 @@ import java.util.stream.Collectors;
  */
 public record Slot(String name, Set<String> eligible) {
 
+    private static final String QB = "QB";
+    private static final String SUPER_FLEX = "SUPER_FLEX";
+
     private static final Set<String> ALL_POSITIONS = Set.of("QB", "RB", "WR", "TE");
     private static final Map<String, Set<String>> ELIGIBILITY = Map.of(
             "QB", Set.of("QB"),
@@ -93,5 +96,16 @@ public record Slot(String name, Set<String> eligible) {
      */
     public boolean accepts(String position) {
         return position != null && eligible.contains(position);
+    }
+
+    /**
+     * Returns whether the slot is one a team fills from this position
+     * alone: a slot that takes only that position, or, for a quarterback,
+     * a Superflex slot, which leagues fill with a quarterback. A flex slot
+     * and a slot type Otto does not model are never dedicated.
+     */
+    public boolean dedicatedTo(String position) {
+        return eligible.equals(Set.of(position)) && modelledExactly()
+                || QB.equals(position) && SUPER_FLEX.equals(name);
     }
 }

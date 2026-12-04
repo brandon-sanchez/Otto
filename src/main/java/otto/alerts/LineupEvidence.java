@@ -30,6 +30,13 @@ final class LineupEvidence {
     static final int PREGAME_MAX_LENGTH = 280;
     static final int MAX_LENGTH = 600;
 
+    /**
+     * The longest advice on a Questionable or Doubtful player: what his
+     * news says about his chance to play and a reminder to check before
+     * kickoff, in two or three short lines.
+     */
+    static final int UNCERTAIN_MAX_LENGTH = 280;
+
     private static final int MINUTE_ROUNDING = 5;
     private static final String EMPTY_STARTER = "0";
 
@@ -162,8 +169,19 @@ final class LineupEvidence {
     Draft decisionDraft(String task, List<LineupMove> moves, boolean noChangeAllowed,
             List<RosterPlan> plans, List<String> unknowns, Optional<String> urgentFacts,
             boolean holdStaysSilent) {
+        return decisionDraft(task, moves, noChangeAllowed, plans, unknowns, urgentFacts,
+                holdStaysSilent, MAX_LENGTH);
+    }
+
+    /**
+     * As {@link #decisionDraft(String, List, boolean, List, List, Optional, boolean)}, with
+     * the longest message allowed, in characters.
+     */
+    Draft decisionDraft(String task, List<LineupMove> moves, boolean noChangeAllowed,
+            List<RosterPlan> plans, List<String> unknowns, Optional<String> urgentFacts,
+            boolean holdStaysSilent, int maxLength) {
         EvidenceBundle bundle = new EvidenceBundle(task, evidence, List.copyOf(players.values()),
-                moves, noChangeAllowed, Optional.empty(), MAX_LENGTH, Optional.empty(), plans,
+                moves, noChangeAllowed, Optional.empty(), maxLength, Optional.empty(), plans,
                 unknowns);
         return new Draft(bundle, urgentFacts, holdStaysSilent, Map.copyOf(reasons));
     }

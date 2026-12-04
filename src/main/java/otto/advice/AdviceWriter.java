@@ -55,11 +55,15 @@ public class AdviceWriter {
 
     private static final String PLAYER_DECISION = """
             Also decide what to do with the player the decision is about: choose
-            exactly one of "rosterPlans" by its "id", lead with it in bold, and explain
+            exactly one of "rosterPlans" by its "id", lead with it in bold, written in
+            plain words and never as its id, and explain
             it in two or three short lines that connect his news, the league's format
             and rules, and the roster. Focus on what the news changes for the user's
             roster or lineup. Mention the status again only when the label itself matters,
-            such as when a team says he is Out but Sleeper still shows Questionable. Name every player the plan drops or adds. Weigh the
+            such as when a team says he is Out but Sleeper still shows Questionable. Name every
+            player the plan drops or adds. Name another player only when the advice
+            recommends a lineup move or roster plan that involves him, and never compare
+            the player with anyone the advice leaves where he is. Weigh the
             league's format: redraft is about this season, dynasty and keeper leagues
             also value the seasons after it. A missing projection or report is
             unknown, never zero. When "unknowns" lists evidence ids, the decision
