@@ -49,8 +49,9 @@ public class LeagueDocumentNaming implements DocumentNaming {
             "alert-delivery-lease:");
 
     /**
-     * Documents about the owner or the NFL rather than one league, and
-     * documents whose entries carry their own league id.
+     * Documents about the owner, the NFL or Otto's data sources rather
+     * than one league, and documents whose entries carry their own league
+     * id.
      */
     private static final Set<String> SHARED = Set.of(
             "conversation",
@@ -68,7 +69,8 @@ public class LeagueDocumentNaming implements DocumentNaming {
             "keeper-rules",
             "alert-id-sequence",
             "telegram-updates",
-            "account-deletion-request");
+            "account-deletion-request",
+            "source-outages");
 
     /**
      * The nflverse feeds, ffopportunity's expected points among them, each
