@@ -32,7 +32,7 @@ public class PlayerDirectoryService {
 
     /** The source an {@link Update.Unavailable} from this service names. */
     public static final String SOURCE = "sleeper:" + PLAYERS_PATH;
-    private static final Set<String> KEPT_POSITIONS = Set.of("QB", "RB", "WR", "TE");
+    private static final Set<String> KEPT_POSITIONS = Set.copyOf(PlayerDirectory.POSITIONS);
 
     /** Every letter Sleeper's players file writes for a defender. */
     private static final Set<String> DEFENSIVE_POSITIONS = Set.of(
