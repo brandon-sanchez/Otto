@@ -24,6 +24,10 @@ class AdviceCheckPronounTest {
         @Override
         public void store(String name, byte[] json) {
         }
+
+        @Override
+        public void delete(String name) {
+        }
     };
 
     private static final EvidenceBundle BUNDLE = new EvidenceBundle("task",
