@@ -37,7 +37,7 @@ public record DropRanking(String basis, List<Ranked> lowestFirst, Map<String, In
      * has no market value by design, so the ranking leaves him out and
      * has no say in whether he is dropped.
      */
-    public static final List<String> PRICED_POSITIONS = PlayerPositions.SKILL;
+    public static final Set<String> PRICED_POSITIONS = Set.copyOf(PlayerPositions.SKILL);
 
     /** The ranking of a roster that could not be ranked: it allows and forbids no drop. */
     public static final DropRanking UNKNOWN = new DropRanking("", List.of(), Map.of());

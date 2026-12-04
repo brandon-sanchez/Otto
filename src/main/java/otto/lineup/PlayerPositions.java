@@ -7,6 +7,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import otto.directory.PlayerDirectory;
+
 /**
  * The lineup positions Otto knows, and how it reads a player's,
  * including kickers and team defenses, which the Player Directory does
@@ -23,11 +25,10 @@ public final class PlayerPositions {
     public static final String DEFENSE = "DEF";
 
     /**
-     * The positions that score from offensive skill plays, in the order
-     * a lineup lists them. They are the positions the Player Directory
-     * keeps and a Superflex slot takes.
+     * The offensive skill positions, in the order a lineup lists them:
+     * the ones the Player Directory keeps.
      */
-    public static final List<String> SKILL = List.of("QB", "RB", "WR", "TE");
+    public static final List<String> SKILL = PlayerDirectory.POSITIONS;
 
     /** The positions a FLEX slot takes, in lineup order. */
     public static final List<String> FLEX = List.of("RB", "WR", "TE");
@@ -35,8 +36,9 @@ public final class PlayerPositions {
     /** Every position a lineup slot Otto models takes, in the order a lineup lists them. */
     public static final List<String> LINEUP = List.of("QB", "RB", "WR", "TE", KICKER, DEFENSE);
 
-    /** Orders positions of {@link #LINEUP} as it lists them. */
-    public static final Comparator<String> LINEUP_ORDER = Comparator.comparingInt(LINEUP::indexOf);
+    /** Orders positions as {@link #LINEUP} lists them, with any other position last. */
+    public static final Comparator<String> LINEUP_ORDER = Comparator.comparingInt(
+            position -> LINEUP.contains(position) ? LINEUP.indexOf(position) : LINEUP.size());
 
     /** Sleeper's id for a team defense is the team's code, such as {@code KC}. */
     private static final Pattern TEAM_CODE = Pattern.compile("[A-Z]{2,3}");

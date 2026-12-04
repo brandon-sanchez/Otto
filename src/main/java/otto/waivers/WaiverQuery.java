@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import otto.advice.Prose;
 import otto.lineup.PlayerPositions;
 
 /**
@@ -135,8 +136,9 @@ public record WaiverQuery(Set<String> positions, int count, List<String> replaci
         };
         if (positions.isEmpty()) {
             return new Parsed.Rejected(
-                    ("I rank waiver targets at QB, RB, WR and TE, or at FLEX and all; "
-                            + "\"%s\" is none of those").formatted(position));
+                    ("I rank waiver targets at %s, or at FLEX and all; "
+                            + "\"%s\" is none of those").formatted(Prose.listed(ALL_POSITIONS),
+                                    position));
         }
         return new Parsed.Ok(new WaiverQuery(positions, wanted, drops, needs, note));
     }

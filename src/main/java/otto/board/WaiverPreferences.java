@@ -10,13 +10,14 @@ import java.util.Optional;
 import com.fasterxml.jackson.databind.JavaType;
 import org.springframework.stereotype.Component;
 
+import otto.advice.Prose;
 import otto.advice.ToolAnswer;
 import otto.claims.ClaimRound;
-import otto.lineup.PlayerPositions;
 import otto.sleeper.LeagueRules;
 import otto.sleeper.SleeperAdapter;
 import otto.storage.JsonStore;
 import otto.storage.OttoJson;
+import otto.waivers.WaiverQuery;
 
 /**
  * The waiver preferences the user sets by chat, each scoped to the next
@@ -60,7 +61,7 @@ public class WaiverPreferences {
      * <p>Side effects: "set" and "clear" write the stored document.
      *
      * @param action set, show or clear; blank shows
-     * @param positions the positions to set, any of QB, RB, WR and TE
+     * @param positions the positions to set, any of {@link WaiverQuery#ALL_POSITIONS}
      * @param only true to keep the board to the positions, otherwise
      *        they are ranked first
      * @return unavailable for an unknown action, for a set that names no
@@ -104,14 +105,16 @@ public class WaiverPreferences {
                 .map(position -> position.strip().toUpperCase(Locale.ROOT))
                 .toList();
         if (named.isEmpty()) {
-            return ToolAnswer.unavailable("name at least one position: QB, RB, WR or TE");
+            return ToolAnswer.unavailable("name at least one position: "
+                    + Prose.listed(WaiverQuery.ALL_POSITIONS, "or"));
         }
         Optional<String> unknown = named.stream()
-                .filter(position -> !PlayerPositions.SKILL.contains(position))
+                .filter(position -> !WaiverQuery.ALL_POSITIONS.contains(position))
                 .findFirst();
         if (unknown.isPresent()) {
             return ToolAnswer.unavailable("%s is not a position the waiver board ranks; "
-                    .formatted(unknown.get()) + "it ranks QB, RB, WR and TE");
+                    .formatted(unknown.get()) + "it ranks "
+                    + Prose.listed(WaiverQuery.ALL_POSITIONS));
         }
         Optional<ClaimRound> round = ClaimRound.next(league, now);
         if (round.isEmpty()) {
@@ -120,7 +123,7 @@ public class WaiverPreferences {
         }
         WaiverPreference preference = new WaiverPreference(league.leagueId(),
                 round.get().deadline().toInstant(),
-                PlayerPositions.SKILL.stream().filter(named::contains).toList(),
+                WaiverQuery.ALL_POSITIONS.stream().filter(named::contains).toList(),
                 only ? WaiverPreference.Mode.ONLY : WaiverPreference.Mode.FOCUS, now);
         List<WaiverPreference> preferences = openForOtherLeagues(league.leagueId(), now);
         preferences.add(preference);

@@ -1159,13 +1159,6 @@ public class WaiverScorer {
 
         // -- the user's own team --------------------------------------------
 
-        /**
-         * Replacement level across every player this system knows of,
-         * rostered or not, as the league's shape reads it from a thin
-         * table too, with the basis in words. A replacement level of
-         * zero would price every scrub as a starter, so a thin table's
-         * lowest projected player sets it and the basis says so.
-         */
         private static Replacement replacementFor(LeagueShape shape, PositionRanking ranking,
                 String position) {
             return shape.replacementLine(ranking, position)

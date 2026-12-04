@@ -25,14 +25,14 @@ public record Slot(String name, Set<String> eligible) {
     private static final String QB = "QB";
     private static final String SUPER_FLEX = "SUPER_FLEX";
 
-    private static final Set<String> ALL_POSITIONS = Set.copyOf(PlayerPositions.SKILL);
+    private static final Set<String> SUPER_FLEX_POSITIONS = Set.copyOf(PlayerPositions.SKILL);
     private static final Map<String, Set<String>> ELIGIBILITY = Map.of(
             "QB", Set.of("QB"),
             "RB", Set.of("RB"),
             "WR", Set.of("WR"),
             "TE", Set.of("TE"),
             "FLEX", Set.copyOf(PlayerPositions.FLEX),
-            "SUPER_FLEX", ALL_POSITIONS,
+            SUPER_FLEX, SUPER_FLEX_POSITIONS,
             PlayerPositions.KICKER, Set.of(PlayerPositions.KICKER),
             PlayerPositions.DEFENSE, Set.of(PlayerPositions.DEFENSE));
 
@@ -50,7 +50,7 @@ public record Slot(String name, Set<String> eligible) {
         return rosterPositions.stream()
                 .filter(position -> !"BN".equals(position))
                 .map(position -> new Slot(position,
-                        ELIGIBILITY.getOrDefault(position, ALL_POSITIONS)))
+                        ELIGIBILITY.getOrDefault(position, SUPER_FLEX_POSITIONS)))
                 .toList();
     }
 

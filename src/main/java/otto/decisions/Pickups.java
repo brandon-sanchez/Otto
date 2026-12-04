@@ -32,7 +32,7 @@ import otto.snapshot.RosterSnapshot;
 public final class Pickups {
 
     /** The positions a pickup at another position than the injured player's may play. */
-    private static final Set<String> OTHER_POSITIONS = Set.copyOf(DropRanking.PRICED_POSITIONS);
+    private static final Set<String> OTHER_POSITIONS = DropRanking.PRICED_POSITIONS;
 
     private static final String QB = "QB";
 

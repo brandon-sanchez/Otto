@@ -82,11 +82,7 @@ class KickerAndDefensePositionsScenarioTest extends WireSeamTest {
         assertThat(described).contains("12th among kickers").contains("12th among defenses");
     }
 
-    /**
-     * Matches a model request whose evidence item about the player, inside
-     * the escaped JSON of the user message, gives his position.
-     */
     private static String positionFact(String playerId, String position) {
-        return "(?s).*player-%s[^}]*position.....%s[^A-Z].*".formatted(playerId, position);
+        return "(?s).*player-%s[^}]*position\\W+%s\\b.*".formatted(playerId, position);
     }
 }
