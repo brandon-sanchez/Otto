@@ -210,8 +210,6 @@ public class WaiverBoardService {
                     || outcome.get() instanceof Outcome.FailedChecks failed
                             && failed.notice().isEmpty();
             last = Optional.of(new LastTry(boardTry, outcome.get(), dryRun));
-            // A round that never reaches the user spends no further
-            // model calls on a board nobody reads.
             if (earlier.isEmpty() || !failedChecks(outcome.get()) || dryRun) {
                 break;
             }
@@ -253,12 +251,7 @@ public class WaiverBoardService {
         };
     }
 
-    /**
-     * Returns the Decision Record of one try, not yet saved, or empty while it waits.
-     *
-     * @param dryRun true when the round never reaches the user, so it
-     *        records a model that can't be reached instead of waiting
-     */
+    /** Returns the Decision Record of one try, not yet saved, or empty while it waits. */
     private Optional<DecisionRecord> build(ClaimRound round, LeagueWeek league, int boardTry,
             boolean dryRun) {
         boolean inBuffer = round.inFallbackBuffer();

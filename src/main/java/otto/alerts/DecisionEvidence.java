@@ -77,7 +77,6 @@ final class DecisionEvidence {
      * @param directory the Player Directory's players, empty when it is
      *        not stored
      * @param profiles a player's nflverse profile, by Sleeper id
-     * @param drops the roster's droppable players by value
      */
     record Context(LeagueWeek leagueWeek, RosterSnapshot roster,
             Collection<DirectoryPlayer> directory,

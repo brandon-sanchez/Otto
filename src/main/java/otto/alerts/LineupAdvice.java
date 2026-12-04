@@ -196,7 +196,6 @@ public class LineupAdvice {
                 draft.withNews(transition.playerId(), research, now), leagueWeek, roster, now);
     }
 
-    /** Returns what a player decision on this roster reads this week. */
     DecisionEvidence.Context context(LeagueWeek leagueWeek, RosterSnapshot roster, Instant now) {
         return new DecisionEvidence.Context(leagueWeek, roster, directoryPlayers(), this::profile,
                 matchups(leagueWeek, now), dropRankings.rank(leagueWeek, roster, now), now);
