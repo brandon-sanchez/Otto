@@ -30,7 +30,7 @@ import otto.followed.FollowedLeagues;
 import otto.habits.HabitLedger;
 import otto.league.LeagueWeek;
 import otto.model.ModelChain;
-import otto.sleeper.LeagueScope;
+import otto.scope.LeagueScope;
 import otto.sleeper.SleeperAdapter;
 import otto.sleeper.SourceResult;
 import otto.snapshot.LeagueStatus;
@@ -186,8 +186,13 @@ public class CheckRunner {
         PlayerDirectoryService.Update updateIfDue() {
             if (update == null) {
                 update = directoryService.updateIfDue();
-                if (update instanceof PlayerDirectoryService.Update.Unavailable unavailable) {
-                    selfReport.report(unavailable.source(), unavailable.reason());
+                switch (update) {
+                    case PlayerDirectoryService.Update.Unavailable unavailable ->
+                        selfReport.report(unavailable.source(), unavailable.reason());
+                    case PlayerDirectoryService.Update.Current _ ->
+                        selfReport.recovered(PlayerDirectoryService.SOURCE);
+                    case PlayerDirectoryService.Update.Skipped _ -> {
+                    }
                 }
             }
             return update;

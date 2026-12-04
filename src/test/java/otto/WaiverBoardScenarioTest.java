@@ -40,8 +40,8 @@ import otto.research.ResearchDiscovery;
 import otto.settings.SettingsStore;
 import otto.settings.Trigger;
 import otto.storage.OttoJson;
-import otto.telegram.TelegramWebhook;
-import otto.telegram.WebhookResult;
+import otto.webhook.TelegramWebhook;
+import otto.webhook.WebhookResult;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
@@ -589,6 +589,17 @@ class WaiverBoardScenarioTest extends WireSeamTest {
         assertThat(record.exchanges().getFirst().checkFailures())
                 .anySatisfy(failure -> assertThat(failure).contains("score"))
                 .anySatisfy(failure -> assertThat(failure).contains("confidence label"));
+        assertThat(record.outcome()).isInstanceOf(Outcome.SentBoard.class);
+    }
+
+    @Test
+    void pointsAPlayerScoredAreAStatNotABoardScore() {
+        tuesdayEveningWithTheModelAnswering(board(false, OPENING, List.of(IRVING),
+                List.of(entry("10003", "Cade Otton scored 10.0 points in week 1 and is a "
+                        + "tight end stash."))));
+
+        DecisionRecord record = onlyBoardRecord();
+        assertThat(record.exchanges().getFirst().checkFailures()).isEmpty();
         assertThat(record.outcome()).isInstanceOf(Outcome.SentBoard.class);
     }
 

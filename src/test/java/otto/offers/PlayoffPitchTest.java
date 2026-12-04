@@ -73,7 +73,7 @@ class PlayoffPitchTest {
         assertThat(pitch().line(CONTENDING, List.of(GOEDERT, JEFFERSON), List.of()))
                 .contains("GridironGoblin is contending, and Justin Jefferson gets a soft "
                         + "playoff run, facing CHI, DET and GB in weeks 15 to 17, defenses "
-                        + "that rank 25th of 32, 30th of 32 and 22nd of 32 against wide "
+                        + "that rank 🟢 25th of 32, 🟢 30th of 32 and 🟡 22nd of 32 against wide "
                         + "receivers");
     }
 
@@ -100,7 +100,7 @@ class PlayoffPitchTest {
     @Test
     void aPlayerHeGivesUpWithAPlayoffByeIsTheLineWhenEverythingHeGetsPlays() {
         assertThat(pitch().line(CONTENDING, List.of(JEFFERSON), List.of(KELCE)))
-                .contains("GridironGoblin is contending, and Travis Kelce, whom he would "
+                .contains("GridironGoblin is contending, and Travis Kelce, whom they would "
                         + "give up, has his bye in week 16, a playoff week, while Justin "
                         + "Jefferson plays every playoff week from 15 to 17");
     }

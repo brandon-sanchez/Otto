@@ -11,8 +11,8 @@ import otto.check.CheckRunner;
 import otto.harness.OutboundStubs;
 import otto.harness.SleeperStubs;
 import otto.harness.WireSeamTest;
-import otto.telegram.TelegramWebhook;
-import otto.telegram.WebhookResult;
+import otto.webhook.TelegramWebhook;
+import otto.webhook.WebhookResult;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
@@ -165,6 +165,9 @@ class LineupWeekScenarioTest extends WireSeamTest {
                 .contains("Patrick Mahomes and Travis Kelce are on bye")
                 .contains("Start <b>Dallas Goedert</b> over Travis Kelce")
                 .contains("QB: Jordan Love")
+                .contains("Superflex: ")
+                .doesNotContain("SUPER_FLEX")
+                .doesNotContain("FLEX:")
                 .contains("139.0")
                 .contains("112.0");
     }

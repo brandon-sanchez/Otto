@@ -13,10 +13,9 @@ import org.springframework.test.context.TestPropertySource;
 
 import otto.alerts.MuteStore;
 import otto.check.CheckRunner;
+import otto.directory.PlayerDirectoryStore;
 import otto.events.Event;
 import otto.events.EventLog;
-import otto.events.EventType;
-import otto.directory.PlayerDirectoryStore;
 import otto.harness.NflverseStubs;
 import otto.harness.OutboundStubs;
 import otto.harness.SleeperStubs;
@@ -27,8 +26,8 @@ import otto.nflverse.NflverseStore;
 import otto.nflverse.PlayerIdMap;
 import otto.settings.SettingsStore;
 import otto.settings.Trigger;
-import otto.telegram.TelegramWebhook;
-import otto.telegram.WebhookResult;
+import otto.webhook.TelegramWebhook;
+import otto.webhook.WebhookResult;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
@@ -392,11 +391,7 @@ class WaiverScenarioTest extends WireSeamTest {
         runCheckAt(TUESDAY_EVENING);
 
         assertThat(boardEvent(SEPTEMBER_BOARD)).isEmpty();
-        assertThat(eventLog.all())
-                .anyMatch(event -> event.type() == EventType.SOURCE_UNAVAILABLE
-                        && event.key().contains("rosters"));
-        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
-                .withRequestBody(containing("waiver_budget_used is not a whole number")));
+        assertOperatorToldOfOutage("rosters", "waiver_budget_used is not a whole number");
 
         // The league's own budget is held to the same rule.
         SleeperStubs.stubJson(sleeper, SleeperStubs.LEAGUE_PATH,
@@ -404,10 +399,7 @@ class WaiverScenarioTest extends WireSeamTest {
         clock.advance(Duration.ofSeconds(61));
         checkRunner.runCheck();
 
-        assertThat(eventLog.all())
-                .anyMatch(event -> event.type() == EventType.SOURCE_UNAVAILABLE
-                        && event.facts().getOrDefault("reason", "")
-                                .contains("waiver_budget is not a whole number"));
+        assertOperatorToldOfOutage("waiver_budget is not a whole number");
     }
 
     @Test
@@ -422,12 +414,7 @@ class WaiverScenarioTest extends WireSeamTest {
         runCheckAt(TUESDAY_EVENING);
 
         assertThat(boardEvent(SEPTEMBER_BOARD)).isEmpty();
-        assertThat(eventLog.all())
-                .anyMatch(event -> event.type() == EventType.SOURCE_UNAVAILABLE
-                        && event.facts().getOrDefault("reason", "")
-                                .contains("settings.waiver_day_of_week is not a whole number"));
-        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
-                .withRequestBody(containing("waiver_day_of_week is not a whole number")));
+        assertOperatorToldOfOutage("settings.waiver_day_of_week is not a whole number");
     }
 
     @Test

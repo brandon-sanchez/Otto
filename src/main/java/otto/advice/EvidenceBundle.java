@@ -30,7 +30,8 @@ import otto.storage.OttoJson;
  *        stated
  * @param rosterPlans every roster plan code verified as legal for a
  *        player decision, of which the answer must choose one; empty
- *        for advice that is not a player decision
+ *        for advice that is not a player decision. A player decision is
+ *        about the first of {@code players}.
  * @param unknowns the ids of evidence items that name a fact the
  *        advice depends on and no source supplied; the answer must be
  *        conditional on each one

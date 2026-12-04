@@ -19,14 +19,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import otto.alerts.MuteStore;
 import otto.check.CheckRunner;
 import otto.events.EventLog;
-import otto.events.EventType;
 import otto.harness.OutboundStubs;
 import otto.harness.SleeperStubs;
 import otto.harness.WireSeamTest;
 import otto.sleeper.SleeperAdapter;
 import otto.storage.OttoJson;
-import otto.telegram.TelegramWebhook;
-import otto.telegram.WebhookResult;
+import otto.webhook.TelegramWebhook;
+import otto.webhook.WebhookResult;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -234,11 +233,10 @@ class LeagueAwarenessScenarioTest extends WireSeamTest {
         // about every trade in the league.
         telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH)));
         assertThat(eventLog.contains("alert:trade:1210000000000000001")).isTrue();
-        llm.verify(1, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
-                .withRequestBody(containing("GridironGoblin"))
-                .withRequestBody(containing("WaiverWizard"))
-                .withRequestBody(containing("Saquon Barkley"))
-                .withRequestBody(containing("RB Depth 10")));
+        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
+                .withRequestBody(containing("Trade Alert"))
+                .withRequestBody(containing("<b>WaiverWizard</b> receives:\\n• Saquon Barkley"))
+                .withRequestBody(containing("<b>GridironGoblin</b> receives:\\n• RB Depth 10")));
 
         // The trade is news once: the next Check says nothing about it.
         nextCheckWithNothingElseChanged();
@@ -267,12 +265,7 @@ class LeagueAwarenessScenarioTest extends WireSeamTest {
         checkRunner.runCheck();
 
         assertThat(eventLog.contains("alert:trade:1210000000000000001")).isFalse();
-        assertThat(eventLog.all()).anyMatch(event ->
-                event.type() == EventType.SOURCE_UNAVAILABLE
-                        && event.key().contains("transactions/14")
-                        && event.facts().get("reason").contains("status_updated"));
-        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
-                .withRequestBody(containing("transactions")));
+        assertOperatorToldOfOutage("transactions/14", "status_updated");
     }
 
     @Test

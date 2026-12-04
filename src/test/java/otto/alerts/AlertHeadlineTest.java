@@ -49,7 +49,8 @@ class AlertHeadlineTest {
     @CsvSource(delimiter = '|', value = {
             "ROLE_SLIP|📉 <b>Bucky Irving</b>'s role is slipping",
             "DROP|📉 <b>Bucky Irving</b> was dropped in your league",
-            "TRADE|🔁 <b>Trade in your league</b>",
+            "TRADE|🔁 <b>Trade Alert</b>",
+            "COMMISSIONER_EDIT|🔁 <b>Trade in your league</b>",
             "WATCHLIST|👀 <b>Bucky Irving</b>, on your watchlist",
             "LEGALITY|⚠️ <b>Your lineup has a problem</b>",
             "EDGE|⬆️ <b>Your lineup can score more</b>"})
