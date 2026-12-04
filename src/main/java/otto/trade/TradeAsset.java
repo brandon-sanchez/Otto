@@ -13,10 +13,10 @@ import java.util.regex.Pattern;
  * this system cannot describe with all three is a trade it would
  * describe wrongly.
  *
- * <p>This is the one shape a trade is read into. The Ask lane parses
- * what the user typed into it; the Alert lane will map a transaction
- * row into the same three cases rather than grow a second vocabulary
- * for the same three things.
+ * <p>This is the shape the Ask lane parses what the user typed into,
+ * before any name is resolved. A trade that already happened arrives
+ * resolved, with ids and the managers on each side, so the Alert lane
+ * reads it into {@link LeagueTrade}, which covers the same three cases.
  */
 public sealed interface TradeAsset {
 

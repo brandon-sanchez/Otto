@@ -17,6 +17,7 @@ import otto.advice.AdviceForm;
 import otto.advice.AdviceResult;
 import otto.advice.AdviceWriter;
 import otto.advice.EvidenceBundle;
+import otto.decisions.Absence;
 import otto.decisions.DropRankings;
 import otto.decisions.PlayerAvailability;
 import otto.directory.DirectoryPlayer;
@@ -36,6 +37,7 @@ import otto.records.RunOutcomes;
 import otto.research.OfficialUpdate;
 import otto.research.PreSendResearch;
 import otto.research.ResearchCache;
+import otto.research.ReturnTimeline;
 import otto.settings.SettingsStore;
 import otto.snapshot.RosterSnapshot;
 import otto.storage.OttoJson;
@@ -163,8 +165,8 @@ public class LineupAdvice {
             return Optional.empty();
         }
         return decide(alertKey, transition, DecisionEvidence.draft(transition, research,
-                availability(transition, roster, now), context(leagueWeek, roster, now)),
-                research, leagueWeek, roster, now);
+                availability(transition, roster, now), absence(transition, leagueWeek, now),
+                context(leagueWeek, roster, now)), research, leagueWeek, roster, now);
     }
 
     /**
@@ -183,7 +185,8 @@ public class LineupAdvice {
         }
         return decide(alertKey, transition, DecisionEvidence.draft(transition, legality,
                 research, availability(transition, roster, now),
-                context(leagueWeek, roster, now)), research, leagueWeek, roster, now);
+                absence(transition, leagueWeek, now), context(leagueWeek, roster, now)),
+                research, leagueWeek, roster, now);
     }
 
     private Optional<AlertText.Advised> decide(String alertKey, AlertCandidate transition,
@@ -218,6 +221,12 @@ public class LineupAdvice {
                         .map(Instant::parse),
                 OfficialUpdate.latest(researchCache.read(playerId), roster.playerTeams().get(playerId),
                         now));
+    }
+
+    private Absence absence(AlertCandidate transition, LeagueWeek leagueWeek, Instant now) {
+        return new Absence(PlayerHealth.valueOf(transition.facts().get("to")),
+                ReturnTimeline.from(researchCache.read(transition.playerId()), now),
+                leagueWeek.week().weekNumber(), leagueWeek.lastPlayoffWeek());
     }
 
     /** Returns the nflverse profile of a player, by Sleeper id. */

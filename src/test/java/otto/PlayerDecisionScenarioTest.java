@@ -53,9 +53,13 @@ class PlayerDecisionScenarioTest extends WireSeamTest {
             + "hamstring strain, which still leaves him time to help before the playoffs, and "
             + "IR keeps him without using a roster spot.";
 
-    private static final String DYNASTY_IR = "Move Christian McCaffrey to IR for now and start "
-            + "Josh Jacobs at RB. He is out about ten weeks, but in a dynasty league he still "
-            + "matters for the seasons after this one, and IR costs you nothing to hold him.";
+    private static final String REDRAFT_IR_ADD = REDRAFT_IR + " Add Kenneth Gainwell into the "
+            + "spot IR opens.";
+
+    private static final String DYNASTY_IR = "Move Christian McCaffrey to IR for now, add "
+            + "Kenneth Gainwell and start Josh Jacobs at RB. He is out about ten weeks, but in a "
+            + "dynasty league he still matters for the seasons after this one, and IR costs you "
+            + "nothing to hold him.";
 
     private static final String CONDITIONAL_HOLD = "Keep Christian McCaffrey for now and start "
             + "Josh Jacobs at RB. No report says how long Christian McCaffrey will be out yet; "
@@ -138,12 +142,14 @@ class PlayerDecisionScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void aRedraftStarterRuledOutIsAdvisedOntoIrAndTheMessageLeadsWithIt() {
+    void aRedraftStarterRuledOutIsAdvisedOntoIrWithAPickupAndTheMessageLeadsWithIt() {
         baseline("sleeper/league-in-season.json");
-        mccaffreyRuledOut(FOUR_WEEKS, answer(REDRAFT_IR, "ir", "\"4034\", \"5850\"", ""));
+        mccaffreyRuledOut(FOUR_WEEKS, answer(REDRAFT_IR_ADD, "ir-add",
+                "\"4034\", \"5850\", \"7588\"", ""));
 
         telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
-                .withRequestBody(matchingJsonPath("$.text", OutboundStubs.underHeadline(REDRAFT_IR)))
+                .withRequestBody(matchingJsonPath("$.text",
+                        OutboundStubs.underHeadline(REDRAFT_IR_ADD)))
                 .withRequestBody(matchingJsonPath(
                         "$.reply_markup.inline_keyboard[0][0].callback_data",
                         containing("done:")))
@@ -158,10 +164,15 @@ class PlayerDecisionScenarioTest extends WireSeamTest {
 
         DecisionRecord record = onlyRecord();
         assertThat(record.kind()).isEqualTo(RunKind.PLAYER_DECISION);
-        assertThat(record.outcome()).isEqualTo(new Outcome.Sent(REDRAFT_IR));
-        assertThat(record.exchanges().getLast().response().path("plan").asText()).isEqualTo("ir");
+        assertThat(record.outcome()).isEqualTo(new Outcome.Sent(REDRAFT_IR_ADD));
+        assertThat(record.exchanges().getLast().response().path("plan").asText())
+                .isEqualTo("ir-add");
         assertThat(record.comparisons().path("rosterPlans").toString())
-                .contains("\"hold\"", "\"ir\"", "\"ir-add\"", "\"hold-add\"", "\"drop\"");
+                .contains("\"hold\"", "\"ir-add\"", "\"hold-add\"", "\"drop\"")
+                .doesNotContain("\"ir\"");
+        assertThat(record.exchanges().getFirst().request().toString())
+                .contains("moving him to IR opens a roster spot, and Kenneth Gainwell is worth "
+                        + "adding to it");
 
         List<Event> alerts = alertsSent();
         assertThat(alerts).extracting(Event::key).containsExactlyInAnyOrder(
@@ -174,7 +185,8 @@ class PlayerDecisionScenarioTest extends WireSeamTest {
     @Test
     void aDynastyStarterRuledOutIsWeighedAsADynastyAsset() {
         baseline("sleeper/league-dynasty.json");
-        mccaffreyRuledOut(TEN_WEEKS, answer(DYNASTY_IR, "ir", "\"4034\", \"5850\"", ""));
+        mccaffreyRuledOut(TEN_WEEKS, answer(DYNASTY_IR, "ir-add",
+                "\"4034\", \"5850\", \"7588\"", ""));
 
         telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
                 .withRequestBody(matchingJsonPath("$.text", OutboundStubs.underHeadline(DYNASTY_IR))));
@@ -246,7 +258,7 @@ class PlayerDecisionScenarioTest extends WireSeamTest {
     void aPlanThatAddsAPlayerMustNameHim() {
         baseline("sleeper/league-in-season.json");
         String unnamed = answer(REDRAFT_IR, "ir-add", "\"4034\", \"5850\"", "");
-        String named = REDRAFT_IR + " Kenneth Gainwell is the free agent to add.";
+        String named = REDRAFT_IR_ADD;
         mccaffreyRuledOut(FOUR_WEEKS, unnamed,
                 answer(named, "ir-add", "\"4034\", \"5850\", \"7588\"", ""));
 

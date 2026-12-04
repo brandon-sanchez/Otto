@@ -192,9 +192,9 @@ public sealed interface Outcome {
     final class Reader extends StdDeserializer<Outcome> {
 
         /**
-         * How the reason of a board that failed its checks opens, which
-         * is all that marks one in a record written before
-         * {@link FailedChecks} existed.
+         * How the reason of a board that failed its checks opens. In a
+         * stored {@code withheld} outcome, this prefix is the only mark
+         * of such a board.
          */
         public static final String BOARD_FAILED_CHECKS = "The board failed its checks twice";
 

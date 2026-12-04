@@ -189,9 +189,19 @@ public class SleeperAdapter {
      *        the thing it records actually happened. Never null: a
      *        transaction whose timestamp cannot be read is schema drift,
      *        because every Alert timing rule is measured from it.
+     * @param draftPicks the future rookie picks a trade moved, from
+     *        Sleeper's {@code draft_picks}; empty for every other type
+     * @param waiverBudget the FAAB a trade moved, from Sleeper's
+     *        {@code waiver_budget}; empty for every other type
      */
     public record LeagueTransaction(String transactionId, String type, List<Integer> rosterIds,
-            Map<String, Integer> adds, Map<String, Integer> drops, Instant statusUpdated) {
+            Map<String, Integer> adds, Map<String, Integer> drops, Instant statusUpdated,
+            List<MovedPick> draftPicks, List<MovedFaab> waiverBudget) {
+
+        public LeagueTransaction {
+            draftPicks = List.copyOf(draftPicks);
+            waiverBudget = List.copyOf(waiverBudget);
+        }
 
         private static final String TRADE = "trade";
 
@@ -323,6 +333,27 @@ public class SleeperAdapter {
      */
     public record TradedPick(String season, int round, int originalRosterId,
             int ownerRosterId) {
+    }
+
+    /**
+     * A future rookie pick one trade moved from one team to another.
+     *
+     * @param season the draft year, such as "2027"
+     * @param originalRosterId the team the pick was issued to, whose
+     *        finish sets where it falls in the round
+     * @param fromRosterId the team that gave it up
+     * @param toRosterId the team that holds it now
+     */
+    public record MovedPick(String season, int round, int originalRosterId, int fromRosterId,
+            int toRosterId) {
+    }
+
+    /**
+     * Free agent bidding money one trade moved from one team to another.
+     *
+     * @param amount the dollars, in the league's own budget
+     */
+    public record MovedFaab(int fromRosterId, int toRosterId, int amount) {
     }
 
     public SourceResult<League> league() {
@@ -520,13 +551,31 @@ public class SleeperAdapter {
                 if (updated == null || !updated.isIntegralNumber() || updated.asLong() <= 0) {
                     return schemaDrift(path, "status_updated missing or malformed");
                 }
+                // Only a trade moves picks or FAAB, so drift in either block
+                // of another type is no reason to lose the week's feed.
+                boolean trade = "trade".equals(transaction.get("type").asText());
+                Optional<List<MovedPick>> picks = trade
+                        ? movedPicks(transaction.path("draft_picks"))
+                        : Optional.of(List.of());
+                if (picks.isEmpty()) {
+                    return schemaDrift(path, "a moved draft pick's season, round, roster_id, "
+                            + "previous_owner_id or owner_id is missing or malformed");
+                }
+                Optional<List<MovedFaab>> faab = trade
+                        ? movedFaab(transaction.path("waiver_budget"))
+                        : Optional.of(List.of());
+                if (faab.isEmpty()) {
+                    return schemaDrift(path, "a traded FAAB amount's sender, receiver or "
+                            + "amount is missing or malformed");
+                }
                 transactions.add(new LeagueTransaction(
                         transaction.get("transaction_id").asText(),
                         transaction.get("type").asText(),
                         intList(transaction.path("roster_ids")),
                         rosterByPlayer(transaction.path("adds")),
                         rosterByPlayer(transaction.path("drops")),
-                        Instant.ofEpochMilli(updated.asLong())));
+                        Instant.ofEpochMilli(updated.asLong()),
+                        picks.get(), faab.get()));
             }
             return ok(transactions);
         });
@@ -812,6 +861,8 @@ public class SleeperAdapter {
         Instant now = clock.instant();
         Optional<JsonNode> cached = cache.fresh(path, maxAge, now);
         if (cached.isPresent()) {
+            // A cached copy says nothing about whether Sleeper answers
+            // now, so it names no source.
             return new SourceResult.Ok<>(cached.get());
         }
         String knownEtag = cache.get(path).map(SleeperCache.Entry::etag).orElse(null);
@@ -825,13 +876,13 @@ public class SleeperAdapter {
                                 // A 304 confirms the stored copy: it is
                                 // current as of now, not as of its download.
                                 cache.put(path, entry.etag(), entry.body(), now);
-                                return new SourceResult.Ok<>(entry.body());
+                                return new SourceResult.Ok<>(entry.body(), ok.source());
                             })
                             .orElseGet(() -> new SourceResult.Unavailable<>(
                                     "sleeper:" + path, "304 without a cached body"));
                 }
                 cache.put(path, ok.value().etag(), ok.value().body(), now);
-                yield new SourceResult.Ok<>(ok.value().body());
+                yield new SourceResult.Ok<>(ok.value().body(), ok.source());
             }
         };
     }
@@ -899,6 +950,49 @@ public class SleeperAdapter {
             });
         }
         return values;
+    }
+
+    /**
+     * Reads a transaction's {@code draft_picks}, or returns empty when one
+     * of them cannot be read. A missing or null block moves no pick.
+     */
+    private static Optional<List<MovedPick>> movedPicks(JsonNode array) {
+        List<MovedPick> picks = new ArrayList<>();
+        if (!array.isArray()) {
+            return Optional.of(picks);
+        }
+        for (JsonNode pick : array) {
+            if (!pick.hasNonNull("season") || !wholeNumber(pick.path("round"))
+                    || !wholeNumber(pick.path("roster_id"))
+                    || !wholeNumber(pick.path("previous_owner_id"))
+                    || !wholeNumber(pick.path("owner_id"))) {
+                return Optional.empty();
+            }
+            picks.add(new MovedPick(pick.get("season").asText(), pick.get("round").asInt(),
+                    pick.get("roster_id").asInt(), pick.get("previous_owner_id").asInt(),
+                    pick.get("owner_id").asInt()));
+        }
+        return Optional.of(picks);
+    }
+
+    /**
+     * Reads a trade's {@code waiver_budget}, or returns empty when one of
+     * its entries cannot be read. A missing or null block moves no FAAB.
+     */
+    private static Optional<List<MovedFaab>> movedFaab(JsonNode array) {
+        List<MovedFaab> moved = new ArrayList<>();
+        if (!array.isArray()) {
+            return Optional.of(moved);
+        }
+        for (JsonNode entry : array) {
+            if (!wholeNumber(entry.path("sender")) || !wholeNumber(entry.path("receiver"))
+                    || !wholeNumber(entry.path("amount"))) {
+                return Optional.empty();
+            }
+            moved.add(new MovedFaab(entry.get("sender").asInt(), entry.get("receiver").asInt(),
+                    entry.get("amount").asInt()));
+        }
+        return Optional.of(moved);
     }
 
     /** Sleeper writes an adds or drops block as player id to roster id. */

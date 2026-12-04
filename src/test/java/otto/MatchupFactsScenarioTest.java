@@ -89,7 +89,8 @@ class MatchupFactsScenarioTest extends WireSeamTest {
                 .isEqualTo("1st is the toughest defense for quarterbacks to face, the one with "
                         + "the highest blitz rate; the last is the easiest");
         assertThat(blitz.facts()).containsEntry("matchup",
-                "green: an easy matchup for quarterbacks");
+                "a tough matchup for quarterbacks");
+        assertThat(blitz.facts()).containsEntry("line", "🔴 <b>2nd</b> against QBs");
     }
 
     @Test

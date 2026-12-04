@@ -9,10 +9,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
-import otto.events.EventLog;
-import otto.events.EventType;
 import otto.harness.NflverseStubs;
 import otto.harness.OutboundStubs;
+import otto.harness.RecordingOperatorAlerts;
 import otto.harness.SleeperStubs;
 import otto.harness.WireSeamTest;
 import otto.nflverse.DepthCharts;
@@ -23,7 +22,6 @@ import otto.nflverse.PlayerIdMap;
 import otto.nflverse.Schedule;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -44,9 +42,6 @@ class NflverseScenarioTest extends WireSeamTest {
 
     @Autowired
     private NflverseStore store;
-
-    @Autowired
-    private EventLog eventLog;
 
     private void healthyFeeds() {
         SleeperStubs.healthyInSeason(sleeper);
@@ -223,13 +218,9 @@ class NflverseScenarioTest extends WireSeamTest {
 
         // A name-keyed read survives added and reordered columns, but a
         // renamed one would read as blank and count as zero. Nothing is
-        // stored, and the user hears about the blind spot.
+        // stored, and the operator hears about the blind spot.
         assertThat(store.weeklyStats()).isEmpty();
-        assertThat(eventLog.all())
-                .anyMatch(event -> event.type() == EventType.SOURCE_UNAVAILABLE
-                        && event.key().contains("stats_player"));
-        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
-                .withRequestBody(containing("schema drift")));
+        assertOperatorToldOfOutage("stats_player", "schema drift");
     }
 
     @Test
@@ -245,11 +236,7 @@ class NflverseScenarioTest extends WireSeamTest {
         feeds.updateIfDue();
 
         assertThat(store.depthCharts()).isEmpty();
-        assertThat(eventLog.all())
-                .anyMatch(event -> event.type() == EventType.SOURCE_UNAVAILABLE
-                        && event.key().contains("depth_charts"));
-        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
-                .withRequestBody(containing("schema drift")));
+        assertOperatorToldOfOutage("depth_charts", "schema drift");
 
         // The feeds that still parse are unaffected.
         assertThat(store.weeklyStats()).isPresent();
@@ -276,27 +263,31 @@ class NflverseScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void aDownedNflverseSourceSelfReportsOnceAndLeavesTheOthersRunning() {
+    void aDownedNflverseSourceIsReportedOnceAndLeavesTheOthersRunning() {
         healthyFeeds();
         nflverse.stubFor(get(urlEqualTo(NflverseStubs.STATS_RELEASE_PATH))
                 .willReturn(aResponse().withStatus(503)));
 
         feeds.updateIfDue();
 
-        assertThat(eventLog.all())
-                .anyMatch(event -> event.type() == EventType.SOURCE_UNAVAILABLE
-                        && event.key().contains("stats_player"));
-        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
-                .withRequestBody(containing("stats_player")));
+        assertOperatorToldOfOutage("nflverse weekly stats", "stats_player");
+        telegram.verify(0, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH)));
 
         // The unaffected feeds still landed on this run.
         assertThat(store.depthCharts()).isPresent();
         assertThat(store.playerIds()).isPresent();
 
-        // The same broken feed never self-reports twice.
+        // The same outage is reported once; the feed's return ends it.
         clock.advance(Duration.ofHours(1));
         feeds.updateIfDue();
-        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH)));
+        assertThat(operator.sent()).hasSize(1);
+
+        NflverseStubs.healthy(nflverse);
+        clock.advance(Duration.ofHours(1));
+        feeds.updateIfDue();
+        assertThat(operator.sent()).extracting(RecordingOperatorAlerts.Sent::subject)
+                .containsExactly("Otto: a data source is down", "Otto: a data source is back");
+        assertThat(operator.sent().get(1).body()).startsWith("nflverse weekly stats ");
     }
 
     @Test
