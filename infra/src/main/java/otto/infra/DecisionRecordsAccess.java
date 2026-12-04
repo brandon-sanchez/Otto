@@ -95,9 +95,6 @@ final class DecisionRecordsAccess extends Construct {
      * the account grants, so a role given {@code s3:*} for some other
      * job still cannot read, replace or delete one.
      *
-     * <p>Only the backend and the owner read or list. The owner is the
-     * account root plus every ARN in {@code ownerArns}.
-     *
      * <p>A record is only ever created: a put that does not carry
      * {@code If-None-Match} is refused, so nobody writes over a key.
      */

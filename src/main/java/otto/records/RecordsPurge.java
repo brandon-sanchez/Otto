@@ -10,6 +10,7 @@ public final class RecordsPurge {
 
     private final RecordObjects objects;
 
+    /** Purges the records held in {@code objects}. */
     public RecordsPurge(RecordObjects objects) {
         this.objects = objects;
     }
