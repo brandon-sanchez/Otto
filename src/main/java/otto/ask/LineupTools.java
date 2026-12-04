@@ -46,6 +46,7 @@ public class LineupTools {
         this.clock = clock;
     }
 
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
     @Tool(name = "get_roster_status", description = """
             The user's current roster this week: every starting slot with
             who fills it, their projected points and what stops them
@@ -57,6 +58,7 @@ public class LineupTools {
                 team -> ToolAnswer.of(planner.rosterStatus(team, clock.instant())));
     }
 
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
     @Tool(name = "recommend_lineup", description = """
             The recommended lineup for one week, already written and
             checked: it names the week, says which games are left and
@@ -72,6 +74,7 @@ public class LineupTools {
                 LineupPlanner.LineupPlan::message);
     }
 
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
     @Tool(name = "whatif_lineup", description = """
             Prices one hypothetical lineup change before the user acts:
             the projected total with the change, the delta against the
@@ -89,6 +92,7 @@ public class LineupTools {
         return lineups.whatIf(week, clock.instant(), start, sit);
     }
 
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
     @Tool(name = "compare_players", description = """
             Weighs two players against each other for this week:
             projections in league scoring, the matchup each faces from
@@ -106,6 +110,7 @@ public class LineupTools {
                 week -> players.compare(week, clock.instant(), first, second));
     }
 
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
     @Tool(name = "rank_waiver_targets", description = """
             The best free agents in the league right now, ranked by a
             waiver score out of 100 built from projection above
@@ -128,11 +133,11 @@ public class LineupTools {
                     five.""")
             Integer count,
             @ToolParam(required = false, description = """
-                    The players on the user's own roster he would drop,
+                    The players on the user's own roster the user would drop,
                     by name or Sleeper player id. Every candidate then
-                    carries the projected points he gains over each of
+                    carries the projected points the user gains over each of
                     them. Use it for "who is better than X" and "who
-                    would I drop". Leave it out when he named nobody.""")
+                    would I drop". Leave it out when the user named nobody.""")
             List<String> replacing,
             @ToolParam(required = false, description = """
                     True to keep the board to the positions where the
@@ -148,18 +153,19 @@ public class LineupTools {
         };
     }
 
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
     @Tool(name = "manage_waiver_preferences", description = """
-            The user's preference for his next waiver board, the one Otto
+            The user's preference for their next waiver board, the one Otto
             builds before the league's next claim deadline. A preference
             covers that one claim round and ends when its claims close.
-            Call this to set one when he asks to steer the board or the
+            Call this to set one when the user asks to steer the board or the
             waiver round, such as "focus on TE this week" or "only TEs on
             my board", to show what is in force, or to clear it. A one-off
-            "only show me TEs" about the answer he is reading is not a
+            "only show me TEs" about the answer the user is reading is not a
             preference: answer it with rank_waiver_targets and its
             position. Only this tool knows what is in force: never treat a
             preference mentioned earlier in the conversation as active,
-            and never set one he did not ask for in his latest message.""")
+            and never set one the user did not ask for in their latest message.""")
     public ToolAnswer<WaiverPreferences.View> manageWaiverPreferences(
             @ToolParam(description = "set, show or clear")
             String action,
@@ -168,7 +174,7 @@ public class LineupTools {
                     to set; leave it out to show or clear.""")
             List<String> positions,
             @ToolParam(required = false, description = """
-                    True when he wants the board to show only those
+                    True when the user wants the board to show only those
                     positions. Leave it out for a focus, which ranks them
                     first and still shows a clearly better pickup
                     elsewhere.""")

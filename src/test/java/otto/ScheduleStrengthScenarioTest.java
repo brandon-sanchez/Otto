@@ -109,11 +109,11 @@ class ScheduleStrengthScenarioTest extends WireSeamTest {
         Ranking.Placement raiders = ranking.placement("LV").orElseThrow();
         assertThat(raiders.rank()).isEqualTo(1);
         assertThat(raiders.rankFromBottom()).isEqualTo(4);
-        assertThat(ranking.tone(raiders)).isEqualTo(Tone.RED);
+        assertThat(ranking.tone(raiders)).isEqualTo(Tone.BAD);
         Ranking.Placement giants = ranking.placement("NYG").orElseThrow();
         assertThat(giants.rank()).isEqualTo(4);
         assertThat(giants.rankFromBottom()).isEqualTo(1);
-        assertThat(ranking.tone(giants)).isEqualTo(Tone.GREEN);
+        assertThat(ranking.tone(giants)).isEqualTo(Tone.GOOD);
         assertThat(ranking.weeks()).isEqualTo(new Ranking.Weeks("2026", false, 3, 5));
     }
 
@@ -135,7 +135,9 @@ class ScheduleStrengthScenarioTest extends WireSeamTest {
         assertThat(facts.asked().rank()).isEqualTo("4th");
         assertThat(facts.asked().rankFromBottom()).isEqualTo("1st from the bottom");
         assertThat(facts.asked().matchup())
-                .isEqualTo("green: an easy remaining schedule for running backs");
+                .isEqualTo("a tough remaining schedule for running backs");
+        assertThat(facts.asked().quoted())
+                .isEqualTo("🔴 <b>4th</b> hardest remaining schedule for RBs");
         assertThat(facts.asked().sample()).isEqualTo("2 remaining games");
         assertThat(facts.weeks()).isEqualTo("weeks 3 to 5 of 2026");
     }

@@ -49,7 +49,7 @@ class RankingTest {
     }
 
     @Test
-    void theHardestRemainingScheduleIsFirstAndRedAndEqualSchedulesShareARank() {
+    void theHardestRemainingScheduleIsFirstAndBadNewsAndEqualSchedulesShareARank() {
         Ranking ranking = Ranking.rank(ScheduleStat.REMAINING_SCHEDULE, Position.RB,
                 new Ranking.Weeks("2026", false, 10, 18), List.of(
                         new Ranking.Measurement("NYG", "NYG", 22.0, 8),
@@ -63,11 +63,11 @@ class RankingTest {
         assertThat(raiders.rank()).isEqualTo(1);
         assertThat(packers.rank()).isEqualTo(1);
         assertThat(raiders.rankFromBottom()).isEqualTo(3);
-        assertThat(ranking.tone(raiders)).isEqualTo(Tone.RED);
+        assertThat(ranking.tone(raiders)).isEqualTo(Tone.BAD);
         Ranking.Placement giants = ranking.placement("NYG").orElseThrow();
         assertThat(giants.rank()).isEqualTo(4);
         assertThat(giants.rankFromBottom()).isEqualTo(1);
-        assertThat(ranking.tone(giants)).isEqualTo(Tone.GREEN);
+        assertThat(ranking.tone(giants)).isEqualTo(Tone.GOOD);
     }
 
     @Test
@@ -129,9 +129,9 @@ class RankingTest {
 
         assertThat(ranking.ranked()).extracting(Ranking.Placement::id)
                 .containsExactly("MIA", "CHI", "DET");
-        assertThat(ranking.tone(ranking.placement("MIA").orElseThrow())).isEqualTo(Tone.RED);
+        assertThat(ranking.tone(ranking.placement("MIA").orElseThrow())).isEqualTo(Tone.BAD);
         assertThat(ranking.tone(ranking.placement("CHI").orElseThrow())).isEqualTo(Tone.NEUTRAL);
-        assertThat(ranking.tone(ranking.placement("DET").orElseThrow())).isEqualTo(Tone.GREEN);
+        assertThat(ranking.tone(ranking.placement("DET").orElseThrow())).isEqualTo(Tone.GOOD);
     }
 
     @Test
@@ -141,8 +141,8 @@ class RankingTest {
                 new Ranking.Measurement("MIN", "MIN", 0.41, 6)));
 
         assertThat(ranking.placement("MIN").orElseThrow().rank()).isEqualTo(1);
-        assertThat(ranking.tone(ranking.placement("MIN").orElseThrow())).isEqualTo(Tone.RED);
-        assertThat(ranking.tone(ranking.placement("NO").orElseThrow())).isEqualTo(Tone.GREEN);
+        assertThat(ranking.tone(ranking.placement("MIN").orElseThrow())).isEqualTo(Tone.BAD);
+        assertThat(ranking.tone(ranking.placement("NO").orElseThrow())).isEqualTo(Tone.GOOD);
     }
 
     @Test
@@ -153,9 +153,9 @@ class RankingTest {
                 new Ranking.Measurement("q1", "Q1", 0.40, 200),
                 new Ranking.Measurement("q2", "Q2", 0.20, 200)));
 
-        assertThat(targets.tone(targets.placement("a").orElseThrow())).isEqualTo(Tone.GREEN);
+        assertThat(targets.tone(targets.placement("a").orElseThrow())).isEqualTo(Tone.GOOD);
         assertThat(pressured.placement("q1").orElseThrow().rank()).isEqualTo(1);
-        assertThat(pressured.tone(pressured.placement("q1").orElseThrow())).isEqualTo(Tone.RED);
+        assertThat(pressured.tone(pressured.placement("q1").orElseThrow())).isEqualTo(Tone.BAD);
     }
 
     @Test

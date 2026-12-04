@@ -18,6 +18,7 @@ import otto.format.TelegramHtml;
 import otto.league.UserWeek;
 import otto.lineup.GameWeek;
 import otto.lineup.ProjectionTable;
+import otto.lineup.Slot;
 import otto.sleeper.SleeperAdapter;
 
 /**
@@ -190,7 +191,7 @@ final class LineupMessage {
         List<String> lines = new ArrayList<>();
         lines.add("----- STARTERS -----");
         for (LineupPlanner.SlotLine line : plan.optimal()) {
-            lines.add("%s: %s".formatted(line.slot(), line.player() == null
+            lines.add("%s: %s".formatted(Slot.label(line.slot()), line.player() == null
                     ? "Empty"
                     : player(line.player(), line.projection(), line.note())
                             + (starting.contains(line.player()) ? " " + START : "")));
@@ -221,9 +222,8 @@ final class LineupMessage {
     }
 
     /**
-     * Writes one player as "Bucky Irving 14.2 🟡 Q": his projection and
-     * his status, a bye as "💤 BYE" and an injury as its dot and short
-     * tag.
+     * Writes one player as "Bucky Irving 14.2 🟡 Questionable": his projection and
+     * his status, a bye as "💤 BYE" and an injury as its dot and label.
      */
     private static String player(String name, String projection, String note) {
         String points = ProjectionTable.NO_PROJECTION.equals(projection)

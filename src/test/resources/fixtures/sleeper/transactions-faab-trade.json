@@ -1,0 +1,31 @@
+[
+  {
+    "type": "trade",
+    "transaction_id": "1220000000000000003",
+    "status": "complete",
+    "status_updated": 1795541400000,
+    "created": 1795541400000,
+    "roster_ids": [
+      1,
+      2
+    ],
+    "consenter_ids": [
+      1,
+      2
+    ],
+    "adds": {
+      "91005": 1
+    },
+    "drops": {
+      "91005": 2
+    },
+    "draft_picks": [],
+    "waiver_budget": [
+      {
+        "sender": 1,
+        "receiver": 2,
+        "amount": 40
+      }
+    ]
+  }
+]

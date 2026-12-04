@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 import otto.advice.AdviceAnswer;
 import otto.advice.AdviceCheck;
@@ -24,6 +25,7 @@ import otto.format.TelegramHtml;
 import otto.habits.HabitLean;
 import otto.habits.HabitService;
 import otto.league.LeagueWeek;
+import otto.matchup.Position;
 import otto.offers.Offer;
 import otto.offers.TradeOffers;
 import otto.offers.TradeShape;
@@ -59,7 +61,7 @@ public class TradeIdeas {
     private static final Pattern SENTENCE_END = Pattern.compile("(?<=[.!?])\\s+");
 
     private static final String INSTRUCTIONS = AdvicePrompt.preamble(
-            "about trades he could offer", AdvicePrompt.Naming.LISTED_BY_FULL_NAME)
+            "about trades they could offer", AdvicePrompt.Naming.LISTED_BY_FULL_NAME)
             + RankConvention.ADVICE_RULES + FriendVoice.RULE + QuietHabits.RULE + """
 
             When "trade-deadline" is present, open with it. Then give each "offer-" item
@@ -67,11 +69,12 @@ public class TradeIdeas {
             1. Send to <b>manager</b>
             You give: what "youGive" says, in those words
             You get: what "youGet" says, in those words
-            Then one short line on why it works for him ("yourEdge", and "yourLineup"
-            when it adds something), and one short line on why the other manager would
-            say yes, drawn from the "why" facts and "partnerDirection". When an offer
-            has "playoffWeeks", add it to that line with its weeks, opponents and ranks
-            exactly as written. When
+            Then leave a blank line and explain the deal in two or three short sentences
+            in your own words. Say how it helps the user, from the "helpsYou" facts and
+            "yourLineup". Then say why that manager would say yes, from the "why" facts
+            and "partnerDirection", naming the manager. When an offer has "playoffWeeks",
+            add it with its weeks, opponents and ranks exactly as written. Write each
+            offer's explanation fresh; no two should follow the same pattern. When
             a player in the offer has a buy-low or sell-high item, say so in a clause and
             why. When a player in the offer has an "injury-" item, say what he is worth
             while hurt from its "worth", give his timeline exactly as its "timeline" states
@@ -127,12 +130,12 @@ public class TradeIdeas {
      * outcome. Once trades are closed, the weaknesses answer's reads and
      * its Decision Record instead.
      *
-     * @param count how many offers he asked for; null for the default of
-     *        {@link TradeOffers#DEFAULT_COUNT}, or when he asked for more
+     * @param count how many offers the user asked for; null for the default of
+     *        {@link TradeOffers#DEFAULT_COUNT}, or when the user asked for more
      *        without a number
-     * @param shown how many offers he has already seen when he asks for
+     * @param shown how many offers the user has already seen when the user asks for
      *        more; null otherwise
-     * @param shape the shape he asked for, such as "3-for-2"; null for
+     * @param shape the shape the user asked for, such as "3-for-2"; null for
      *        the default shapes. A side of more than
      *        {@link TradeShape#MOST_PIECES} pieces is answered as
      *        unavailable
@@ -140,19 +143,28 @@ public class TradeIdeas {
      *        Decision Record keeps as its outcome
      * @return the checked message, or why there is none in plain words
      */
-    public ToolAnswer<Answer> answer(Integer count, Integer shown, String shape, Instant now,
-            AnswerDelivery delivery) {
+    public ToolAnswer<Answer> answer(Integer count, Integer shown, String shape,
+            String position, Instant now, AnswerDelivery delivery) {
         if (shown != null && count == null) {
-            return ToolAnswer.unavailable(("he has seen %d trade ideas and asked for more "
-                    + "without saying how many: ask him how many more he wants, then call "
+            return ToolAnswer.unavailable(("the user has seen %d trade ideas and asked for "
+                    + "more without saying how many: ask how many more they want, then call "
                     + "again with that count").formatted(shown));
         }
         if (count != null && count < 1) {
             return ToolAnswer.unavailable("ask for at least one trade idea");
         }
+        Optional<Position> target = Position.parse(position);
+        if (position != null && !position.isBlank() && target.isEmpty()) {
+            return ToolAnswer.of(new Answer("I can look for upgrades at QB, RB, WR or TE."));
+        }
+        Optional<Position> positionInShape = Position.parse(shape);
+        if (positionInShape.isPresent() && (target.isEmpty() || target.equals(positionInShape))) {
+            target = positionInShape;
+            shape = null;
+        }
         if (TradeShape.tooLarge(shape)) {
-            return ToolAnswer.unavailable(("he asked for a %s trade, and I build trades of up "
-                    + "to %d players a side: tell him that plainly, and offer to build one "
+            return ToolAnswer.unavailable(("the user asked for a %s trade, and I build trades "
+                    + "of up to %d players a side: say that plainly, and offer to build one "
                     + "that size or smaller").formatted(shape.strip(), TradeShape.MOST_PIECES));
         }
         Optional<TradeShape> asked = Optional.ofNullable(shape).filter(text -> !text.isBlank())
@@ -160,35 +172,45 @@ public class TradeIdeas {
                 .orElse(Optional.empty());
         if (shape != null && !shape.isBlank() && asked.isEmpty()) {
             return ToolAnswer.unavailable(("\"%s\" is not a trade shape I can read; write it "
-                    + "as how many he gives for how many he gets, such as 3-for-2")
+                    + "as how many you give for how many you get, such as 3-for-2")
                     .formatted(shape));
         }
         TradeOffers.Request request = new TradeOffers.Request(
                 count == null ? TradeOffers.DEFAULT_COUNT : count,
-                shown == null ? 0 : Math.max(0, shown), asked);
-        return ToolAnswer.from(loader.leagueWeek(),
-                league -> answer(league, request, now, delivery));
+                shown == null ? 0 : Math.max(0, shown), asked, HabitLean.NONE, target);
+        return switch (loader.leagueWeek()) {
+            case SourceResult.Ok<LeagueWeek> ok -> answer(ok.value(), request, now, delivery);
+            case SourceResult.Unavailable<LeagueWeek> unavailable -> ToolAnswer.of(new Answer(
+                    "snapshot".equals(unavailable.source())
+                            ? "I don’t have a roster snapshot for this league yet."
+                            : "I couldn’t load your league from Sleeper to build trade offers."));
+        };
     }
 
     private ToolAnswer<Answer> answer(LeagueWeek league, TradeOffers.Request request,
             Instant now, AnswerDelivery delivery) {
         Optional<TradeDeadline> deadline = deadlines.assess(league);
-        if (deadline.filter(TradeDeadline::closed).isPresent()) {
+        Optional<String> closed = deadline.flatMap(TradeDeadline::closedBecause);
+        if (closed.isPresent()) {
             ToolAnswer<TeamWeaknesses.Answer> read = weaknesses.answer(null, now, delivery);
-            return read.facts() == null ? ToolAnswer.unavailable(read.unavailable())
-                    : ToolAnswer.of(new Answer(read.facts().message()));
+            String message = read.facts() == null
+                    ? StringUtils.capitalize(closed.get()) + "."
+                    : read.facts().message();
+            return ToolAnswer.of(new Answer(message));
         }
         HabitLean lean = habits.lean(league.league(), league.snapshot(), league.week(), now);
         return switch (offers.find(league, new TradeOffers.Request(request.count(),
-                request.skip(), request.shape(), lean), now)) {
+                request.skip(), request.shape(), lean, request.target()), now)) {
             case SourceResult.Unavailable<TradeOffers.Ideas> unavailable ->
-                ToolAnswer.unavailable(unavailable.reason());
+                ToolAnswer.of(new Answer(StringUtils.capitalize(unavailable.reason()) + "."));
             case SourceResult.Ok<TradeOffers.Ideas> ideas when ideas.value().offers().isEmpty() ->
-                ToolAnswer.unavailable(request.skip() > 0
-                        ? "there are no more trades that are a win for him and that the other "
-                                + "manager would plausibly accept"
-                        : "no trade I could build is a win for him that the other manager "
-                                + "would plausibly accept right now");
+                ToolAnswer.of(new Answer(request.skip() > 0
+                        ? "I couldn't find any more deals that help your team and give the "
+                                + "other manager a reason to say yes."
+                        : request.target().map(position -> "I couldn't find a deal to upgrade your "
+                                + position.plural() + " that the other manager might accept.")
+                                .orElse("I couldn't find a deal that helps your team and gives the "
+                                        + "other manager a reason to say yes right now.")));
             case SourceResult.Ok<TradeOffers.Ideas> ideas -> explain(league, request,
                     ideas.value().offers(), deadline, lean, now, delivery);
         };
@@ -198,13 +220,15 @@ public class TradeIdeas {
             List<Offer> found, Optional<TradeDeadline> deadline, HabitLean lean, Instant now,
             AnswerDelivery delivery) {
         int maxLength = Math.min(LONGEST, INTRO_LENGTH + LENGTH_PER_OFFER * found.size());
-        EvidenceBundle bundle = QuietHabits.add(TradeIdeaEvidence.bundle(
-                new TradeIdeaEvidence.Facts(league.league().name(), found, request.count(),
-                        request.skip(), request.shape().map(TradeShape::words),
-                        deadline.map(TradeDeadline::message)), maxLength, now), lean, now);
+        TradeIdeaEvidence.Facts facts = new TradeIdeaEvidence.Facts(league.league().name(),
+                found, request.count(), request.skip(), request.shape().map(TradeShape::words),
+                deadline.map(TradeDeadline::message));
+        EvidenceBundle bundle = QuietHabits.add(
+                TradeIdeaEvidence.bundle(facts, maxLength, now), lean, now);
         return advice.write(bundle, form(found), new CheckedAdvice.Run(RUN_ID_PREFIX,
                         List.of(league.league().leagueId()), RunKind.TRADE_IDEAS,
-                        league.league(), candidates(found), "explanation"), now, delivery)
+                        league.league(), candidates(found), "explanation"), now, delivery,
+                        () -> TradeIdeaEvidence.verifiedMessage(facts))
                 .answer(Answer::new, FALLBACKS);
     }
 

@@ -1,6 +1,7 @@
 package otto.alerts;
 
 import java.util.Map;
+import java.util.function.Supplier;
 
 import otto.delivery.DeliveryBasis;
 
@@ -36,5 +37,17 @@ public sealed interface AlertText {
      */
     record Phrased(DeliveryBasis basis, Map<String, String> facts,
             Recommendation recommendation) implements AlertText {
+    }
+
+    /**
+     * An Alert code writes, such as a trade in the league, which may add
+     * checked advice under it when the text is composed.
+     *
+     * @param basis the fingerprint of the code-written text and the Alert
+     *        keys it covers
+     * @param text composes the text at send time; a retry whose basis
+     *        matches a pending delivery never calls it
+     */
+    record Written(DeliveryBasis basis, Supplier<String> text) implements AlertText {
     }
 }

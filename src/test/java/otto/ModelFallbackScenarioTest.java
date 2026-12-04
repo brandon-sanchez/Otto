@@ -26,8 +26,8 @@ import otto.records.DecisionRecord;
 import otto.records.DecisionRecords;
 import otto.records.ModelExchange;
 import otto.records.Outcome;
-import otto.telegram.TelegramWebhook;
-import otto.telegram.WebhookResult;
+import otto.webhook.TelegramWebhook;
+import otto.webhook.WebhookResult;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
@@ -271,7 +271,7 @@ class ModelFallbackScenarioTest extends WireSeamTest {
 
         telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
                 .withRequestBody(matchingJsonPath("$.text",
-                        containing("Christian McCaffrey is Out and cannot play"))));
+                        containing(": Christian McCaffrey is Out.\n"))));
         claude.verify(postRequestedFor(urlEqualTo(ANTHROPIC_MESSAGES)));
         gemini.verify(postRequestedFor(urlPathMatching(GEMINI_GENERATE)));
         assertThat(records()).isNotEmpty().allSatisfy(record -> {

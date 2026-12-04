@@ -19,9 +19,9 @@ import otto.harness.SleeperStubs;
 import otto.harness.WireSeamTest;
 import otto.storage.FileDocumentBackend;
 import otto.storage.JsonStore;
-import otto.telegram.TelegramWebhook;
-import otto.telegram.WebhookResult;
 import otto.watchlist.WatchlistStore;
+import otto.webhook.TelegramWebhook;
+import otto.webhook.WebhookResult;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
@@ -600,9 +600,7 @@ class WatchlistScenarioTest extends WireSeamTest {
         telegram.resetRequests();
         checkRunner.runCheck();
 
-        assertThat(eventLog.all()).anyMatch(event ->
-                event.type() == EventType.SOURCE_UNAVAILABLE
-                        && event.facts().getOrDefault("source", "").contains("trending"));
+        assertOperatorToldOfOutage("trending");
         assertThat(alertsAbout("watchlist:trending:" + NACUA)).isEmpty();
 
         // Back up, and now he is in the list: still news.
