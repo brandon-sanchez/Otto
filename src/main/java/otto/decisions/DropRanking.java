@@ -3,22 +3,29 @@ package otto.decisions;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * The user's droppable players ranked by what each is worth in his
  * league's format, least valuable first. A drop Otto suggests comes
  * from the bottom of it: the {@link #LIKELIEST} least valuable players,
- * or the least valuable player at the position a pickup plays.
+ * or the least valuable player at the position a pickup plays. A
+ * must-start is never one of them, wherever he ranks.
  *
  * @param basis what the values are, in plain words, such as
  *        "FantasyCalc dynasty market value"
  * @param lowestFirst every droppable player at a position the market
  *        prices, least valuable first; empty when the roster could not
  *        be ranked, which is unknown and never a ranking of equals
+ * @param mustStarts the user's players, wherever they sit on the
+ *        roster, whose rank at their position on the market list puts
+ *        them among the league's starters at that position, each with
+ *        that rank; empty when the roster could not be ranked
  */
-public record DropRanking(String basis, List<Ranked> lowestFirst) {
+public record DropRanking(String basis, List<Ranked> lowestFirst, Map<String, Integer> mustStarts) {
 
     /** How many of the least valuable players count as the likeliest drops. */
     public static final int LIKELIEST = 3;
@@ -31,10 +38,11 @@ public record DropRanking(String basis, List<Ranked> lowestFirst) {
     public static final Set<String> PRICED_POSITIONS = Set.of("QB", "RB", "WR", "TE");
 
     /** The ranking of a roster that could not be ranked: it allows and forbids no drop. */
-    public static final DropRanking UNKNOWN = new DropRanking("", List.of());
+    public static final DropRanking UNKNOWN = new DropRanking("", List.of(), Map.of());
 
     public DropRanking {
         lowestFirst = List.copyOf(lowestFirst);
+        mustStarts = Map.copyOf(mustStarts);
     }
 
     /**
@@ -66,9 +74,21 @@ public record DropRanking(String basis, List<Ranked> lowestFirst) {
         return !lowestFirst.isEmpty();
     }
 
-    /** Returns the {@link #LIKELIEST} least valuable players, least valuable first. */
+    /**
+     * Returns the player's rank at his position on the market list when
+     * that rank makes him a must-start, such as 18 for the 18th WR in a
+     * league that starts 24; empty when he is not one.
+     */
+    public Optional<Integer> mustStart(String playerId) {
+        return Optional.ofNullable(mustStarts.get(playerId));
+    }
+
+    /**
+     * Returns the {@link #LIKELIEST} least valuable players who are not
+     * must-starts, least valuable first.
+     */
     public List<Ranked> likeliest() {
-        return lowestFirst.stream().limit(LIKELIEST).toList();
+        return droppable().limit(LIKELIEST).toList();
     }
 
     /**
@@ -95,10 +115,14 @@ public record DropRanking(String basis, List<Ranked> lowestFirst) {
      */
     public List<Ranked> droppableFor(String position) {
         Set<Ranked> allowed = new LinkedHashSet<>(likeliest());
-        lowestFirst.stream()
+        droppable()
                 .filter(player -> player.position().equals(position))
                 .findFirst()
                 .ifPresent(allowed::add);
         return List.copyOf(allowed);
+    }
+
+    private Stream<Ranked> droppable() {
+        return lowestFirst.stream().filter(player -> !mustStarts.containsKey(player.playerId()));
     }
 }

@@ -154,6 +154,8 @@ public class OttoStack extends Stack {
         LogGroup accountDeletionLogs = logGroup("AccountDeletionLogs");
         Function accountDeletion = accountDeletionFunction(decisionRecords, accountDeletionLogs);
 
+        Topic alarms = alarmTopic(alertEmail);
+
         Map<String, String> environment = Map.of(
                 "SPRING_PROFILES_ACTIVE", "aws",
                 "OTTO_BUCKET", documents.getBucketName(),
@@ -161,7 +163,8 @@ public class OttoStack extends Stack {
                 "OTTO_RECORDS_BUCKET", decisionRecords.getBucketName(),
                 "OTTO_PARAMETER_PATH", parameterPath,
                 "OTTO_SENT_WAIVER_BOARD", sentWaiverBoard(),
-                "OTTO_ACCOUNT_DELETION_FUNCTION", accountDeletion.getFunctionName());
+                "OTTO_ACCOUNT_DELETION_FUNCTION", accountDeletion.getFunctionName(),
+                "OTTO_ALARM_TOPIC", alarms.getTopicArn());
 
         LogGroup scheduledLogs = logGroup("ScheduledLogs");
         Function scheduled = appFunction("Scheduled", "otto.aws.ScheduledHandler",
@@ -182,6 +185,10 @@ public class OttoStack extends Stack {
         guardDecisionRecords(decisionRecords, List.of(scheduled, webhook), accountDeletion);
         readSecrets(scheduled, parameterPath);
         readSecrets(webhook, parameterPath);
+        // Both app functions read data sources, and an outage either one
+        // meets is emailed to the operator through this topic.
+        alarms.grantPublish(scheduled);
+        alarms.grantPublish(webhook);
 
         schedules(scheduledLive, timeZone);
         FunctionUrl webhookUrl = webhookLive.addFunctionUrl(FunctionUrlOptions.builder()
@@ -190,7 +197,6 @@ public class OttoStack extends Stack {
                 .authType(FunctionUrlAuthType.NONE)
                 .build());
 
-        Topic alarms = alarmTopic(alertEmail);
         errorAlarm(alarms, Map.of(
                 "Scheduled", scheduledLogs,
                 "Webhook", webhookLogs,
@@ -610,7 +616,8 @@ public class OttoStack extends Stack {
 
     /**
      * Where an alarm goes: the owner's email, and nowhere else. The
-     * Telegram chat carries fantasy advice only.
+     * Telegram chat carries fantasy advice only, so the app functions
+     * publish data-source outages here too.
      */
     private Topic alarmTopic(String alertEmail) {
         Topic topic = Topic.Builder.create(this, "Alarms")
