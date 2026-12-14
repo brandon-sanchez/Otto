@@ -234,11 +234,10 @@ class OfficialTeamUpdateScenarioTest extends WireSeamTest {
 
         telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
                 .withRequestBody(matchingJsonPath("$.text", equalTo("""
-                        🔴 <b>Christian McCaffrey</b> won't play, his team says
+                        🔴 <b>Christian McCaffrey</b> won't play according to the 49ers official \
+                        injury report
 
-                        <b>Replace him in your RB slot</b>: the 49ers officially ruled him out, \
-                        according to their team site.
-                        Best bench option: Josh Jacobs, projected 12.5."""))));
+                        Best bench option: Josh Jacobs (Proj 12.5)"""))));
     }
 
     @Test
@@ -260,9 +259,7 @@ class OfficialTeamUpdateScenarioTest extends WireSeamTest {
                         🔴 <b>Christian McCaffrey</b> is now Out
 
                         <b>Fill your RB slot</b>: it scores zero with him in it.
-
-                        Best bench option: Josh Jacobs, projected 12.5.
-
+                        Best bench option: Josh Jacobs (Proj 12.5)
                         The 49ers said earlier that he will play."""))));
     }
 
@@ -288,9 +285,9 @@ class OfficialTeamUpdateScenarioTest extends WireSeamTest {
 
         telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
                 .withRequestBody(matchingJsonPath("$.text", equalTo("""
-                        ✅ <b>Christian McCaffrey</b> will play, his team says
+                        ✅ <b>Christian McCaffrey</b> will play according to the 49ers official site
 
-                        The 49ers officially cleared him to play, according to their team site."""))));
+                        He is in your starting lineup."""))));
     }
 
     private static String newsItem(String source, String sourceKey, String title,

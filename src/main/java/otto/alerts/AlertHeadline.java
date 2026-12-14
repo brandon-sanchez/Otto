@@ -71,10 +71,13 @@ final class AlertHeadline {
 
     private static String status(String player, AlertCandidate candidate) {
         if (candidate.facts().containsKey(OfficialUpdateDetector.ANNOUNCEMENT)) {
+            String source = TelegramHtml.escape(
+                    candidate.facts().get(OfficialUpdateDetector.ANNOUNCED_IN));
             return switch (OfficialUpdate.Availability.valueOf(
                     candidate.facts().get(OfficialUpdateDetector.TEAM_SAYS))) {
-                case WILL_PLAY -> "✅ %s will play, his team says".formatted(player);
-                case WILL_NOT_PLAY -> "🔴 %s won't play, his team says".formatted(player);
+                case WILL_PLAY -> "✅ %s will play according to %s".formatted(player, source);
+                case WILL_NOT_PLAY -> "🔴 %s won't play according to %s".formatted(player,
+                        source);
             };
         }
         String to = candidate.facts().get("to");

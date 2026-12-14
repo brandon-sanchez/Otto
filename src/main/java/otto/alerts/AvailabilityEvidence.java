@@ -65,19 +65,6 @@ final class AvailabilityEvidence {
     }
 
     /**
-     * Returns what his team announced, as a lowercase clause for a message
-     * whose headline already says whether he plays: "the 49ers officially
-     * ruled him out, according to their team site".
-     */
-    static String announced(PlayerAvailability availability) {
-        OfficialUpdate update = availability.announcement().orElseThrow();
-        String ruling = update.availability() == OfficialUpdate.Availability.WILL_NOT_PLAY
-                ? "ruled him out" : "cleared him to play";
-        return "the %s officially %s, according to their team site".formatted(
-                TelegramHtml.escape(update.teamName()), ruling);
-    }
-
-    /**
      * Returns the disagreement as a line to follow a status change, or
      * empty when the sources agree.
      */

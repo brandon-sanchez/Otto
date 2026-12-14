@@ -35,13 +35,15 @@ class AlertHeadlineTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "WILL_NOT_PLAY|🔴 <b>Bucky Irving</b> won't play, his team says",
-            "WILL_PLAY|✅ <b>Bucky Irving</b> will play, his team says"})
+            "WILL_NOT_PLAY|🔴 <b>Bucky Irving</b> won't play according to the Buccaneers official injury report",
+            "WILL_PLAY|✅ <b>Bucky Irving</b> will play according to the Buccaneers official injury report"})
     void aTeamAnnouncementSaysWhatTheTeamSaidNotSleepersDesignation(String teamSays,
             String headline) {
         assertThat(AlertHeadline.of(candidate(AlertCandidate.Source.TRANSITION, "Bucky Irving",
                 Map.of("to", "ACTIVE", OfficialUpdateDetector.ANNOUNCEMENT, "story",
-                        OfficialUpdateDetector.TEAM_SAYS, teamSays))))
+                        OfficialUpdateDetector.TEAM_SAYS, teamSays,
+                        OfficialUpdateDetector.ANNOUNCED_IN,
+                        "the Buccaneers official injury report"))))
                 .isEqualTo(headline);
     }
 

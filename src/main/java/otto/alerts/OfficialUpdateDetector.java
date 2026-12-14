@@ -39,6 +39,9 @@ public class OfficialUpdateDetector {
     /** The candidate fact naming what the team announced, an {@link OfficialUpdate.Availability}. */
     static final String TEAM_SAYS = "teamSays";
 
+    /** The candidate fact naming where the team published it, from {@link OfficialUpdate#source}. */
+    static final String ANNOUNCED_IN = "announcedIn";
+
     /**
      * The candidate fact holding when Otto saw Sleeper change to the
      * designation the decision is built on. Status transitions carry it
@@ -96,6 +99,7 @@ public class OfficialUpdateDetector {
         facts.put("userRoster", "true");
         facts.put(ANNOUNCEMENT, update.storyKey());
         facts.put(TEAM_SAYS, update.availability().name());
+        facts.put(ANNOUNCED_IN, update.source());
         availability.designatedSince()
                 .ifPresent(since -> facts.put(DESIGNATED_SINCE, since.toString()));
         boolean certain = starter && availability.ruledOut();
