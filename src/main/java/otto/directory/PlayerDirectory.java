@@ -1,6 +1,7 @@
 package otto.directory;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -26,6 +27,9 @@ public record PlayerDirectory(
         Map<String, DirectoryPlayer> players,
         Map<String, DirectoryPlayer> defenders,
         boolean defendersKept) {
+
+    /** The positions of the players the directory keeps, in the order a lineup lists them. */
+    public static final List<String> POSITIONS = List.of("QB", "RB", "WR", "TE");
 
     public PlayerDirectory {
         defenders = defenders == null ? Map.of() : defenders;

@@ -273,7 +273,7 @@ final class DecisionEvidence {
                 .filter(LeagueRules.LeagueFormat.REDRAFT::equals).isPresent();
         boolean protectedStarter = !(redraft && absence.pastFantasyPlayoffs());
         return new Planned(droppingOnlyTheLeastValuable(plans, playerId, roster, drops, names,
-                protectedStarter), replacement, listed);
+                week, protectedStarter), replacement, listed);
     }
 
     /**
@@ -289,8 +289,8 @@ final class DecisionEvidence {
      */
     private static RosterPlans.Plans droppingOnlyTheLeastValuable(RosterPlans.Plans plans,
             String playerId, RosterSnapshot roster, DropRanking drops,
-            Map<String, String> names, boolean protectedStarter) {
-        Map<String, String> positions = roster.playerPositions();
+            Map<String, String> names, WeekFacts week, boolean protectedStarter) {
+        Map<String, String> positions = week.positions(roster);
         Map<String, String> ruledOut = new LinkedHashMap<>(plans.ruledOut());
         List<RosterPlan> legal = new ArrayList<>();
         Optional<Integer> mustStart = protectedStarter ? drops.mustStart(playerId)
@@ -383,7 +383,8 @@ final class DecisionEvidence {
             return false;
         }
         boolean tempting = week.projections()
-                .flatMap(table -> table.points(playerId, roster.playerPositions().get(playerId)))
+                .flatMap(table -> table.points(playerId,
+                        week.positionOf(roster, playerId).orElse(null)))
                 .map(his -> free.get() >= his * TEMPTING_REPLACEMENT)
                 .orElse(true);
         return tempting && drops.likeliest().stream()
