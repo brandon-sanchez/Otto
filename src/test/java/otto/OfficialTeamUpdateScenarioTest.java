@@ -223,7 +223,7 @@ class OfficialTeamUpdateScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void theVerifiedAnnouncementAndTheDisagreementStillGoOutWhenTheModelIsDown() {
+    void theVerifiedAnnouncementStillGoesOutWhenTheModelIsDown() {
         baseline();
         newsArrives(RULED_OUT_BY_TEAM);
         clock.advance(Duration.ofSeconds(61));
@@ -236,8 +236,8 @@ class OfficialTeamUpdateScenarioTest extends WireSeamTest {
                 .withRequestBody(matchingJsonPath("$.text", equalTo("""
                         🔴 <b>Christian McCaffrey</b> won't play, his team says
 
-                        <b>Replace him in your RB slot</b>: the 49ers announced it, but Sleeper \
-                        still lists him as Active.
+                        <b>Replace him in your RB slot</b>: the 49ers officially ruled him out, \
+                        according to their team site.
                         Best bench option: Josh Jacobs, projected 12.5."""))));
     }
 
@@ -266,8 +266,40 @@ class OfficialTeamUpdateScenarioTest extends WireSeamTest {
                         The 49ers said earlier that he will play."""))));
     }
 
+    @Test
+    void aTeamClearingAPlayerSleeperListsAsOutSaysWhatTheTeamAnnouncedWhenTheModelIsDown() {
+        baseline();
+        clock.advance(Duration.ofSeconds(61));
+        SleeperStubs.allNotModified(sleeper);
+        SleeperStubs.stubJson(sleeper, SleeperStubs.PLAYERS_PATH,
+                "sleeper/players-nfl-decisions-mccaffrey-out.json", "players-v2");
+        llm.resetAll();
+        OutboundStubs.llmRefuses(llm);
+        checkRunner.runCheck();
+        telegram.resetRequests();
+
+        clock.advance(Duration.ofMinutes(5));
+        newsArrives(newsItem("49ers", "9002", "Christian McCaffrey will play Sunday",
+                "Coach Kyle Shanahan said McCaffrey will play.",
+                "https://www.49ers.com/news/mccaffrey-will-play", clock.instant()));
+        clock.advance(Duration.ofSeconds(61));
+        SleeperStubs.allNotModified(sleeper);
+        checkRunner.runCheck();
+
+        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
+                .withRequestBody(matchingJsonPath("$.text", equalTo("""
+                        ✅ <b>Christian McCaffrey</b> will play, his team says
+
+                        The 49ers officially cleared him to play, according to their team site."""))));
+    }
+
     private static String newsItem(String source, String sourceKey, String title,
             String description, String url) {
+        return newsItem(source, sourceKey, title, description, url, ANNOUNCED);
+    }
+
+    private static String newsItem(String source, String sourceKey, String title,
+            String description, String url, Instant published) {
         return """
                 {
                   "metadata": {
@@ -281,7 +313,7 @@ class OfficialTeamUpdateScenarioTest extends WireSeamTest {
                   "source_key": "%s",
                   "published": %d
                 }""".formatted(title, description, url, source, sourceKey,
-                ANNOUNCED.toEpochMilli());
+                published.toEpochMilli());
     }
 
     private static String answer(String message, String plan, String conditions) {

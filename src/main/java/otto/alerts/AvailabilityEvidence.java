@@ -65,16 +65,16 @@ final class AvailabilityEvidence {
     }
 
     /**
-     * Returns the verified facts for a team announcement Sleeper has not
-     * caught up with, as a lowercase clause for a message whose headline
-     * says what the team announced: "the 49ers announced it, but Sleeper
-     * still lists him as Active".
+     * Returns what his team announced, as a lowercase clause for a message
+     * whose headline already says whether he plays: "the 49ers officially
+     * ruled him out, according to their team site".
      */
     static String announced(PlayerAvailability availability) {
         OfficialUpdate update = availability.announcement().orElseThrow();
-        return "the %s announced it, but Sleeper still lists him as %s".formatted(
-                TelegramHtml.escape(update.teamName()),
-                RosterPlans.designation(availability.designation()));
+        String ruling = update.availability() == OfficialUpdate.Availability.WILL_NOT_PLAY
+                ? "ruled him out" : "cleared him to play";
+        return "the %s officially %s, according to their team site".formatted(
+                TelegramHtml.escape(update.teamName()), ruling);
     }
 
     /**
