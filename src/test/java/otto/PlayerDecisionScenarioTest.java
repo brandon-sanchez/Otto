@@ -302,7 +302,7 @@ class PlayerDecisionScenarioTest extends WireSeamTest {
                         🔴 <b>Christian McCaffrey</b> is now Out
 
                         <b>Fill your RB slot</b>: it scores zero with him in it.
-                        Best bench option: Josh Jacobs, projected 12.5."""))));
+                        Best bench option: Josh Jacobs (Proj 12.5)"""))));
         assertThat(onlyRecord().outcome()).isInstanceOf(Outcome.Sent.class);
     }
 
