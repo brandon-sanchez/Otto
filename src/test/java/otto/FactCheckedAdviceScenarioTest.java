@@ -352,7 +352,7 @@ class FactCheckedAdviceScenarioTest extends WireSeamTest {
                         ⏰ <b>Locks in 25 min</b>
 
                         <b>Christian McCaffrey is still Questionable</b> in your RB slot.
-                        Best bench option: Josh Jacobs, projected 12.5."""))));
+                        Best bench option: Josh Jacobs (Proj 12.5)"""))));
         DecisionRecord record = records().getLast();
         assertThat(record.exchanges()).hasSize(2);
         assertThat(record.outcome()).isInstanceOf(Outcome.Sent.class);
