@@ -1,6 +1,7 @@
 package otto;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -13,6 +14,7 @@ import otto.aws.DocumentPlacement;
 import otto.aws.DynamoDbBackend;
 import otto.aws.S3BundleBackend;
 import otto.aws.S3FeedObjects;
+import otto.delivery.AlertIdSequence;
 import otto.harness.FakeDynamoDb;
 import otto.harness.FakeS3;
 import otto.storage.ConcurrentDocumentChange;
@@ -251,6 +253,26 @@ class AwsStorageScenarioTest {
         assertThat(store.lease(lease, new Lease("first", now.plusSeconds(400)),
                 now.plusSeconds(200))).isTrue();
         assertThat(s3.writes()).as("a lease is a small record").isZero();
+    }
+
+    @Test
+    void twoContainersTakingAnAlertIdAtOnceGetDifferentIds() {
+        AlertIdSequence thisContainer = new AlertIdSequence(store);
+        AlertIdSequence otherContainer = new AlertIdSequence(new JsonStore(backend()));
+        List<Long> taken = new ArrayList<>();
+
+        dynamo.afterNextRead("alert-id-sequence", () -> taken.add(otherContainer.next()));
+        taken.add(thisContainer.next());
+
+        assertThat(taken).containsExactly(1L, 2L);
+        assertThat(thisContainer.next()).isEqualTo(3L);
+    }
+
+    @Test
+    void aDocumentKeptInTheBundleRefusesAnUpdateItCannotMakeAtomic() {
+        assertThatThrownBy(() -> store.update("snapshot-current", Snapshot.class,
+                held -> new Snapshot("2", List.of("Kamara"))))
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test

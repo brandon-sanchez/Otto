@@ -43,9 +43,6 @@ class OverlappingDeliveryScenarioTest extends WireSeamTest {
     private JsonStore store;
 
     @Autowired
-    private AlertIdSequence ids;
-
-    @Autowired
     private TelegramClient telegramClient;
 
     @Autowired
@@ -64,7 +61,8 @@ class OverlappingDeliveryScenarioTest extends WireSeamTest {
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"ok\":true,\"result\":{\"message_id\":1}}")
                         .withFixedDelay(1000)));
-        AlertDeliveryOutbox otherContainer = new AlertDeliveryOutbox(store, ids, telegramClient,
+        AlertDeliveryOutbox otherContainer = new AlertDeliveryOutbox(store,
+                new AlertIdSequence(store), telegramClient,
                 eventLog, injectedClock, properties);
         Event alert = new Event(KEY, EventType.ALERT_SENT, clock.instant(), Map.of());
 

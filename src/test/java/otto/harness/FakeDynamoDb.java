@@ -26,10 +26,29 @@ public class FakeDynamoDb implements DynamoDbClient {
 
     private int writes;
 
+    private String readToInterrupt;
+    private Runnable interruption;
+
     @Override
     public GetItemResponse getItem(GetItemRequest request) {
-        Map<String, AttributeValue> item = items.get(key(request.key()));
+        String name = key(request.key());
+        Map<String, AttributeValue> item = items.get(name);
+        if (name.equals(readToInterrupt)) {
+            Runnable other = interruption;
+            readToInterrupt = null;
+            interruption = null;
+            other.run();
+        }
         return GetItemResponse.builder().item(item == null ? Map.of() : item).build();
+    }
+
+    /**
+     * Runs {@code other} once, right after the next read of {@code name}
+     * and before that read's caller sees it.
+     */
+    public void afterNextRead(String name, Runnable other) {
+        readToInterrupt = name;
+        interruption = other;
     }
 
     /**
