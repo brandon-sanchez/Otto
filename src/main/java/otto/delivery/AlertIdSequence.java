@@ -6,10 +6,9 @@ import otto.storage.JsonStore;
 
 /**
  * Hands out the short ids the inline buttons reference, each one once
- * across every container sharing the store. The counter persists before
- * the outbox writes pending delivery state and before the send. A stale
- * pending delivery reuses its recorded id; only a failure before pending
- * state is stored can leave an unused gap.
+ * across every container sharing the store. Each id is persisted before
+ * {@link #next()} returns it, so a caller that fails before recording the
+ * id leaves a gap in the numbering.
  */
 @Component
 public class AlertIdSequence {

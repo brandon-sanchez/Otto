@@ -30,6 +30,11 @@ class JsonStoreSnapshotTest {
         }
 
         @Override
+        public boolean storeIfUnchanged(String name, byte[] expected, byte[] json) {
+            throw new AssertionError("a snapshot never writes");
+        }
+
+        @Override
         public void delete(String name) {
             throw new AssertionError("a snapshot never deletes");
         }
@@ -57,6 +62,14 @@ class JsonStoreSnapshotTest {
         JsonStore snapshot = new JsonStore(backend).snapshot();
 
         assertThatThrownBy(() -> snapshot.write("present", List.of()))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void aSnapshotRefusesUpdates() {
+        JsonStore snapshot = new JsonStore(backend).snapshot();
+
+        assertThatThrownBy(() -> snapshot.update("present", List.class, held -> List.of()))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 

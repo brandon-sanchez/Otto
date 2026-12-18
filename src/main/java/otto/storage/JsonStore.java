@@ -214,6 +214,11 @@ public class JsonStore {
         }
 
         @Override
+        public <T> T update(String name, Class<T> type, Function<Optional<T>, T> change) {
+            throw new UnsupportedOperationException("A snapshot is read-only: " + name);
+        }
+
+        @Override
         public void flush() {
             throw new UnsupportedOperationException("A snapshot holds no writes to flush");
         }
