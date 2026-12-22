@@ -2,6 +2,7 @@ package otto.analytics;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.OptionalInt;
 
@@ -11,6 +12,7 @@ import otto.matchup.MatchupFacts;
 import otto.matchup.MatchupSources;
 import otto.matchup.MatchupSourcesFactory;
 import otto.matchup.Position;
+import otto.matchup.RankedStat;
 import otto.nflverse.FeedId;
 import otto.nflverse.NflverseStore;
 
@@ -20,7 +22,9 @@ import otto.nflverse.NflverseStore;
  *
  * <p>Figures from Pro Football Reference are left out, because its
  * <a href="https://www.sports-reference.com/data_use.html">data-use
- * terms</a> restrict prompting a model with them.
+ * terms</a> restrict prompting a model with them. A game listed only in
+ * Pro Football Reference's snap counts still counts as one he played, so
+ * his per-game averages and shares include it.
  */
 @Component
 public class PlayerAnalytics {
@@ -98,6 +102,10 @@ public class PlayerAnalytics {
                     .orElseGet(PlayerAnalytics::nothingKept);
             return new PlayerFacts(playerId, name, facts, now);
         }
+    }
+
+    static boolean fromProFootballReference(RankedStat stat) {
+        return !Collections.disjoint(stat.feeds(), PRO_FOOTBALL_REFERENCE);
     }
 
     private static boolean mayReachAModel(PlayerFact fact) {

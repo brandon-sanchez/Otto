@@ -85,12 +85,24 @@ public class MatchupFacts {
         return new Week(week, now, opened);
     }
 
-    /** What a group of matchup facts is about. */
+    /** One kind of matchup fact, in the order a player's evidence lists them. */
     public enum Topic {
-        /** His opponent this week and how that defense plays. */
+        /** Who his team plays this week. */
         OPPONENT,
-        /** How he ranks on his position's usage stats and where his work comes from. */
-        ROLE,
+        /** How that defense ranks against his position. */
+        DEFENSE_RANKS,
+        /** Which of that defense's starters are out or doubtful. */
+        DEFENSIVE_STARTERS,
+        /** How that defense covered last season; never for a running back. */
+        LAST_SEASON_COVERAGE,
+        /** How he ranks on the stats his position is ranked on. */
+        PLAYER_RANKS,
+        /** His targets when his team is blitzed; never for a quarterback. */
+        TARGETS_AGAINST_THE_BLITZ,
+        /** His share of his team's dropbacks last season; never for a quarterback. */
+        LAST_SEASON_DROPBACKS,
+        /** What he makes after first contact; only for a running back. */
+        RUSHING_CONTACT,
         /** His Next Gen Stats tracking figures. */
         NEXT_GEN,
         /** How hard the rest of his team's schedule is. */
@@ -151,35 +163,49 @@ public class MatchupFacts {
         public List<EvidenceItem> about(String playerId, String fullName, String sleeperPosition,
                 String team, Topic topic) {
             return subject(playerId, fullName, sleeperPosition, team)
-                    .map(subject -> facts(subject, factsOn(topic)))
+                    .map(subject -> factOn(topic).about(subject).toList())
                     .orElse(List.of());
         }
 
         /**
-         * Returns where the player ranks at his position on each stat, one
-         * item a stat, leaving out a stat no stored source holds for him.
+         * Returns the rank of one stat for the player: his own for a player
+         * stat, this week's opposing defense's for a defense stat, or his
+         * team's for a schedule stat. Empty when the stat does not apply to
+         * him or no stored source ranks it.
          */
-        public List<EvidenceItem> ranks(String playerId, String fullName, String sleeperPosition,
-                String team, List<PlayerStat> stats) {
+        public Optional<EvidenceItem> rank(String playerId, String fullName,
+                String sleeperPosition, String team, RankedStat stat) {
             return subject(playerId, fullName, sleeperPosition, team)
-                    .map(subject -> playerRanks(subject, stats).toList())
-                    .orElse(List.of());
+                    .flatMap(subject -> switch (stat) {
+                        case PlayerStat his -> playerRanks(subject, List.of(his)).findFirst();
+                        case DefenseStat defenses ->
+                            defenseRanks(subject, List.of(defenses)).findFirst();
+                        case ScheduleStat ignored -> restOfSeason(subject);
+                    });
         }
 
-        private List<MatchupFact> factsOn(Topic topic) {
+        /**
+         * Returns the team {@code team} plays in the advice week; empty on a
+         * bye, or when the week or the schedule is not known.
+         */
+        public Optional<String> opponent(String team) {
+            return game(team).map(found -> team.equals(found.home()) ? found.away()
+                    : found.home());
+        }
+
+        private MatchupFact factOn(Topic topic) {
             return switch (topic) {
-                case OPPONENT -> List.of(
-                        this::opponentItem,
-                        each -> defenseRanks(each, List.of(DefenseStat.values())),
-                        MatchupFact.single(this::defensiveStarters),
-                        MatchupFact.single(this::lastSeasonCoverage));
-                case ROLE -> List.of(
-                        each -> playerRanks(each, each.position().playerStats()),
-                        MatchupFact.single(this::targetsAgainstTheBlitz),
-                        MatchupFact.single(this::lastSeasonDropbacks),
-                        MatchupFact.single(this::rushingContact));
-                case NEXT_GEN -> List.of(MatchupFact.single(this::nextGenStats));
-                case REST_OF_SEASON -> List.of(MatchupFact.single(this::restOfSeason));
+                case OPPONENT -> this::opponentItem;
+                case DEFENSE_RANKS -> each -> defenseRanks(each, List.of(DefenseStat.values()));
+                case DEFENSIVE_STARTERS -> MatchupFact.single(this::defensiveStarters);
+                case LAST_SEASON_COVERAGE -> MatchupFact.single(this::lastSeasonCoverage);
+                case PLAYER_RANKS -> each -> playerRanks(each, each.position().playerStats());
+                case TARGETS_AGAINST_THE_BLITZ ->
+                    MatchupFact.single(this::targetsAgainstTheBlitz);
+                case LAST_SEASON_DROPBACKS -> MatchupFact.single(this::lastSeasonDropbacks);
+                case RUSHING_CONTACT -> MatchupFact.single(this::rushingContact);
+                case NEXT_GEN -> MatchupFact.single(this::nextGenStats);
+                case REST_OF_SEASON -> MatchupFact.single(this::restOfSeason);
             };
         }
 
@@ -213,9 +239,7 @@ public class MatchupFacts {
             return Position.of(sleeperPosition).map(position -> new Subject(playerId, fullName,
                     position, Optional.ofNullable(team),
                     ids().flatMap(map -> map.gsisFor(playerId)),
-                    Optional.ofNullable(team).flatMap(this::game)
-                            .map(found -> team.equals(found.home()) ? found.away()
-                                    : found.home())));
+                    Optional.ofNullable(team).flatMap(this::opponent)));
         }
 
         /** Returns the team's game in the advice week; empty without a week or schedule. */
