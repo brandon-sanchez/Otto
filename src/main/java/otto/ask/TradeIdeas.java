@@ -192,7 +192,8 @@ public class TradeIdeas {
         TradeWindow window = tradeWindows.read(league);
         Optional<String> closed = window.closedBecause();
         if (closed.isPresent()) {
-            ToolAnswer<TeamWeaknesses.Answer> read = weaknesses.answer(null, now, delivery);
+            ToolAnswer<TeamWeaknesses.Answer> read = weaknesses.answer(null,
+                    LeaguePick.CHOSEN, now, delivery);
             String message = read.facts() == null
                     ? StringUtils.capitalize(closed.get()) + "."
                     : read.facts().message();
