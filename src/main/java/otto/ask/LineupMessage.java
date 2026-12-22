@@ -238,7 +238,7 @@ final class LineupMessage {
     }
 
     /** The planner's note on a player as the lineup shows it beside his name. */
-    private static String status(String note) {
+    static String status(String note) {
         if (note == null) {
             return "";
         }

@@ -15,6 +15,8 @@ public enum RunKind {
     PLAYER_STATS,
     /** Why each swap in a lineup recommendation holds up, in chat. */
     LINEUP_REASONS,
+    /** Why one of two players the user compared is the better start, in chat. */
+    PLAYER_COMPARISON,
     ALERT,
     /** The answer to the user asking about his management habits. */
     HABITS,

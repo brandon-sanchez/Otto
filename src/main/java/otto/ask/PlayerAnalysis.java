@@ -17,6 +17,7 @@ import otto.directory.DirectoryPlayer;
 import otto.directory.PlayerHealth;
 import otto.directory.PlayerLookup;
 import otto.format.Dot;
+import otto.format.TelegramHtml;
 import otto.lineup.GameWeek;
 import otto.lineup.LeagueScoring;
 import otto.lineup.ProjectionTable;
@@ -87,18 +88,26 @@ public class PlayerAnalysis {
      * @param newsNote why the news list is empty, when it is
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record PlayerCard(String player, String position, String team, String status,
-            String projection, String availability, Matchup matchup, String role,
+    public record PlayerCard(String playerId, String player, String position, String team,
+            String status, String projection, String availability, Matchup matchup, String role,
             String production, List<NewsItem> news, String newsNote) {
     }
 
     /**
      * @param pick the player to start, or null when no projection prices the gap
-     * @param edge the projected points between them, signed in the pick's favour
+     *        or neither player can play
+     * @param edge the projected points between them, signed in the pick's favour, or
+     *        null when something other than two projections decides the call
+     * @param call whom to start, or why code can't say, as Telegram HTML
+     * @param message the answer the user reads, or null until it is written
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Comparison(String week, List<PlayerCard> players, String pick, String edge,
-            String confidence, List<String> reasons) {
+            String confidence, List<String> reasons, String call, String message) {
+
+        Comparison withMessage(String text) {
+            return new Comparison(week, players, pick, edge, confidence, reasons, call, text);
+        }
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -177,7 +186,16 @@ public class PlayerAnalysis {
             addProjectionNumbers(reasons, one, two);
             addMatchupReasons(reasons, cards);
             return new Comparison(weekKey, cards, pick.player(), null,
-                    Confidence.HIGH.name(), reasons);
+                    Confidence.HIGH.name(), reasons,
+                    "Start %s, because %s can't play this week.".formatted(
+                            TelegramHtml.bold(pick.player()),
+                            TelegramHtml.escape(sidelined.player())), null);
+        }
+
+        if (!one.canPlay()) {
+            addStatusReasons(reasons, cards);
+            return new Comparison(weekKey, cards, null, null, Confidence.HIGH.name(), reasons,
+                    "Neither of them can play this week.", null);
         }
 
         if (one.points().isEmpty() || two.points().isEmpty()) {
@@ -185,8 +203,10 @@ public class PlayerAnalysis {
             reasons.add("I have no projection for %s this week, so I cannot price the gap"
                     .formatted(missing.player()));
             addMatchupReasons(reasons, cards);
+            String call = TelegramHtml.escape(String.join(".\n\n", reasons) + ".");
             addStatusReasons(reasons, cards);
-            return new Comparison(weekKey, cards, null, null, Confidence.MEDIUM.name(), reasons);
+            return new Comparison(weekKey, cards, null, null, Confidence.MEDIUM.name(), reasons,
+                    call, null);
         }
 
         double gap = one.points().orElseThrow() - two.points().orElseThrow();
@@ -195,14 +215,21 @@ public class PlayerAnalysis {
         // The user sets the threshold by chat, so a comparison and an
         // Alert always call a coin flip at the same size.
         double edgeThreshold = settings.edgeThreshold();
-        if (Math.abs(gap) < edgeThreshold) {
+        boolean coinFlip = Math.abs(gap) < edgeThreshold;
+        if (coinFlip) {
             reasons.add("That is inside the %s point edge threshold: a coin flip, leaning %s"
                     .formatted(points(edgeThreshold), pick.player()));
         }
         addMatchupReasons(reasons, cards);
         addStatusReasons(reasons, cards);
+        Assessed other = pick == one ? two : one;
         return new Comparison(weekKey, cards, pick.player(), signed(Math.abs(gap)),
-                Confidence.MEDIUM.name(), reasons);
+                Confidence.MEDIUM.name(), reasons,
+                (coinFlip ? "It's a coin flip, but I'd lean %s over %s."
+                        : "Start %s over %s, %s points").formatted(
+                                TelegramHtml.bold(pick.player()),
+                                TelegramHtml.escape(other.player()), signed(Math.abs(gap))),
+                null);
     }
 
     /**
@@ -280,6 +307,7 @@ public class PlayerAnalysis {
                 player, now, NEWS_IN_A_COMPARISON);
 
         PlayerCard card = new PlayerCard(
+                player.playerId(),
                 player.fullName(),
                 player.position(),
                 player.team(),

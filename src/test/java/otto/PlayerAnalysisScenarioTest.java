@@ -29,17 +29,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Player analysis by chat: a comparison of two players and the latest
  * news on any player.
- *
- * The fixture week is 2026 week 2. Josh Jacobs (GB) projects 16.5 and
- * meets DET, the softest running-back matchup in the table at 32.5
- * points allowed per game. James Cook (BUF) projects 13.0 and meets
- * MIA, the toughest at 13.0. Java computes all of it; the model only
- * words the answer.
  */
 class PlayerAnalysisScenarioTest extends WireSeamTest {
 
-    private static final String COMPARE_PHRASE =
-            "Jacobs, and it is not close: +3.5 projected and the softer matchup.";
+    private static final String REASON = "Josh Jacobs gets 92% of his team's carries, and James "
+            + "Cook gets 59% of his.";
+
+    private static final String JACOBS_OVER_COOK = "----- COMPARISON -----\n"
+            + "Josh Jacobs: <b>16.5</b>\nJames Cook: <b>13.0</b>\n\n"
+            + "Start <b>Josh Jacobs</b> over James Cook, +3.5 points";
 
     @Autowired
     private CheckRunner checkRunner;
@@ -89,15 +87,28 @@ class PlayerAnalysisScenarioTest extends WireSeamTest {
         OutboundStubs.llmCallsToolThenPhrases(llm, tool, arguments, phrase);
     }
 
+    private void modelCompares(String first, String second, String reason) {
+        modelCalls("compare_players", "{\"first\":\"%s\",\"second\":\"%s\"}".formatted(first,
+                second), "Unchecked words.");
+        OutboundStubs.llmAdvises(llm, """
+                {"message": %s, "move": null, "players": [], "claims": []}
+                """.formatted(OutboundStubs.jsonString(reason)));
+    }
+
+    private static void theUserReads(String text) {
+        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
+                .withRequestBody(containing(OutboundStubs.jsonString(text))));
+    }
+
     @Test
     void aComparisonCarriesProjectionsMatchupStatusAndNewsForBothPlayers() {
         aWeekOfDataOnDisk();
-        modelCalls("compare_players",
-                "{\"first\":\"Josh Jacobs\",\"second\":\"James Cook\"}", COMPARE_PHRASE);
+        modelCompares("Josh Jacobs", "James Cook", REASON);
 
         ask("Jacobs or Cook this week?");
 
         llm.verify(1, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                .withRequestBody(containing("legalMoves"))
                 // Projections in league scoring, and the edge between them.
                 .withRequestBody(containing("16.5"))
                 .withRequestBody(containing("13.0"))
@@ -105,7 +116,6 @@ class PlayerAnalysisScenarioTest extends WireSeamTest {
                 // Matchup context from the defense-versus-position table.
                 .withRequestBody(containing("DET"))
                 .withRequestBody(containing("32.5"))
-                .withRequestBody(containing("MIA"))
                 // Status and role, joined to nflverse through the id map.
                 .withRequestBody(containing("ACTIVE"))
                 .withRequestBody(containing("RB1"))
@@ -115,26 +125,72 @@ class PlayerAnalysisScenarioTest extends WireSeamTest {
                 // Never Sleeper's or nflverse's own pre-computed points.
                 .withRequestBody(notContaining("99.9")));
 
-        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
-                .withRequestBody(containing(COMPARE_PHRASE)));
+        theUserReads(JACOBS_OVER_COOK + "\n\n" + REASON);
     }
 
     @Test
-    void aComparisonReachesPlayersTheUserDoesNotRoster() {
+    void aComparisonWhoseReasonFailsItsChecksStillGivesTheCall() {
         aWeekOfDataOnDisk();
-        modelCalls("compare_players",
-                "{\"first\":\"Josh Jacobs\",\"second\":\"Puka Nacua\"}",
-                "Jacobs. Nacua is on bye.");
+        modelCompares("Josh Jacobs", "James Cook", "Josh Jacobs gets 88% of the carries.");
+
+        ask("Jacobs or Cook this week?");
+
+        theUserReads(JACOBS_OVER_COOK);
+    }
+
+    @Test
+    void aGapInsideTheEdgeThresholdIsCalledACoinFlip() {
+        aWeekOfDataOnDisk();
+        String reason = "Bijan Robinson and Josh Jacobs project about the same.";
+        modelCompares("Josh Jacobs", "Bijan Robinson", reason);
+
+        ask("Jacobs or Bijan?");
+
+        theUserReads("----- COMPARISON -----\nJosh Jacobs: <b>16.5</b>\n"
+                + "Bijan Robinson: <b>16.0</b>\n\nIt's a coin flip, but I'd lean <b>Josh "
+                + "Jacobs</b> over Bijan Robinson.\n\n" + reason);
+    }
+
+    @Test
+    void aByeSettlesAComparisonEvenForAPlayerNobodyRosters() {
+        aWeekOfDataOnDisk();
+        modelCompares("Josh Jacobs", "Puka Nacua", REASON);
 
         ask("Jacobs or Nacua?");
 
-        // Nacua is on no roster in this league, and the Rams have no game
-        // this week. A player who cannot play is a certainty, not an
-        // estimate, so the call rides at High.
-        llm.verify(1, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
-                .withRequestBody(containing("Puka Nacua"))
-                .withRequestBody(containing("on bye"))
-                .withRequestBody(containing("HIGH")));
+        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
+                .withRequestBody(containing("💤 BYE"))
+                .withRequestBody(containing("Start <b>Josh Jacobs</b>, because Puka Nacua can't "
+                        + "play this week.")));
+        llm.verify(0, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                .withRequestBody(containing("legalMoves")));
+    }
+
+    @Test
+    void aComparisonOfTwoPlayersWhoCannotPlayPicksNeither() {
+        aWeekOfDataOnDisk();
+        modelCompares("Puka Nacua", "Mike Evans", REASON);
+
+        ask("Nacua or Evans?");
+
+        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
+                .withRequestBody(containing("Neither of them can play this week."))
+                .withRequestBody(notContaining("Start <b>")));
+    }
+
+    @Test
+    void aComparisonWithoutAProjectionSaysItCannotPriceTheGap() {
+        aWeekOfDataOnDisk();
+        modelCompares("Josh Jacobs", "Jalen Reagor", REASON);
+
+        ask("Jacobs or Reagor?");
+
+        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
+                .withRequestBody(containing("Jalen Reagor: no projection"))
+                .withRequestBody(containing("I have no projection for Jalen Reagor this week, "
+                        + "so I cannot price the gap."))
+                .withRequestBody(notContaining("Jalen Reagor is unknown"))
+                .withRequestBody(notContaining("Start <b>")));
     }
 
     @Test
@@ -155,9 +211,9 @@ class PlayerAnalysisScenarioTest extends WireSeamTest {
         llm.resetAll();
         telegram.resetRequests();
 
-        modelCalls("compare_players",
-                "{\"first\":\"Josh Jacobs\",\"second\":\"James Cook\"}",
-                "Jacobs on projection. I cannot see matchup data right now.");
+        String reason = "Josh Jacobs has the better projection, and I can't see how either "
+                + "defense treats running backs.";
+        modelCompares("Josh Jacobs", "James Cook", reason);
 
         ask("Jacobs or Cook?");
 
@@ -165,8 +221,9 @@ class PlayerAnalysisScenarioTest extends WireSeamTest {
         // missing matchup is named, never quietly skipped.
         llm.verify(1, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
                 .withRequestBody(containing("16.5"))
-                .withRequestBody(containing("cannot see"))
-                .withRequestBody(containing("defense-versus-position")));
+                .withRequestBody(containing("unknown: "))
+                .withRequestBody(containing("no defense-versus-position table stored")));
+        theUserReads(JACOBS_OVER_COOK + "\n\n" + reason);
     }
 
     @Test

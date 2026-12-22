@@ -99,8 +99,8 @@ public class AskService {
             Omit healthy players and empty sections. If none are injured, say so in
             one sentence.
 
-            A comparison uses ----- COMPARISON -----, one line per player with his
-            projection in bold, then one short line on whom to start and by how much.
+            A comparison arrives already written in the compare_players message; send
+            it word for word.
             Waiver answers default to the best three, numbered, each as
             "1. <b>Player Name</b> · WR, TEN", with the role tag when useful. Group the
             bid and drop on the next lines. Copy the tool's FAAB bid and drop recommendation.
