@@ -28,7 +28,6 @@ import otto.decisions.RosterPlans;
 import otto.decisions.TaxiSquad;
 import otto.directory.DirectoryPlayer;
 import otto.directory.PlayerHealth;
-import otto.format.TelegramHtml;
 import otto.league.LeagueWeek;
 import otto.lineup.Slot;
 import otto.matchup.MatchupFacts;
@@ -98,8 +97,7 @@ final class DecisionEvidence {
         if (change.announced() && availability.ruledOut()
                 && roster.starters().contains(playerId)) {
             return withAnnouncedSlotFix(change.builder(), roster.starters().indexOf(playerId),
-                    leagueWeek.week(), change.task(), change.plans(), change.unknowns(),
-                    AvailabilityEvidence.announced(availability));
+                    leagueWeek.week(), change.task(), change.plans(), change.unknowns());
         }
         if (change.to() == PlayerHealth.QUESTIONABLE || change.to() == PlayerHealth.DOUBTFUL) {
             return change.builder().decisionDraft(change.task() + UNCERTAIN_TASK, List.of(),
@@ -129,8 +127,8 @@ final class DecisionEvidence {
      *
      * @param urgent the fallback text for a change with no slot to fix,
      *        under a headline that already names the player and his status
-     * @param caveat the fallback's lines on a team update Sleeper's later
-     *        designation contradicts, empty when the sources agree
+     * @param caveat the fallback's line on an earlier team statement
+     *        Sleeper's later designation contradicts; empty otherwise
      */
     private record StatusChange(LineupEvidence builder, PlayerHealth to, boolean announced,
             String task, RosterPlans.Plans plans, List<String> unknowns, String urgent,
@@ -173,10 +171,12 @@ final class DecisionEvidence {
         unknowns.addAll(AvailabilityEvidence.add(builder, name, availability, plans,
                 leagueWeek.snapshot().at(), now));
 
-        List<String> caveat = AvailabilityEvidence.disagreement(availability).stream().toList();
+        List<String> caveat = announced
+                ? List.of()
+                : AvailabilityEvidence.disagreement(availability).stream().toList();
         String urgent = announced
-                ? capitalized(AvailabilityEvidence.announced(availability)) + "."
-                : lines("He was %s before.".formatted(wasPhrase(from)), caveat);
+                ? lineupPlace(context.roster(), playerId)
+                : lines("He was %s before.".formatted(RosterPlans.listedAs(from)), caveat);
         String task = "Advise what to do with %s after %s: choose one of rosterPlans."
                 .formatted(name, announced ? "his team's announcement" : "his status change");
         return new StatusChange(builder, to, announced, task, plans, unknowns, urgent, caveat);
@@ -440,7 +440,7 @@ final class DecisionEvidence {
      */
     private static LineupEvidence.Draft withAnnouncedSlotFix(LineupEvidence builder,
             int slotIndex, WeekFacts week, String task, RosterPlans.Plans plans,
-            List<String> unknowns, String announcement) {
+            List<String> unknowns) {
         Slot slot = week.startingSlots().get(slotIndex);
         Map<String, String> problem = new LinkedHashMap<>();
         problem.put("problem", "his team ruled out a starter Sleeper still lets you start");
@@ -450,20 +450,18 @@ final class DecisionEvidence {
         return builder.decisionDraft(task + " He is in your %s slot, so also advise whether to "
                         .formatted(slot.label()) + "replace him there from legalMoves.", moves,
                 true, plans.legal(), unknowns,
-                Optional.of(TelegramHtml.bold("Replace him in your %s slot".formatted(slot.label()))
-                        + ": " + announcement + ".\n" + builder.bestOption(moves)), false);
+                Optional.of(builder.bestOption(moves)), false);
     }
 
-    private static String wasPhrase(PlayerHealth health) {
-        return health == PlayerHealth.IR ? "on IR" : RosterPlans.designation(health);
+    private static String lineupPlace(RosterSnapshot roster, String playerId) {
+        if (roster.starters().contains(playerId)) {
+            return "He is in your starting lineup.";
+        }
+        return roster.reserve().contains(playerId) ? "He is on your IR." : "He is on your bench.";
     }
 
     private static String lines(String text, List<String> more) {
         return Stream.concat(Stream.of(text), more.stream()).collect(Collectors.joining("\n"));
-    }
-
-    private static String capitalized(String clause) {
-        return Character.toUpperCase(clause.charAt(0)) + clause.substring(1);
     }
 
     private static Optional<String> projection(WeekFacts week, DirectoryPlayer player) {

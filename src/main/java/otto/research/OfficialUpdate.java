@@ -20,9 +20,19 @@ import java.util.stream.Stream;
  * @param availability what the team said about his playing
  * @param statement the announcement's headline and detail as published
  * @param published when the team published it
+ * @param injuryReport whether the story is the team's injury report, by
+ *        its headline, detail or address
  */
 public record OfficialUpdate(String storyKey, String team, String teamName, String host,
-        Availability availability, String statement, Instant published) {
+        Availability availability, String statement, Instant published,
+        boolean injuryReport) {
+
+    private static final Pattern INJURY_REPORT = Pattern.compile("injury[ -]report");
+
+    /** Returns where the user can find the ruling: "the 49ers official injury report". */
+    public String source() {
+        return "the %s official %s".formatted(teamName, injuryReport ? "injury report" : "site");
+    }
 
     /** Whether the team said the player plays. */
     public enum Availability {
@@ -88,7 +98,8 @@ public record OfficialUpdate(String storyKey, String team, String teamName, Stri
                 .collect(Collectors.joining(": "));
         return availability(statement).map(availability -> new OfficialUpdate(item.storyKey(),
                 team, published.team().name(), published.team().host(), availability, statement,
-                item.published()));
+                item.published(), INJURY_REPORT.matcher((statement + " " + item.canonicalUrl())
+                        .toLowerCase(Locale.ROOT)).find()));
     }
 
     private static Optional<Availability> availability(String statement) {
