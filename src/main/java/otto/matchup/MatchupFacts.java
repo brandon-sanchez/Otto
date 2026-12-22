@@ -74,7 +74,27 @@ public class MatchupFacts {
      * @param now when the sources are read, the items' retrieval time
      */
     public Week forWeek(OptionalInt week, Instant now) {
-        return new Week(week, now, sources.open());
+        return forWeek(week, now, sources.open());
+    }
+
+    /**
+     * As {@link #forWeek(OptionalInt, Instant)}, reading through sources
+     * the caller has open, so its other facts agree with these.
+     */
+    public Week forWeek(OptionalInt week, Instant now, MatchupSources opened) {
+        return new Week(week, now, opened);
+    }
+
+    /** What a group of matchup facts is about. */
+    public enum Topic {
+        /** His opponent this week and how that defense plays. */
+        OPPONENT,
+        /** How he ranks on his position's usage stats and where his work comes from. */
+        ROLE,
+        /** His Next Gen Stats tracking figures. */
+        NEXT_GEN,
+        /** How hard the rest of his team's schedule is. */
+        REST_OF_SEASON
     }
 
     /**
@@ -118,19 +138,49 @@ public class MatchupFacts {
          */
         public List<EvidenceItem> about(String playerId, String fullName, String sleeperPosition,
                 String team) {
+            return Stream.of(Topic.values())
+                    .flatMap(topic -> about(playerId, fullName, sleeperPosition, team, topic)
+                            .stream())
+                    .toList();
+        }
+
+        /**
+         * Returns the facts {@link #about(String, String, String, String)}
+         * holds on one topic.
+         */
+        public List<EvidenceItem> about(String playerId, String fullName, String sleeperPosition,
+                String team, Topic topic) {
             return subject(playerId, fullName, sleeperPosition, team)
-                    .map(subject -> facts(subject, List.of(
-                            this::opponentItem,
-                            each -> defenseRanks(each, List.of(DefenseStat.values())),
-                            MatchupFact.single(this::defensiveStarters),
-                            MatchupFact.single(this::lastSeasonCoverage),
-                            each -> playerRanks(each, each.position().playerStats()),
-                            MatchupFact.single(this::targetsAgainstTheBlitz),
-                            MatchupFact.single(this::lastSeasonDropbacks),
-                            MatchupFact.single(this::rushingContact),
-                            MatchupFact.single(this::nextGenStats),
-                            MatchupFact.single(this::restOfSeason))))
+                    .map(subject -> facts(subject, factsOn(topic)))
                     .orElse(List.of());
+        }
+
+        /**
+         * Returns where the player ranks at his position on each stat, one
+         * item a stat, leaving out a stat no stored source holds for him.
+         */
+        public List<EvidenceItem> ranks(String playerId, String fullName, String sleeperPosition,
+                String team, List<PlayerStat> stats) {
+            return subject(playerId, fullName, sleeperPosition, team)
+                    .map(subject -> playerRanks(subject, stats).toList())
+                    .orElse(List.of());
+        }
+
+        private List<MatchupFact> factsOn(Topic topic) {
+            return switch (topic) {
+                case OPPONENT -> List.of(
+                        this::opponentItem,
+                        each -> defenseRanks(each, List.of(DefenseStat.values())),
+                        MatchupFact.single(this::defensiveStarters),
+                        MatchupFact.single(this::lastSeasonCoverage));
+                case ROLE -> List.of(
+                        each -> playerRanks(each, each.position().playerStats()),
+                        MatchupFact.single(this::targetsAgainstTheBlitz),
+                        MatchupFact.single(this::lastSeasonDropbacks),
+                        MatchupFact.single(this::rushingContact));
+                case NEXT_GEN -> List.of(MatchupFact.single(this::nextGenStats));
+                case REST_OF_SEASON -> List.of(MatchupFact.single(this::restOfSeason));
+            };
         }
 
         /**
