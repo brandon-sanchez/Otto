@@ -101,9 +101,9 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
     void withNothingStoredEveryKindOfFactIsUnknown() {
         assertThat(evidence(LIKELY, "Isaiah Likely", "TE")).singleElement()
                 .satisfies(item -> {
-                    assertThat(item.facts()).containsOnlyKeys("subject", "usageRanks",
-                            "efficiency", "nextGenStats", "matchup", "defenseRanks",
-                            "restOfSeasonSchedule");
+                    assertThat(item.facts()).containsOnlyKeys("subject", "usage", "usageRanks",
+                            "usageTrend", "efficiency", "expectedPoints", "nextGenStats",
+                            "ftnCharting", "matchup", "defenseRanks", "restOfSeasonSchedule");
                     assertThat(item.facts()).allSatisfy((fact, value) -> assertThat(value)
                             .startsWith(fact.equals("subject") ? "Isaiah Likely" : "unknown: "));
                 });
@@ -131,5 +131,58 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
                 .noneMatch(source -> source.contains("pfr_advstats")
                         || source.contains("snap_counts"));
         assertThat(facts(henry, "matchup-player-carry-share-3198")).containsKey("value");
+    }
+
+    @Test
+    void aPlayersOwnGamesGiveHisUsageTrendExpectedPointsAndFirstReads() {
+        ravensSeasonPublished();
+        download();
+
+        List<EvidenceItem> likely = evidence(LIKELY, "Isaiah Likely", "TE");
+
+        assertThat(facts(likely, "usage-season-8150"))
+                .containsEntry("redZoneTargets", "5")
+                .containsEntry("endZoneTargets", "3")
+                .containsEntry("airYards", "191");
+        assertThat(facts(likely, "usage-trend-8150")).containsEntry("targetShare",
+                "20% in weeks 4 to 5, up from 16% in weeks 1 to 2");
+        assertThat(facts(likely, "expected-points-8150"))
+                .containsEntry("scoredPerGame", "11.7")
+                .containsEntry("difference", "he has scored more than his chances were worth");
+        assertThat(facts(likely, "first-reads-8150")).containsEntry("firstReadTargets", "10");
+        assertThat(likely)
+                .filteredOn(item -> item.id().matches("(usage|expected|first)-.*"))
+                .hasSize(4)
+                .allSatisfy(item -> assertThat(item.publishedAt()).isPresent());
+    }
+
+    @Test
+    void aGapInOneFactLeavesTheRestOfItsKindKnown() {
+        ravensSeasonPublished();
+        feedDown(NflverseStubs.PBP_RELEASE_PATH);
+        download();
+
+        List<EvidenceItem> likely = evidence(LIKELY, "Isaiah Likely", "TE");
+
+        assertThat(facts(likely, "matchup-player-target-share-8150")).containsKey("value");
+        assertThat(facts(likely, "unknown-8150"))
+                .containsEntry("goalLineAndDownfieldWork",
+                        "unknown: Otto has no play-by-play stored for his games")
+                .doesNotContainKey("usage");
+    }
+
+    @Test
+    void aTrendCreditsOnlyTheFeedsItWasReadFrom() {
+        ravensSeasonPublished();
+        feedDown(NflverseStubs.EXPECTED_POINTS_RELEASE_PATH);
+        download();
+
+        List<EvidenceItem> likely = evidence(LIKELY, "Isaiah Likely", "TE");
+
+        assertThat(facts(likely, "unknown-8150")).containsEntry("expectedPoints",
+                "unknown: Otto has no expected fantasy points stored for his games");
+        assertThat(likely).filteredOn(item -> item.id().equals("usage-trend-8150"))
+                .extracting(EvidenceItem::source)
+                .containsExactly("nflverse:stats_player");
     }
 }
