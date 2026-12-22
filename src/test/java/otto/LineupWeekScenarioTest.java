@@ -170,6 +170,9 @@ class LineupWeekScenarioTest extends WireSeamTest {
                 .doesNotContain("FLEX:")
                 .contains("139.0")
                 .contains("112.0");
+        // Both players who sit are on bye, so there is nothing for a model to explain.
+        llm.verify(0, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                .withRequestBody(containing("legalMoves")));
     }
 
     @Test

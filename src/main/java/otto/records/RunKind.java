@@ -13,6 +13,8 @@ public enum RunKind {
     PLAYER_CEILING,
     /** One player's usage and advanced stats for a week, recent weeks or the season, in chat. */
     PLAYER_STATS,
+    /** Why each swap in a lineup recommendation holds up, in chat. */
+    LINEUP_REASONS,
     ALERT,
     /** The answer to the user asking about his management habits. */
     HABITS,

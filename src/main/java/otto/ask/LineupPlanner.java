@@ -72,8 +72,19 @@ public class LineupPlanner {
             List<BenchLine> taxi) {
     }
 
-    /** "Start {@code start} over {@code sit}" and what it gains. */
-    public record Swap(String start, String sit, String slot, String gain) {
+    /**
+     * "Start {@code start} over {@code sit}" and what it gains.
+     *
+     * @param reason why, as Telegram HTML, or null when there is no
+     *        checked reason
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Swap(String startId, String start, String sitId, String sit, String slot,
+            String gain, String reason) {
+
+        Swap withReason(String text) {
+            return new Swap(startId, start, sitId, sit, slot, gain, text);
+        }
     }
 
     /**
@@ -90,6 +101,11 @@ public class LineupPlanner {
         LineupPlan withMessage(String text) {
             return new LineupPlan(week, currentProjected, optimalProjected, delta, optimal,
                     bench, reserve, taxi, swaps, text);
+        }
+
+        LineupPlan withSwaps(List<Swap> explained) {
+            return new LineupPlan(week, currentProjected, optimalProjected, delta, optimal,
+                    bench, reserve, taxi, explained, message);
         }
     }
 
@@ -168,10 +184,13 @@ public class LineupPlanner {
                         optimizer.swaps(team.starters(), optimal.values(), swappable), swappable)
                 .stream()
                 .map(swap -> new Swap(
+                        swap.starting(),
                         team.name(swap.starting()),
+                        swap.sitting(),
                         team.name(swap.sitting()),
                         slotOf(slots, optimal, swap.starting()),
-                        signed(swap.gain())))
+                        signed(swap.gain()),
+                        null))
                 .toList();
         List<String> proposedBench = team.roster().players().stream()
                 .filter(playerId -> !optimal.containsValue(playerId))

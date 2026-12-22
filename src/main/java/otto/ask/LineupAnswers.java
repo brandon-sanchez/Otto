@@ -3,13 +3,16 @@ package otto.ask;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.OptionalInt;
 
 import org.springframework.stereotype.Component;
 
+import otto.advice.AnswerDelivery;
 import otto.advice.ToolAnswer;
 import otto.league.UserWeek;
 import otto.lineup.GameWeek;
+import otto.records.RunKind;
 import otto.sleeper.SleeperAdapter;
 import otto.sleeper.SourceResult;
 
@@ -30,10 +33,12 @@ public class LineupAnswers {
 
     private final UserWeekLoader loader;
     private final LineupPlanner planner;
+    private final StartSitReasons reasons;
 
-    public LineupAnswers(UserWeekLoader loader, LineupPlanner planner) {
+    LineupAnswers(UserWeekLoader loader, LineupPlanner planner, StartSitReasons reasons) {
         this.loader = loader;
         this.planner = planner;
+        this.reasons = reasons;
     }
 
     /** The week a question covers, or why Otto cannot plan it. */
@@ -55,20 +60,53 @@ public class LineupAnswers {
      * Returns the recommended lineup for the week the user asked about,
      * with the answer he reads already written into its message.
      *
+     * <p>Side effects: when a swap needs explaining, one or two model
+     * calls and one Decision Record of kind {@link RunKind#LINEUP_REASONS}.
+     *
      * @param week "next", a week number, or null or blank for this week
+     * @param delivery how the message reaches the user
      */
-    public ToolAnswer<LineupPlanner.LineupPlan> recommend(String week, Instant now) {
+    public ToolAnswer<LineupPlanner.LineupPlan> recommend(String week, Instant now,
+            AnswerDelivery delivery) {
         return switch (target(week)) {
             case Target.Rejected rejected -> ToolAnswer.unavailable(rejected.reason());
             case Target.Week target -> {
                 ToolAnswer<LineupPlanner.LineupPlan> answer = planner.recommend(target.team(), now);
                 yield answer.facts() == null
                         ? answer
-                        : ToolAnswer.of(answer.facts().withMessage(LineupMessage.write(
-                                target.team(), answer.facts(), now, target.number(),
-                                target.finishedWeek())));
+                        : ToolAnswer.of(written(target,
+                                explained(target, answer.facts(), now, delivery), now));
             }
         };
+    }
+
+    private static LineupPlanner.LineupPlan written(Target.Week target,
+            LineupPlanner.LineupPlan plan, Instant now) {
+        return plan.withMessage(LineupMessage.write(target.team(), plan, now, target.number(),
+                target.finishedWeek()));
+    }
+
+    /** A swap for a starter who can't play needs no reason: the message already says why. */
+    private LineupPlanner.LineupPlan explained(Target.Week target, LineupPlanner.LineupPlan plan,
+            Instant now, AnswerDelivery delivery) {
+        UserWeek team = target.team();
+        List<StartSitReasons.Call> calls = plan.swaps().stream()
+                .filter(swap -> team.canPlay(swap.sitId()))
+                .map(swap -> new StartSitReasons.Call(player(team, swap.startId()),
+                        player(team, swap.sitId()), swap.gain()))
+                .toList();
+        Map<String, String> byStarter = reasons.explain(calls, RunKind.LINEUP_REASONS,
+                team.league(), OptionalInt.of(target.number()), now, delivery);
+        return plan.withSwaps(plan.swaps().stream()
+                .map(swap -> swap.withReason(byStarter.get(swap.startId())))
+                .toList());
+    }
+
+    private static StartSitReasons.Player player(UserWeek team, String playerId) {
+        return new StartSitReasons.Player(playerId, team.name(playerId),
+                team.position(playerId).orElse(null), team.team(playerId),
+                team.points(playerId).map(points -> team.projection(playerId)),
+                Map.of("injuryDesignation", team.health(playerId).name()));
     }
 
     /**

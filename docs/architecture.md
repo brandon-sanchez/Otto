@@ -154,6 +154,8 @@ The tools fall into two kinds:
 - **Fact tools** return computed data, such as the roster, the standings, a player's news or a league's scoring settings. The chat model reads the data and writes a short reply, which doesn't go through the Advice Check.
 - **Advice tools** build an evidence bundle and have the model write the advice inside the tool, held by the Advice Check. Lineup advice, team weaknesses, trade offers, market values, buy-low and sell-high, player ceilings, stat answers and habits work this way. When the advice tool is the only tool the model called, Otto sends the checked text unchanged.
 
+Code makes every start and sit call. For a lineup swap, the model reads what `PlayerAnalytics` holds about both players and writes a short reason, which code places under the call. If no reason passes the Advice Check, the call goes out without one.
+
 `AskToolNamesTest` lists every tool name, so adding or renaming a tool is a deliberate change.
 
 ### Which league a question is about
