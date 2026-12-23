@@ -22,6 +22,14 @@ one set of dependencies, and one place a behavior can live.
 Both run on arm64, Java 25, 1024 MB, with SnapStart on published
 versions.
 
+The scheduled function caps Java's heap at 512 MB. Lambda sizes the heap
+from the function's memory, and at 1024 MB that leaves too little for
+the rest of the JVM: garbage from each Check piles up until Lambda kills
+the function, before Java sees a reason to collect it. The jobs keep
+110 to 155 MB of live data, so the cap makes Java collect sooner. More
+memory was the alternative. In a local run at 2048 MB the heap grew to
+fill most of that too.
+
 The Spring context is built from each handler's **constructor**, and
 the reason is worth stating because the obvious alternative is wrong.
 Building it in a static initializer on `OttoRuntime` looks equivalent
@@ -96,7 +104,8 @@ writes it once, at the end, whether or not the run finished - a Check
 that half succeeded still keeps what it learned.
 
 The nflverse feeds are the exception: each is an object of its own
-under `nflverse/`. Play-by-play and FTN charting run to megabytes a
+under `nflverse/`, and so are the two expected-points files that ffverse
+publishes beside them. Play-by-play and FTN charting run to megabytes a
 season, and in the bundle every Check paid to read them though only the
 waiver board, matchup and usage paths use them. Each feed is held in
 memory with its ETag and asked for again with `If-None-Match` on every

@@ -37,6 +37,10 @@ describes that rollback board. The section "The evidence-based board is
 the one sent" at the end says how the switch, the buttons and a
 withheld round work.
 
+Amended (2026-12-22, issue #356): snap counts are read from nflverse's
+`snap_counts_new_YYYY.csv` instead of `snap_counts_YYYY.csv`. The
+section "Snap counts come from nflverse's new file" at the end says why.
+
 The spec pins the waiver weights, the three role tags, the FAAB bands
 and the Tuesday cadence. It leaves the arithmetic behind several of
 them open. This ADR records what implementation decided.
@@ -181,7 +185,7 @@ worse than no threshold at all.
 | Input | Release | Asset | Column |
 |---|---|---|---|
 | Target share | `stats_player` | `stats_player_week_YYYY.csv` | `target_share` |
-| Snap share | `snap_counts` | `snap_counts_YYYY.csv` | `offense_pct` |
+| Snap share | `snap_counts` | `snap_counts_new_YYYY.csv` | `offense_pct` |
 | Roster standing | `weekly_rosters` | `roster_weekly_YYYY.csv` | `status_description_abbr` |
 
 Target share is nflverse's own per-game column and needs no arithmetic
@@ -965,3 +969,32 @@ Role-slip advice held for the board goes out under "About your roster",
 after the entries, word for word as it passed its checks. It is
 forgotten once Telegram accepts the board. Its text lives in its own
 Decision Records; the board's record keeps the board alone.
+
+## Snap counts come from nflverse's new file (#356)
+
+nflverse builds `snap_counts_YYYY.csv` from Pro Football Reference, whose
+terms do not allow its data in AI prompts, and Otto puts snap shares in
+its prompts. Since 2026-12-10 the same release also carries
+`snap_counts_new_YYYY.csv`. Otto reads only that file.
+
+nflverse has not documented the new file. Its builder labels the source
+"gbs", which appears to mean the NFL's official game books, but that is an
+inference. The file still lists each player's Pro Football Reference id,
+which Otto uses only to match his row to him, through the player register
+or the Player-ID Map. On 2026-12-22 the two files agreed on the offensive
+snaps of all but 22 of the 47,525 player games they share across 2025 and
+2026.
+
+There is no fallback to the old file. nflverse may rename the new one, and
+then the download fails, the operator is alerted, and nflverse's snap
+share is unknown for the weeks not yet stored. Once part of the season is
+stored, the waiver board can still fill a late game from Sleeper's own
+snap counts. The rows are stored under a document name of their own, so
+rows kept from the old file are never read again.
+
+A paid source was the alternative. It stays a last resort, because the
+free file has every column Otto reads.
+
+Otto still reads three Pro Football Reference files from nflverse:
+advanced defense (pressures), advanced rushing (yards before and after
+contact) and advanced passing. This change does not touch them.
