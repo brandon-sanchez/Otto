@@ -31,7 +31,7 @@ class FeedRegistryTest {
         assertThat(names).containsExactlyInAnyOrderEntriesOf(Map.ofEntries(
                 Map.entry(FeedId.SCHEDULE, "nflverse-schedule"),
                 Map.entry(FeedId.WEEKLY_STATS, "nflverse-weekly-stats"),
-                Map.entry(FeedId.SNAP_COUNTS, "nflverse-snap-counts"),
+                Map.entry(FeedId.SNAP_COUNTS, "nflverse-snap-counts-new"),
                 Map.entry(FeedId.WEEKLY_ROSTERS, "nflverse-weekly-rosters"),
                 Map.entry(FeedId.DEPTH_CHARTS, "nflverse-depth-charts"),
                 Map.entry(FeedId.FTN_CHARTING, "nflverse-ftn-charting"),
