@@ -192,7 +192,7 @@ One CDK stack in Java, [`OttoStack`](../infra/src/main/java/otto/infra/OttoStack
 
 | Piece | What it does |
 | --- | --- |
-| Scheduled function | Runs the Check and the data jobs. Java 25 on arm64, 1024 MB, 300-second timeout, one run at a time. |
+| Scheduled function | Runs the Check and the data jobs. Java 25 on arm64, 1024 MB with Java's heap capped at 512 MB, 300-second timeout, one run at a time. |
 | Webhook function | Answers Telegram through a Lambda function URL. 60-second timeout. |
 | Account deletion function | Deletes a user's Decision Records when `/deleteaccount` is confirmed. It is the only role that can. |
 | EventBridge Scheduler | The Check every minute, nflverse feeds every hour, defense-versus-position rankings every night at 3:30 a.m. Pacific, news every 10 minutes, team injury reports every 5 minutes, and market values every hour. |
