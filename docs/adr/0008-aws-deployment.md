@@ -96,7 +96,8 @@ writes it once, at the end, whether or not the run finished - a Check
 that half succeeded still keeps what it learned.
 
 The nflverse feeds are the exception: each is an object of its own
-under `nflverse/`. Play-by-play and FTN charting run to megabytes a
+under `nflverse/`, and so are the two expected-points files that ffverse
+publishes beside them. Play-by-play and FTN charting run to megabytes a
 season, and in the bundle every Check paid to read them though only the
 waiver board, matchup and usage paths use them. Each feed is held in
 memory with its ETag and asked for again with `If-None-Match` on every
