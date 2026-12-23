@@ -6,6 +6,8 @@ import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
+import otto.aws.DocumentPlacement;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -21,6 +23,13 @@ class FeedRegistryTest {
         assertThat(Feeds.ALL).extracting(FeedSpec::id).doesNotHaveDuplicates();
         assertThat(EnumSet.copyOf(Feeds.ALL.stream().map(FeedSpec::id).toList()))
                 .isEqualTo(EnumSet.allOf(FeedId.class));
+    }
+
+    @Test
+    void everyFeedIsStoredOutsideTheBundleEveryCheckReads() {
+        assertThat(Feeds.ALL).extracting(FeedSpec::documentName)
+                .allSatisfy(name -> assertThat(DocumentPlacement.of(name))
+                        .isEqualTo(DocumentPlacement.FEED));
     }
 
     @Test
