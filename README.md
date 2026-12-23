@@ -186,7 +186,7 @@ It handles redraft, keeper and dynasty leagues, Superflex and two-quarterback li
 Every source is free.
 
 - **Sleeper.** Leagues, rosters, matchups, transactions, projections, stats, player news and trending adds.
-- **nflverse.** Play-by-play, snap counts, depth charts, weekly rosters and the schedule, plus the Next Gen Stats, Pro Football Reference and FTN charting files it publishes.
+- **nflverse.** Play-by-play, snap counts, depth charts, weekly rosters and the schedule, plus the Next Gen Stats, Pro Football Reference and FTN charting files it publishes. Snap counts come from its `snap_counts_new` file, not the one built from Pro Football Reference.
 - **FantasyCalc.** Trade-market values from real trades, read once a day, with **DynastyProcess** as the backup.
 - **NFL team sites.** Each team's own injury reports and inactives, read from its news feed.
 
