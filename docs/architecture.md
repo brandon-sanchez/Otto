@@ -256,6 +256,7 @@ Packages under `src/main/java/otto` are grouped by feature.
 | `board`, `waivers`, `claims` | The waiver board, FAAB bids and claim rounds |
 | `lineup`, `decisions`, `needs`, `team` | Lineup optimizing, player decisions and roster needs |
 | `trade`, `offers`, `market`, `buysell`, `keeper` | Trade pricing, trade offers, market values, buy-low and sell-high, keeper costs |
+| `analytics` | Every player fact Otto holds for a week, gathered for recommendations |
 | `matchup`, `ceiling`, `habits` | Matchup ranks, player ceilings and manager habits |
 | `sleeper`, `nflverse`, `research`, `directory` | Data sources, the news cache and the player directory |
 | `followed`, `league` | Multiple leagues and each league's rules |

@@ -20,6 +20,8 @@ public enum NextGenMetric {
     CUSHION(NextGenStats.Kind.RECEIVING, NextGenColumn.AVG_CUSHION, "averageCushionYards"),
     YAC_ABOVE_EXPECTED(NextGenStats.Kind.RECEIVING, NextGenColumn.AVG_YAC_ABOVE_EXPECTATION,
             "yardsAfterCatchAboveExpectedPerReception"),
+    AIR_YARDS_SHARE(NextGenStats.Kind.RECEIVING, NextGenColumn.PERCENT_SHARE_OF_INTENDED_AIR_YARDS,
+            "percentOfTeamAirYards"),
     RUSH_YARDS_OVER_EXPECTED(NextGenStats.Kind.RUSHING,
             NextGenColumn.RUSH_YARDS_OVER_EXPECTED_PER_ATT, "rushingYardsOverExpectedPerCarry"),
     EIGHT_IN_THE_BOX(NextGenStats.Kind.RUSHING, NextGenColumn.PERCENT_ATTEMPTS_GTE_EIGHT_DEFENDERS,

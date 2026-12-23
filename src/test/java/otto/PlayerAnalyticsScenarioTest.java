@@ -1,0 +1,362 @@
+package otto;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
+import java.util.stream.Collectors;
+import java.util.zip.GZIPOutputStream;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import otto.advice.EvidenceItem;
+import otto.analytics.PlayerAnalytics;
+import otto.harness.Fixtures;
+import otto.harness.NflverseStubs;
+import otto.harness.SleeperStubs;
+import otto.harness.WireSeamTest;
+import otto.nflverse.DefenseVersusPositionBuilder;
+import otto.nflverse.NflverseFeedService;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static org.assertj.core.api.Assertions.assertThat;
+
+class PlayerAnalyticsScenarioTest extends WireSeamTest {
+
+    private static final int WEEK = 6;
+    private static final String LIKELY = "8150";
+    private static final String HENRY = "3198";
+
+    @Autowired
+    private NflverseFeedService feeds;
+
+    @Autowired
+    private DefenseVersusPositionBuilder defenseBuilder;
+
+    @Autowired
+    private PlayerAnalytics analytics;
+
+    private void ravensSeasonPublished() {
+        SleeperStubs.healthyInSeason(sleeper);
+        SleeperStubs.stubJson(sleeper, SleeperStubs.PLAYERS_PATH,
+                "sleeper/players-nfl-likely.json", "players-v1");
+        NflverseStubs.isaiahLikelysSeason(nflverse);
+    }
+
+    private void feedDown(String releasePath) {
+        nflverse.stubFor(get(urlEqualTo(releasePath)).willReturn(aResponse().withStatus(503)));
+    }
+
+    private void download() {
+        feeds.updateIfDue();
+        defenseBuilder.build();
+    }
+
+    private List<EvidenceItem> evidence(String playerId, String name, String position) {
+        return evidence(playerId, name, position, "BAL");
+    }
+
+    private List<EvidenceItem> evidence(String playerId, String name, String position,
+            String team) {
+        return analytics.forWeek(OptionalInt.of(WEEK), clock.instant())
+                .about(playerId, name, position, team).evidence();
+    }
+
+    private static Map<String, String> facts(List<EvidenceItem> evidence, String id) {
+        return evidence.stream()
+                .filter(item -> item.id().equals(id))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no " + id + " in " + evidence))
+                .facts();
+    }
+
+    @Test
+    void aPlayersBundleHoldsHisEfficiencyTrackingAndMatchup() {
+        ravensSeasonPublished();
+        download();
+
+        List<EvidenceItem> likely = evidence(LIKELY, "Isaiah Likely", "TE");
+
+        assertThat(facts(likely, "matchup-player-yards-per-target-8150"))
+                .containsEntry("value", "7.3")
+                .containsEntry("rank", "1st");
+        assertThat(facts(likely, "matchup-next-gen-8150"))
+                .containsEntry("averageSeparationYards", "3.10")
+                .containsEntry("averageCushionYards", "6.40")
+                .containsEntry("percentOfTeamAirYards", "17.20")
+                .containsEntry("yardsAfterCatchAboveExpectedPerReception", "1.30");
+        assertThat(facts(likely, "matchup-opponent-8150")).containsEntry("opponent", "DEN");
+    }
+
+    @Test
+    void aPlayersUsageIncludesHisSnapShare() {
+        ravensSeasonPublished();
+        download();
+
+        EvidenceItem snapShare = evidence(LIKELY, "Isaiah Likely", "TE").stream()
+                .filter(item -> item.id().equals("matchup-player-snap-share-8150"))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(snapShare.source()).contains("snap_counts");
+        assertThat(snapShare.facts()).containsEntry("value", "66%").containsEntry("rank", "2nd");
+    }
+
+    @Test
+    void aSnapShareOttoCannotReadIsAGapBesideHisKnownUsage() {
+        ravensSeasonPublished();
+        feedDown(NflverseStubs.SNAPS_RELEASE_PATH);
+        download();
+
+        List<EvidenceItem> likely = evidence(LIKELY, "Isaiah Likely", "TE");
+
+        assertThat(facts(likely, "matchup-player-target-share-8150")).containsKey("value");
+        assertThat(facts(likely, "unknown-8150")).containsEntry("usageRanks",
+                "unknown: Otto can't rank his snap share from the stats it has stored");
+    }
+
+    @Test
+    void aWeekHisSnapShareLeavesOutIsNamed() {
+        ravensSeasonPublished();
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.SNAPS_2026_PATH)).willReturn(aResponse()
+                .withBody(withoutRows("nflverse/snap-counts-likely.csv", "2026_05_BAL_HOU"))));
+        download();
+
+        List<EvidenceItem> likely = evidence(LIKELY, "Isaiah Likely", "TE");
+
+        assertThat(facts(likely, "matchup-player-snap-share-8150"))
+                .containsEntry("sample", "3 games");
+        assertThat(facts(likely, "unknown-8150"))
+                .containsEntry("snapShareWeeksLeftOut",
+                        "unknown: Otto has no snap counts for him in week 5")
+                .doesNotContainKey("targetAndCarryShareWeeksLeftOut");
+    }
+
+    @Test
+    void aWeekHisTargetShareLeavesOutIsNamed() {
+        ravensSeasonPublished();
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.STATS_2026_PATH)).willReturn(aResponse()
+                .withBody(withoutRows("nflverse/stats-player-week-likely.csv",
+                        "2026,5,REG,BAL"))));
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "unknown-8150"))
+                .containsEntry("targetAndCarryShareWeeksLeftOut",
+                        "unknown: Otto has no targets or carries for him in week 5")
+                .doesNotContainKey("snapShareWeeksLeftOut");
+    }
+
+    @Test
+    void aPlayerWithNoPositionIsSaidToHaveNone() {
+        ravensSeasonPublished();
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", null), "unknown-8150"))
+                .containsEntry("usage", "unknown: Otto doesn't know his position");
+    }
+
+    @Test
+    void storedSnapsThatCannotBeMatchedToHimAreNotSaidToBeMissing() {
+        ravensSeasonPublished();
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.PLAYERS_PATH)).willReturn(aResponse()
+                .withBody(withCells("nflverse/players-likely.csv", "Derrick Henry",
+                        Map.of("pfr_id", "")))));
+        download();
+
+        assertThat(facts(evidence(HENRY, "Derrick Henry", "RB"), "unknown-3198"))
+                .containsEntry("usageRanks",
+                        "unknown: Otto can't rank his snap share from the stats it has stored");
+    }
+
+    @Test
+    void beforeThisSeasonsNextGenTotalsNobodyIsSaidToMissTheMinimum() throws IOException {
+        ravensSeasonPublished();
+        receivingLeaderboard(Fixtures.read("nflverse/ngs-receiving-likely.csv")
+                .replaceAll("(?m)^2026,", "2025,"));
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "unknown-8150"))
+                .containsEntry("nextGenStats",
+                        "unknown: Next Gen Stats has no totals for this season yet");
+    }
+
+    @Test
+    void aFeedThatIsDownIsUnknownWithItsReason() {
+        ravensSeasonPublished();
+        feedDown(NflverseStubs.NGS_RELEASE_PATH);
+        download();
+
+        List<EvidenceItem> likely = evidence(LIKELY, "Isaiah Likely", "TE");
+
+        assertThat(facts(likely, "unknown-8150"))
+                .containsEntry("nextGenStats", "unknown: Otto has no Next Gen Stats stored");
+        assertThat(likely).extracting(EvidenceItem::id)
+                .contains("matchup-player-target-share-8150")
+                .doesNotContain("matchup-next-gen-8150");
+    }
+
+    @Test
+    void withNothingStoredEveryKindOfFactIsUnknown() {
+        assertThat(evidence(LIKELY, "Isaiah Likely", "TE")).singleElement()
+                .satisfies(item -> {
+                    assertThat(item.facts()).containsOnlyKeys("subject", "usageRanks",
+                            "targetsWhenBlitzed", "lastSeasonDropbackShare", "efficiency",
+                            "nextGenStats", "matchup", "restOfSeasonSchedule");
+                    assertThat(item.facts()).allSatisfy((fact, value) -> assertThat(value)
+                            .startsWith(fact.equals("subject") ? "Isaiah Likely" : "unknown: "));
+                });
+    }
+
+    @Test
+    void aKickersBundleSaysOttoKeepsNoAnalyticsForHim() {
+        ravensSeasonPublished();
+        download();
+
+        assertThat(evidence("59", "Justin Tucker", "K")).singleElement()
+                .satisfies(item -> assertThat(item.facts()).containsEntry("usage",
+                        "unknown: Otto keeps analytics only for QB, RB, WR and TE"));
+    }
+
+    @Test
+    void figuresFromProFootballReferenceStayOut() {
+        ravensSeasonPublished();
+        download();
+
+        List<EvidenceItem> henry = evidence(HENRY, "Derrick Henry", "RB");
+
+        assertThat(henry).extracting(EvidenceItem::source)
+                .isNotEmpty()
+                .noneMatch(source -> source.contains("pfr_advstats"));
+        assertThat(facts(henry, "matchup-player-carry-share-3198")).containsKey("value");
+    }
+
+    @Test
+    void aQuarterbackWhoseOnlyUsageRankIsProFootballReferencesHasAUsageGap() {
+        ravensSeasonPublished();
+        NflverseStubs.pressureSeason(nflverse);
+        download();
+
+        List<EvidenceItem> love = evidence("8135", "Jordan Love", "QB", "GB");
+
+        assertThat(facts(love, "unknown-8135")).containsEntry("usageRanks",
+                "unknown: Otto ranks quarterbacks on no usage stat");
+        assertThat(love).extracting(EvidenceItem::source)
+                .noneMatch(source -> source.contains("pfr_advstats"));
+    }
+
+    @Test
+    void lastSeasonsShareDoesNotHideThisSeasonsMissingUsage() {
+        ravensSeasonPublished();
+        feedDown(NflverseStubs.STATS_RELEASE_PATH);
+        download();
+
+        List<EvidenceItem> kelce = evidence("1466", "Travis Kelce", "TE", "KC");
+
+        assertThat(facts(kelce, "matchup-last-season-dropback-share-1466"))
+                .containsKey("dropbackShare");
+        assertThat(facts(kelce, "unknown-1466")).containsEntry("usageRanks",
+                "unknown: Otto can't rank his target share or targets per game or snap share "
+                        + "from the stats it has stored");
+    }
+
+    @Test
+    void anOpponentNoStoredSourceCoversHasAGapForEachFactAboutHisDefense() {
+        ravensSeasonPublished();
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "unknown-8150"))
+                .containsEntry("defenseRanks",
+                        "unknown: Otto can't rank DEN's fantasy points allowed per game "
+                                + "from the stats it has stored")
+                .containsEntry("lastSeasonCoverage",
+                        "unknown: no stored source has how DEN covered last season")
+                .containsKey("defensiveStarters");
+    }
+
+    @Test
+    void aPlayerTheIdMapCannotReachIsNotSaidToMissAQualifyingMinimum() {
+        ravensSeasonPublished();
+        feedDown(NflverseStubs.PLAYER_IDS_PATH);
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "unknown-8150"))
+                .containsEntry("nextGenStats",
+                        "unknown: Otto can't match him to nflverse's player ids")
+                .containsEntry("usageRanks",
+                        "unknown: Otto can't match him to nflverse's player ids");
+    }
+
+    @Test
+    void aFreeAgentsGapsSayHeHasNoTeam() {
+        ravensSeasonPublished();
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE", null), "unknown-8150"))
+                .containsEntry("matchup", "unknown: he has no NFL team")
+                .containsEntry("restOfSeasonSchedule", "unknown: he has no NFL team")
+                .containsEntry("targetsWhenBlitzed", "unknown: he has no NFL team");
+    }
+
+    @Test
+    void aRunnerWithNoTargetsHasAGapForHisYardsPerTargetOnly() {
+        ravensSeasonPublished();
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.STATS_2026_PATH)).willReturn(aResponse()
+                .withBody(withCells("nflverse/stats-player-week-likely.csv", "Derrick Henry",
+                        Map.of("targets", "0", "receptions", "0", "receiving_yards", "0")))));
+        download();
+
+        List<EvidenceItem> henry = evidence(HENRY, "Derrick Henry", "RB");
+
+        assertThat(facts(henry, "matchup-player-yards-per-carry-3198")).containsKey("value");
+        assertThat(facts(henry, "unknown-3198")).containsEntry("efficiency",
+                "unknown: Otto can't rank his yards per target from the stats it has stored");
+    }
+
+    @Test
+    void aFigureNextGenStatsLeftBlankSaysSo() throws IOException {
+        ravensSeasonPublished();
+        receivingLeaderboard(withCells("nflverse/ngs-receiving-likely.csv", "Isaiah Likely",
+                Map.of("percent_share_of_intended_air_yards", "")));
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "matchup-next-gen-8150"))
+                .containsEntry("percentOfTeamAirYards",
+                        "unknown: Next Gen Stats left it blank")
+                .containsEntry("averageSeparationYards", "3.10");
+    }
+
+    private void receivingLeaderboard(String csv) throws IOException {
+        ByteArrayOutputStream zipped = new ByteArrayOutputStream();
+        try (GZIPOutputStream zip = new GZIPOutputStream(zipped)) {
+            zip.write(csv.getBytes(StandardCharsets.UTF_8));
+        }
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.NGS_RECEIVING_PATH))
+                .willReturn(aResponse().withBody(zipped.toByteArray())));
+    }
+
+    private static String withoutRows(String fixture, String text) {
+        return Fixtures.read(fixture).lines()
+                .filter(line -> !line.contains(text))
+                .collect(Collectors.joining("\n", "", "\n"));
+    }
+
+    private static String withCells(String fixture, String player, Map<String, String> cells) {
+        List<String> lines = Fixtures.read(fixture).lines().toList();
+        List<String> header = List.of(lines.getFirst().split(","));
+        return lines.stream()
+                .map(line -> {
+                    if (!line.contains(player)) {
+                        return line;
+                    }
+                    String[] row = line.split(",", -1);
+                    cells.forEach((column, value) -> row[header.indexOf(column)] = value);
+                    return String.join(",", row);
+                })
+                .collect(Collectors.joining("\n", "", "\n"));
+    }
+}

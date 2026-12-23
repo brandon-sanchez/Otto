@@ -1,0 +1,110 @@
+package otto.analytics;
+
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.OptionalInt;
+
+import org.springframework.stereotype.Component;
+
+import otto.matchup.MatchupFacts;
+import otto.matchup.MatchupSources;
+import otto.matchup.MatchupSourcesFactory;
+import otto.matchup.Position;
+import otto.matchup.RankedStat;
+import otto.nflverse.FeedId;
+import otto.nflverse.NflverseStore;
+
+/**
+ * Everything Otto holds about a player for one week's recommendation,
+ * each fact computed by code or unknown with its reason.
+ *
+ * <p>Figures from Pro Football Reference are left out, because its
+ * <a href="https://www.sports-reference.com/data_use.html">data-use
+ * terms</a> restrict prompting a model with them.
+ */
+@Component
+public class PlayerAnalytics {
+
+    private static final List<FeedId> PRO_FOOTBALL_REFERENCE = List.of(FeedId.PFR_DEFENSE,
+            FeedId.PFR_PASSING, FeedId.RUSHING_ADVANCED_STATS);
+
+    private final MatchupSourcesFactory sources;
+    private final MatchupFacts matchups;
+    private final List<FactProvider> providers;
+
+    PlayerAnalytics(MatchupSourcesFactory sources, MatchupFacts matchups,
+            List<FactProvider> providers) {
+        this.sources = sources;
+        this.matchups = matchups;
+        this.providers = List.copyOf(providers);
+    }
+
+    /**
+     * Opens the stored sources for one week's recommendation. Each document
+     * is read at most once however many players are asked about, so build
+     * one per recommendation and drop it after.
+     *
+     * @param week the NFL week the recommendation is for; empty when it is
+     *        not known, which leaves the matchup unknown
+     * @param now when the sources are read
+     */
+    public Week forWeek(OptionalInt week, Instant now) {
+        MatchupSources opened = sources.open();
+        return new Week(opened, matchups.forWeek(week, now, opened), now);
+    }
+
+    /** One week's open sources. Not safe for use by more than one thread at a time. */
+    public final class Week {
+
+        private final MatchupSources opened;
+        private final MatchupFacts.Week matchup;
+        private final Instant now;
+
+        private Week(MatchupSources opened, MatchupFacts.Week matchup, Instant now) {
+            this.opened = opened;
+            this.matchup = matchup;
+            this.now = now;
+        }
+
+        /**
+         * Returns everything Otto holds about one player. A kicker, a
+         * defense or a player with no position has every kind of fact
+         * unknown.
+         *
+         * @param playerId the Sleeper player id
+         * @param name his full name, as the advice writes it
+         * @param position his position in Sleeper's code, or null when unknown
+         * @param team his NFL team in Sleeper's codes, or null for a free agent
+         */
+        public PlayerFacts about(String playerId, String name, String position, String team) {
+            List<PlayerFact> facts = Position.of(position)
+                    .map(known -> new Subject(playerId, name, known, team, matchup, opened,
+                            now))
+                    .map(subject -> providers.stream()
+                            .flatMap(provider -> provider.about(subject).stream())
+                            .filter(PlayerAnalytics::mayReachAModel)
+                            .toList())
+                    .orElseGet(() -> nothingKept(position == null ? "Otto doesn't know his position"
+                            : "Otto keeps analytics only for QB, RB, WR and TE"));
+            return new PlayerFacts(playerId, name, facts, now);
+        }
+    }
+
+    static boolean fromProFootballReference(RankedStat stat) {
+        return !Collections.disjoint(stat.feeds(), PRO_FOOTBALL_REFERENCE);
+    }
+
+    private static boolean mayReachAModel(PlayerFact fact) {
+        return !(fact instanceof PlayerFact.Known known) || PRO_FOOTBALL_REFERENCE.stream()
+                .map(feed -> NflverseStore.source(List.of(feed)).substring("nflverse:".length()))
+                .noneMatch(known.item().source()::contains);
+    }
+
+    private static List<PlayerFact> nothingKept(String reason) {
+        return Arrays.stream(PlayerFact.Kind.values())
+                .<PlayerFact>map(kind -> new PlayerFact.Unknown(kind, reason))
+                .toList();
+    }
+}
