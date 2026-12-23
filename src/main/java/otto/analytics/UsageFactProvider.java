@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.DoubleFunction;
-import java.util.function.Function;
 import java.util.function.ToIntFunction;
 import java.util.stream.Stream;
 
@@ -28,7 +27,9 @@ final class UsageFactProvider implements FactProvider {
 
     private static final int MAX_LATEST_GAMES = 3;
 
-    private static final double MIN_SHARE_CHANGE = 0.03;
+    private static final int MIN_SHARE_CHANGE_PERCENT = 8;
+
+    private static final double MIN_Z_SCORE = 2.0;
 
     private static final double MIN_EXPECTED_POINTS_CHANGE = 1.0;
 
@@ -38,6 +39,8 @@ final class UsageFactProvider implements FactProvider {
             case Subject.Season.NoGames none -> Stream.of(PlayerFact.Kind.USAGE,
                             PlayerFact.Kind.TREND, PlayerFact.Kind.EXPECTED_POINTS,
                             PlayerFact.Kind.FTN_CHARTING)
+                    .filter(kind -> kind != PlayerFact.Kind.FTN_CHARTING
+                            || catches(subject))
                     .<PlayerFact>map(kind -> new PlayerFact.Unknown(kind, none.reason()))
                     .toList();
             case Subject.Season.Played played -> {
@@ -59,7 +62,8 @@ final class UsageFactProvider implements FactProvider {
                     "goalLineAndDownfieldWork", "Otto has no play-by-play stored for his games"));
         }
         Map<String, String> facts = new LinkedHashMap<>();
-        if (subject.position() != Position.QB) {
+        List<FeedId> feeds = new ArrayList<>(List.of(FeedId.PLAY_BY_PLAY));
+        if (catches(subject)) {
             facts.put("redZoneTargets", String.valueOf(looks.redZoneTargets()));
             facts.put("endZoneTargets", String.valueOf(looks.endZoneTargets()));
             facts.put("airYards", String.valueOf(looks.airYards()));
@@ -68,13 +72,13 @@ final class UsageFactProvider implements FactProvider {
             facts.put("redZoneCarries", String.valueOf(looks.redZoneCarries()));
             UsageTotals.Volume volume = totals.volume().value();
             if (volume != null) {
-                facts.put("carries", "%d of his team's %d".formatted(volume.carries(),
-                        volume.teamCarries()));
+                facts.put("carries", "%d of his team's %d in %s".formatted(volume.carries(),
+                        volume.teamCarries(), weeks(played, totals.volume().counted())));
+                feeds.add(FeedId.WEEKLY_STATS);
             }
         }
         facts.put("weeks", weeks(played, totals.looks().counted()));
-        return List.of(known(PlayerFact.Kind.USAGE, "usage-season", subject,
-                List.of(FeedId.PLAY_BY_PLAY, FeedId.WEEKLY_STATS),
+        return List.of(known(PlayerFact.Kind.USAGE, "usage-season", subject, feeds,
                 "his work near the goal line and downfield this season", facts));
     }
 
@@ -85,25 +89,21 @@ final class UsageFactProvider implements FactProvider {
                     "he has played fewer than two games this season"));
         }
         int split = games.size() - latestGameCount(games.size());
-        Move move = new Move(games.subList(split, games.size()), games.subList(0, split));
+        Move move = new Move(Stretch.of(games.subList(split, games.size())),
+                Stretch.of(games.subList(0, split)));
 
         Map<String, String> facts = new LinkedHashMap<>();
-        if (subject.position() != Position.QB) {
-            move.of(totals -> share(totals, UsageTotals.Volume::targets,
-                            UsageTotals.Volume::teamTargets), MIN_SHARE_CHANGE,
-                            RankWords::percent)
+        if (catches(subject)) {
+            move.ofShare(UsageTotals.Volume::targets, UsageTotals.Volume::teamTargets)
                     .ifPresent(words -> facts.put("targetShare", words));
         }
         if (subject.position() == Position.RB) {
-            move.of(totals -> share(totals, UsageTotals.Volume::carries,
-                            UsageTotals.Volume::teamCarries), MIN_SHARE_CHANGE,
-                            RankWords::percent)
+            move.ofShare(UsageTotals.Volume::carries, UsageTotals.Volume::teamCarries)
                     .ifPresent(words -> facts.put("carryShare", words));
         }
         List<FeedId> feeds = new ArrayList<>(facts.isEmpty() ? List.of()
                 : List.of(FeedId.WEEKLY_STATS));
-        move.of(totals -> totals.expectedPerGame().value(), MIN_EXPECTED_POINTS_CHANGE,
-                        UsageFactProvider::decimal)
+        move.ofExpectedPoints()
                 .ifPresent(words -> {
                     facts.put("pointsHisChancesWereWorthPerGame", words);
                     feeds.add(FeedId.EXPECTED_POINTS);
@@ -120,28 +120,76 @@ final class UsageFactProvider implements FactProvider {
         return Math.min(MAX_LATEST_GAMES, played / 2);
     }
 
-    private record Move(List<PlayerUsage.Game> latest, List<PlayerUsage.Game> before) {
+    private record Stretch(String weeks, UsageTotals totals) {
 
-        Optional<String> of(Function<UsageTotals, OptionalDouble> figure, double minimumChange,
-                DoubleFunction<String> words) {
-            OptionalDouble now = figure.apply(UsageTotals.of(latest));
-            OptionalDouble then = figure.apply(UsageTotals.of(before));
-            if (now.isEmpty() || then.isEmpty()) {
-                return Optional.empty();
-            }
-            double change = now.getAsDouble() - then.getAsDouble();
-            String direction = Math.abs(change) < minimumChange ? "about the same as"
-                    : change > 0 ? "up from" : "down from";
-            return Optional.of("%s in %s, %s %s in %s".formatted(words.apply(now.getAsDouble()),
-                    span(latest), direction, words.apply(then.getAsDouble()), span(before)));
+        static Stretch of(List<PlayerUsage.Game> games) {
+            return new Stretch(span(games), UsageTotals.of(games));
         }
     }
 
-    private static OptionalDouble share(UsageTotals totals, ToIntFunction<UsageTotals.Volume> his,
-            ToIntFunction<UsageTotals.Volume> teams) {
-        UsageTotals.Volume volume = totals.volume().value();
-        return volume == null || teams.applyAsInt(volume) == 0 ? OptionalDouble.empty()
-                : OptionalDouble.of((double) his.applyAsInt(volume) / teams.applyAsInt(volume));
+    private record Move(Stretch latest, Stretch before) {
+
+        Optional<String> ofShare(ToIntFunction<UsageTotals.Volume> his,
+                ToIntFunction<UsageTotals.Volume> teams) {
+            return Share.of(latest.totals(), his, teams).flatMap(now ->
+                    Share.of(before.totals(), his, teams).map(then -> {
+                        boolean moved = now.isFarFrom(then);
+                        String words = words(now.value(), then.value(), moved,
+                                RankWords::percent);
+                        return moved && !now.differsBeyondLuck(then)
+                                ? words + ", but it's too early to tell if his role changed"
+                                : words;
+                    }));
+        }
+
+        Optional<String> ofExpectedPoints() {
+            OptionalDouble now = latest.totals().expectedPerGame().value();
+            OptionalDouble then = before.totals().expectedPerGame().value();
+            if (now.isEmpty() || then.isEmpty()) {
+                return Optional.empty();
+            }
+            boolean moved = Math.abs(now.getAsDouble() - then.getAsDouble())
+                    >= MIN_EXPECTED_POINTS_CHANGE;
+            return Optional.of(words(now.getAsDouble(), then.getAsDouble(), moved,
+                    UsageFactProvider::decimal));
+        }
+
+        private String words(double now, double then, boolean moved,
+                DoubleFunction<String> written) {
+            String direction = !moved ? "about the same as" : now > then ? "up from" : "down from";
+            return "%s in %s, %s %s in %s".formatted(written.apply(now), latest.weeks(),
+                    direction, written.apply(then), before.weeks());
+        }
+    }
+
+    private record Share(int his, int teams) {
+
+        static Optional<Share> of(UsageTotals totals, ToIntFunction<UsageTotals.Volume> his,
+                ToIntFunction<UsageTotals.Volume> teams) {
+            return Optional.ofNullable(totals.volume().value())
+                    .map(volume -> new Share(his.applyAsInt(volume), teams.applyAsInt(volume)))
+                    .filter(share -> share.teams() > 0);
+        }
+
+        double value() {
+            return (double) his / teams;
+        }
+
+        boolean isFarFrom(Share other) {
+            return 100 * Math.abs(his * other.teams - other.his * teams)
+                    >= MIN_SHARE_CHANGE_PERCENT * teams * other.teams;
+        }
+
+        boolean differsBeyondLuck(Share other) {
+            return Math.abs(twoProportionZ(other)) >= MIN_Z_SCORE;
+        }
+
+        private double twoProportionZ(Share other) {
+            double pooled = (double) (his + other.his) / (teams + other.teams);
+            double standardError = Math.sqrt(
+                    pooled * (1 - pooled) * (1.0 / teams + 1.0 / other.teams));
+            return (value() - other.value()) / standardError;
+        }
     }
 
     private static List<PlayerFact> expectedPoints(Subject subject, Subject.Season.Played played,
@@ -167,7 +215,7 @@ final class UsageFactProvider implements FactProvider {
 
     private static List<PlayerFact> firstReads(Subject subject, Subject.Season.Played played,
             UsageTotals totals) {
-        if (subject.position() == Position.QB) {
+        if (!catches(subject)) {
             return List.of();
         }
         UsageTotals.Part<Integer> reads = totals.firstReads();
@@ -188,6 +236,10 @@ final class UsageFactProvider implements FactProvider {
         return new PlayerFact.Known(kind, new EvidenceItem(fact + "-" + subject.playerId(),
                 NflverseStore.source(feeds), subject.sources().store().newestPublished(feeds),
                 subject.now(), about, named));
+    }
+
+    private static boolean catches(Subject subject) {
+        return subject.position() != Position.QB;
     }
 
     private static boolean runs(Subject subject) {

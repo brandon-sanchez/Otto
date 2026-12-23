@@ -21,7 +21,7 @@ import otto.nflverse.UsageTotals;
 @Component
 final class MatchupFactProvider implements FactProvider {
 
-    private static final String UNMATCHED = "Otto can't match him to nflverse's player ids";
+    static final String UNMATCHED = "Otto can't match him to nflverse's player ids";
 
     private static final String NO_TEAM = "he has no NFL team";
 

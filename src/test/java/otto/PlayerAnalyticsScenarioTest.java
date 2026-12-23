@@ -6,10 +6,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.zip.GZIPOutputStream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import otto.advice.EvidenceItem;
@@ -248,7 +251,7 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
                 .containsEntry("endZoneTargets", "3")
                 .containsEntry("airYards", "191");
         assertThat(facts(likely, "usage-trend-8150")).containsEntry("targetShare",
-                "20% in weeks 4 to 5, up from 16% in weeks 1 to 2");
+                "20% in weeks 4 to 5, about the same as 16% in weeks 1 to 2");
         assertThat(facts(likely, "expected-points-8150"))
                 .containsEntry("scoredPerGame", "11.7")
                 .containsEntry("difference", "he has scored more than his chances were worth");
@@ -257,6 +260,77 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
                 .filteredOn(item -> item.id().matches("(usage|expected|first)-.*"))
                 .hasSize(4)
                 .allSatisfy(item -> assertThat(item.publishedAt()).isPresent());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            8150 | Isaiah Likely | TE | targets | 9  | targetShare | 26% in weeks 4 to 5, up from 16% in weeks 1 to 2, but it's too early to tell if his role changed
+            8150 | Isaiah Likely | TE | targets | 16 | targetShare | 38% in weeks 4 to 5, up from 16% in weeks 1 to 2
+            3198 | Derrick Henry | RB | carries | 10 | carryShare  | 56% in weeks 4 to 5, down from 71% in weeks 1 to 2, but it's too early to tell if his role changed
+            3198 | Derrick Henry | RB | carries | 5  | carryShare  | 38% in weeks 4 to 5, down from 71% in weeks 1 to 2
+            """)
+    void aShareIsSaidToHaveMovedOnlyWhenLuckRarelyMovesItThatFar(String playerId, String name,
+            String position, String column, String inEachLatestGame, String fact, String trend) {
+        ravensSeasonPublished();
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.STATS_2026_PATH)).willReturn(aResponse()
+                .withBody(withCells(Fixtures.read("nflverse/stats-player-week-likely.csv"),
+                        inWeeks(name, "[45]"), Map.of(column, inEachLatestGame)))));
+        download();
+
+        assertThat(facts(evidence(playerId, name, position), "usage-trend-" + playerId))
+                .containsEntry(fact, trend);
+    }
+
+    @Test
+    void aShareThatMovesExactlyEightPointsHasMoved() {
+        ravensSeasonPublished();
+        String stats = Fixtures.read("nflverse/stats-player-week-likely.csv");
+        stats = withCells(stats, line -> line.contains(",BAL,"), Map.of("targets", "0"));
+        stats = withTargets(stats, "Isaiah Likely", "[12]", "4");
+        stats = withTargets(stats, "Zay Flowers", "[12]", "21");
+        stats = withTargets(stats, "Isaiah Likely", "[45]", "6");
+        stats = withTargets(stats, "Zay Flowers", "[45]", "19");
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.STATS_2026_PATH))
+                .willReturn(aResponse().withBody(stats)));
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "usage-trend-8150"))
+                .containsEntry("targetShare", "24% in weeks 4 to 5, up from 16% in weeks 1 to 2, "
+                        + "but it's too early to tell if his role changed");
+    }
+
+    @Test
+    void aReceiversGoalLineWorkCreditsOnlyThePlayByPlay() {
+        ravensSeasonPublished();
+        download();
+
+        assertThat(evidence(LIKELY, "Isaiah Likely", "TE"))
+                .filteredOn(item -> item.id().equals("usage-season-8150"))
+                .extracting(EvidenceItem::source)
+                .containsExactly("nflverse:pbp");
+    }
+
+    @Test
+    void aRunnersCarriesNameTheirOwnWeeksWhenThePlayByPlayIsBehind() {
+        ravensSeasonPublished();
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.PBP_2026_PATH)).willReturn(aResponse()
+                .withBody(withoutRows("nflverse/play-by-play-likely.csv", "2026_05_"))));
+        download();
+
+        assertThat(facts(evidence(HENRY, "Derrick Henry", "RB"), "usage-season-3198"))
+                .containsEntry("carries", "82 of his team's 115 in weeks 1 to 5 of 2026")
+                .containsEntry("weeks", "weeks 1 to 4 of 2026");
+    }
+
+    @Test
+    void aQuarterbackWithNoGamesHasNoFirstReadGap() {
+        ravensSeasonPublished();
+        feedDown(NflverseStubs.STATS_RELEASE_PATH);
+        download();
+
+        assertThat(facts(evidence("4881", "Lamar Jackson", "QB"), "unknown-4881"))
+                .containsKey("usageTrend")
+                .doesNotContainKey("ftnCharting");
     }
 
     @Test
@@ -400,11 +474,24 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
     }
 
     private static String withCells(String fixture, String player, Map<String, String> cells) {
-        List<String> lines = Fixtures.read(fixture).lines().toList();
+        return withCells(Fixtures.read(fixture), line -> line.contains(player), cells);
+    }
+
+    private static String withTargets(String stats, String player, String weeks, String targets) {
+        return withCells(stats, inWeeks(player, weeks), Map.of("targets", targets));
+    }
+
+    private static Predicate<String> inWeeks(String player, String weeks) {
+        return line -> line.contains(player) && line.matches(".*,2026," + weeks + ",REG,.*");
+    }
+
+    private static String withCells(String csv, Predicate<String> rows,
+            Map<String, String> cells) {
+        List<String> lines = csv.lines().toList();
         List<String> header = List.of(lines.getFirst().split(","));
         return lines.stream()
                 .map(line -> {
-                    if (!line.contains(player)) {
+                    if (!rows.test(line)) {
                         return line;
                     }
                     String[] row = line.split(",", -1);

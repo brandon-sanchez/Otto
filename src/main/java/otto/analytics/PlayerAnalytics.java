@@ -101,7 +101,7 @@ public class PlayerAnalytics {
             Optional<String> gsisId = opened.store().playerIds()
                     .flatMap(ids -> ids.gsisFor(playerId));
             if (gsisId.isEmpty()) {
-                return new Subject.Season.NoGames("Otto can't match him to nflverse's player ids");
+                return new Subject.Season.NoGames(MatchupFactProvider.UNMATCHED);
             }
             List<PlayerUsage.Game> games = usage.get().games(gsisId.get());
             return games.isEmpty()
