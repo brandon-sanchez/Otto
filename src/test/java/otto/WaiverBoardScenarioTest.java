@@ -416,9 +416,8 @@ class WaiverBoardScenarioTest extends WireSeamTest {
                     .allSatisfy(exchange -> assertThat(exchange.checkFailures())
                             .anySatisfy(failure -> assertThat(failure)
                                     .contains("8138 is not a free agent")));
-            assertThat(record.outcome()).isInstanceOf(Outcome.WithheldWithNotice.class);
-            assertThat(((Outcome.WithheldWithNotice) record.outcome()).reason())
-                    .startsWith("The board failed its checks twice");
+            assertThat(record.outcome()).isInstanceOfSatisfying(Outcome.FailedChecks.class,
+                    failed -> assertThat(failed.notice()).isPresent());
         });
         telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH)));
         telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
@@ -427,6 +426,47 @@ class WaiverBoardScenarioTest extends WireSeamTest {
                 .withRequestBody(matchingJsonPath("$.text", containing("past my fact checks"))));
         telegram.verify(0, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
                 .withRequestBody(containing("James Cook")));
+    }
+
+    @Test
+    void aMutedRoundWhoseBoardFailsItsChecksIsNotTriedAgain() {
+        aWaiverWeekOnDisk();
+        muteStore.mute(Trigger.WAIVER.muteTarget(), TUESDAY_EVENING);
+        OutboundStubs.llmAdvisesInOrderOn(llm, BOARD_REQUEST, board(false, OPENING,
+                List.of(entry("8138", "James Cook is a strong add.")), List.of()));
+        clock.set(TUESDAY_EVENING);
+        checkRunner.runCheck();
+
+        clock.set(TUESDAY_EVENING.plus(Duration.ofHours(1)));
+        checkRunner.runCheck();
+        clock.set(TUESDAY_EVENING.plus(Duration.ofHours(2)));
+        checkRunner.runCheck();
+        clock.set(FALLBACK);
+        checkRunner.runCheck();
+
+        boardWasAskedOfTheModel(2);
+        assertThat(onlyBoardRecord().outcome()).isInstanceOfSatisfying(Outcome.FailedChecks.class,
+                failed -> assertThat(failed.notice()).isEmpty());
+        telegram.verify(0, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH)));
+    }
+
+    @Test
+    void aMutedRoundDoesNotWaitForAModelThatCannotBeReached() {
+        aWaiverWeekOnDisk();
+        muteStore.mute(Trigger.WAIVER.muteTarget(), TUESDAY_EVENING);
+        OutboundStubs.llmRefuses(llm);
+        clock.set(TUESDAY_EVENING);
+        checkRunner.runCheck();
+        int asked = llm.findAll(postRequestedFor(urlPathMatching(
+                OutboundStubs.CHAT_COMPLETIONS_PATH))).size();
+
+        clock.set(TUESDAY_EVENING.plus(Duration.ofMinutes(5)));
+        checkRunner.runCheck();
+
+        assertThat(onlyBoardRecord().outcome()).isInstanceOf(Outcome.Withheld.class);
+        assertThat(llm.findAll(postRequestedFor(urlPathMatching(
+                OutboundStubs.CHAT_COMPLETIONS_PATH)))).hasSize(asked);
+        telegram.verify(0, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH)));
     }
 
     @Test

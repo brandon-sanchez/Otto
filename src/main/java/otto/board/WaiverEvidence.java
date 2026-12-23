@@ -195,6 +195,7 @@ public class WaiverEvidence {
         DropRanking drops = dropRankings.rank(league, user.get(), now);
         if (drops.known()) {
             evidence.add(dropsItem(drops, now));
+            drops.lowestFirst().forEach(player -> evidence.add(dropValueItem(player, now)));
         }
         evidence.addAll(bidding.league());
         for (DirectoryPlayer player : candidates.values()) {
@@ -416,24 +417,34 @@ public class WaiverEvidence {
     }
 
     /**
-     * The roster's droppable players by value, least valuable first, so
-     * the model drops one of the players a manager would give up.
+     * The roster's droppable players, least valuable first, so the model
+     * drops one of the players a manager would give up. It names them
+     * only; each one's value is in his own {@link #dropValueItem}, so a
+     * sentence about one player can't borrow another's number.
      */
     private static EvidenceItem dropsItem(DropRanking ranking, Instant now) {
         Map<String, String> facts = new LinkedHashMap<>();
         facts.put("valuedBy", ranking.basis() + "; a player with no market value ranks below "
                 + "every player who has one");
-        facts.put("leastValuable", valued(ranking.likeliest()));
-        facts.put("everyDroppablePlayerLeastValuableFirst", valued(ranking.lowestFirst()));
+        facts.put("leastValuable", names(ranking.likeliest()));
+        facts.put("everyDroppablePlayerLeastValuableFirst", names(ranking.lowestFirst()));
         return new EvidenceItem("drops", "otto:drop-ranking", Optional.empty(), now,
                 "which rostered players a claim may replace: the least valuable ones", facts);
     }
 
-    private static String valued(List<DropRanking.Ranked> players) {
+    private static String names(List<DropRanking.Ranked> players) {
         return players.stream()
-                .map(player -> "%s (%s, %s)".formatted(player.fullName(), player.position(),
-                        player.describe()))
+                .map(player -> "%s (%s)".formatted(player.fullName(), player.position()))
                 .collect(Collectors.joining("; "));
+    }
+
+    private static EvidenceItem dropValueItem(DropRanking.Ranked player, Instant now) {
+        Map<String, String> facts = new LinkedHashMap<>();
+        facts.put("fullName", player.fullName());
+        facts.put("position", player.position());
+        facts.put("value", player.describe());
+        return new EvidenceItem("drop-value-" + player.playerId(), "otto:drop-ranking",
+                Optional.empty(), now, "what one droppable player is worth", facts);
     }
 
     private static EvidenceItem candidateItem(DirectoryPlayer player, List<String> reasons,
