@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
@@ -15,6 +16,7 @@ import otto.matchup.MatchupFacts.Topic;
 import otto.matchup.PlayerStat;
 import otto.matchup.Position;
 import otto.matchup.RankedStat;
+import otto.nflverse.UsageTotals;
 
 @Component
 final class MatchupFactProvider implements FactProvider {
@@ -47,6 +49,7 @@ final class MatchupFactProvider implements FactProvider {
                         "Otto ranks %s on no usage stat".formatted(subject.position().plural())))
                 : ranksThenOneGap(subject, PlayerFact.Kind.USAGE, "usageRanks", "his", stats));
         if (subject.position() != Position.QB) {
+            facts.addAll(weeksLeftOut(subject));
             facts.addAll(on(subject, Topic.TARGETS_AGAINST_THE_BLITZ,
                     new PlayerFact.Unknown(PlayerFact.Kind.USAGE, "targetsWhenBlitzed",
                             subject.team() == null ? NO_TEAM
@@ -60,6 +63,32 @@ final class MatchupFactProvider implements FactProvider {
         return facts;
     }
 
+    private static List<PlayerFact> weeksLeftOut(Subject subject) {
+        List<PlayerFact> gaps = new ArrayList<>();
+        gsisId(subject)
+                .flatMap(gsisId -> subject.sources().usage().map(usage -> usage.games(gsisId)))
+                .map(UsageTotals::of)
+                .ifPresent(totals -> {
+                    weeksLeftOut("snapShareWeeksLeftOut", "snap counts", totals.snaps())
+                            .ifPresent(gaps::add);
+                    weeksLeftOut("targetAndCarryShareWeeksLeftOut", "targets or carries",
+                            totals.volume()).ifPresent(gaps::add);
+                });
+        return gaps;
+    }
+
+    private static Optional<PlayerFact> weeksLeftOut(String gapName, String what,
+            UsageTotals.Part<?> part) {
+        if (part.counted().isEmpty() || part.missing().isEmpty()) {
+            return Optional.empty();
+        }
+        String weeks = part.missing().stream().map(String::valueOf)
+                .collect(Collectors.joining(", "));
+        return Optional.of(new PlayerFact.Unknown(PlayerFact.Kind.USAGE, gapName,
+                "Otto has no %s for him in week%s %s".formatted(what,
+                        part.missing().size() == 1 ? "" : "s", weeks)));
+    }
+
     private static List<PlayerFact> efficiency(Subject subject) {
         return switch (subject.position()) {
             case QB -> List.of();
@@ -71,14 +100,20 @@ final class MatchupFactProvider implements FactProvider {
     }
 
     private static List<PlayerFact> nextGen(Subject subject) {
-        boolean stored = subject.sources().store()
-                .nextGenStats(subject.position().nextGenKind()).isPresent();
-        return on(subject, Topic.NEXT_GEN, new PlayerFact.Unknown(PlayerFact.Kind.NEXT_GEN, stored
-                        ? unmatchedOr(subject, "Next Gen Stats lists only players who clear its "
-                                + "qualifying minimum, and he isn't listed")
-                        : "Otto has no Next Gen Stats stored")).stream()
+        return on(subject, Topic.NEXT_GEN,
+                new PlayerFact.Unknown(PlayerFact.Kind.NEXT_GEN, nextGenGap(subject))).stream()
                 .map(MatchupFactProvider::withBlanksExplained)
                 .toList();
+    }
+
+    private static String nextGenGap(Subject subject) {
+        return subject.sources().store().nextGenStats(subject.position().nextGenKind())
+                .map(board -> board.seasonTotals().stream()
+                        .noneMatch(line -> line.season().equals(board.season()))
+                                ? "Next Gen Stats has no totals for this season yet"
+                                : unmatchedOr(subject, "Next Gen Stats lists only players who "
+                                        + "clear its qualifying minimum, and he isn't listed"))
+                .orElse("Otto has no Next Gen Stats stored");
     }
 
     private static List<PlayerFact> matchup(Subject subject) {
@@ -123,7 +158,7 @@ final class MatchupFactProvider implements FactProvider {
                             () -> unranked.add(stat.label()));
         }
         if (!unranked.isEmpty()) {
-            String reason = "no stored stats rank %s %s".formatted(whose,
+            String reason = "Otto can't rank %s %s from the stats it has stored".formatted(whose,
                     String.join(" or ", unranked));
             facts.add(new PlayerFact.Unknown(kind, gapName,
                     stats.getFirst() instanceof PlayerStat ? unmatchedOr(subject, reason)
@@ -141,9 +176,12 @@ final class MatchupFactProvider implements FactProvider {
     }
 
     private static String unmatchedOr(Subject subject, String whenMatched) {
+        return gsisId(subject).isPresent() ? whenMatched : UNMATCHED;
+    }
+
+    private static Optional<String> gsisId(Subject subject) {
         return subject.sources().store().playerIds()
-                .flatMap(ids -> ids.gsisFor(subject.playerId()))
-                .isPresent() ? whenMatched : UNMATCHED;
+                .flatMap(ids -> ids.gsisFor(subject.playerId()));
     }
 
     private static PlayerFact withBlanksExplained(PlayerFact fact) {

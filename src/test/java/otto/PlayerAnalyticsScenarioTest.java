@@ -117,7 +117,72 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
 
         assertThat(facts(likely, "matchup-player-target-share-8150")).containsKey("value");
         assertThat(facts(likely, "unknown-8150")).containsEntry("usageRanks",
-                "unknown: no stored stats rank his snap share");
+                "unknown: Otto can't rank his snap share from the stats it has stored");
+    }
+
+    @Test
+    void aWeekHisSnapShareLeavesOutIsNamed() {
+        ravensSeasonPublished();
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.SNAPS_2026_PATH)).willReturn(aResponse()
+                .withBody(withoutRows("nflverse/snap-counts-likely.csv", "2026_05_BAL_HOU"))));
+        download();
+
+        List<EvidenceItem> likely = evidence(LIKELY, "Isaiah Likely", "TE");
+
+        assertThat(facts(likely, "matchup-player-snap-share-8150"))
+                .containsEntry("sample", "3 games");
+        assertThat(facts(likely, "unknown-8150"))
+                .containsEntry("snapShareWeeksLeftOut",
+                        "unknown: Otto has no snap counts for him in week 5")
+                .doesNotContainKey("targetAndCarryShareWeeksLeftOut");
+    }
+
+    @Test
+    void aWeekHisTargetShareLeavesOutIsNamed() {
+        ravensSeasonPublished();
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.STATS_2026_PATH)).willReturn(aResponse()
+                .withBody(withoutRows("nflverse/stats-player-week-likely.csv",
+                        "2026,5,REG,BAL"))));
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "unknown-8150"))
+                .containsEntry("targetAndCarryShareWeeksLeftOut",
+                        "unknown: Otto has no targets or carries for him in week 5")
+                .doesNotContainKey("snapShareWeeksLeftOut");
+    }
+
+    @Test
+    void aPlayerWithNoPositionIsSaidToHaveNone() {
+        ravensSeasonPublished();
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", null), "unknown-8150"))
+                .containsEntry("usage", "unknown: Otto doesn't know his position");
+    }
+
+    @Test
+    void storedSnapsThatCannotBeMatchedToHimAreNotSaidToBeMissing() {
+        ravensSeasonPublished();
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.PLAYERS_PATH)).willReturn(aResponse()
+                .withBody(withCells("nflverse/players-likely.csv", "Derrick Henry",
+                        Map.of("pfr_id", "")))));
+        download();
+
+        assertThat(facts(evidence(HENRY, "Derrick Henry", "RB"), "unknown-3198"))
+                .containsEntry("usageRanks",
+                        "unknown: Otto can't rank his snap share from the stats it has stored");
+    }
+
+    @Test
+    void beforeThisSeasonsNextGenTotalsNobodyIsSaidToMissTheMinimum() throws IOException {
+        ravensSeasonPublished();
+        receivingLeaderboard(Fixtures.read("nflverse/ngs-receiving-likely.csv")
+                .replaceAll("(?m)^2026,", "2025,"));
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "unknown-8150"))
+                .containsEntry("nextGenStats",
+                        "unknown: Next Gen Stats has no totals for this season yet");
     }
 
     @Test
@@ -195,8 +260,8 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
         assertThat(facts(kelce, "matchup-last-season-dropback-share-1466"))
                 .containsKey("dropbackShare");
         assertThat(facts(kelce, "unknown-1466")).containsEntry("usageRanks",
-                "unknown: no stored stats rank his target share or targets per game "
-                        + "or snap share");
+                "unknown: Otto can't rank his target share or targets per game or snap share "
+                        + "from the stats it has stored");
     }
 
     @Test
@@ -206,7 +271,8 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
 
         assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "unknown-8150"))
                 .containsEntry("defenseRanks",
-                        "unknown: no stored stats rank DEN's fantasy points allowed per game")
+                        "unknown: Otto can't rank DEN's fantasy points allowed per game "
+                                + "from the stats it has stored")
                 .containsEntry("lastSeasonCoverage",
                         "unknown: no stored source has how DEN covered last season")
                 .containsKey("defensiveStarters");
@@ -248,26 +314,35 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
 
         assertThat(facts(henry, "matchup-player-yards-per-carry-3198")).containsKey("value");
         assertThat(facts(henry, "unknown-3198")).containsEntry("efficiency",
-                "unknown: no stored stats rank his yards per target");
+                "unknown: Otto can't rank his yards per target from the stats it has stored");
     }
 
     @Test
     void aFigureNextGenStatsLeftBlankSaysSo() throws IOException {
         ravensSeasonPublished();
-        ByteArrayOutputStream zipped = new ByteArrayOutputStream();
-        try (GZIPOutputStream zip = new GZIPOutputStream(zipped)) {
-            zip.write(withCells("nflverse/ngs-receiving-likely.csv", "Isaiah Likely",
-                    Map.of("percent_share_of_intended_air_yards", ""))
-                    .getBytes(StandardCharsets.UTF_8));
-        }
-        nflverse.stubFor(get(urlEqualTo(NflverseStubs.NGS_RECEIVING_PATH))
-                .willReturn(aResponse().withBody(zipped.toByteArray())));
+        receivingLeaderboard(withCells("nflverse/ngs-receiving-likely.csv", "Isaiah Likely",
+                Map.of("percent_share_of_intended_air_yards", "")));
         download();
 
         assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "matchup-next-gen-8150"))
                 .containsEntry("percentOfTeamAirYards",
                         "unknown: Next Gen Stats left it blank")
                 .containsEntry("averageSeparationYards", "3.10");
+    }
+
+    private void receivingLeaderboard(String csv) throws IOException {
+        ByteArrayOutputStream zipped = new ByteArrayOutputStream();
+        try (GZIPOutputStream zip = new GZIPOutputStream(zipped)) {
+            zip.write(csv.getBytes(StandardCharsets.UTF_8));
+        }
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.NGS_RECEIVING_PATH))
+                .willReturn(aResponse().withBody(zipped.toByteArray())));
+    }
+
+    private static String withoutRows(String fixture, String text) {
+        return Fixtures.read(fixture).lines()
+                .filter(line -> !line.contains(text))
+                .collect(Collectors.joining("\n", "", "\n"));
     }
 
     private static String withCells(String fixture, String player, Map<String, String> cells) {

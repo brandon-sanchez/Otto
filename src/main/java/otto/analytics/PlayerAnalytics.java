@@ -81,8 +81,9 @@ public class PlayerAnalytics {
         }
 
         /**
-         * Returns everything Otto holds about one player. A kicker or a
-         * defense has every kind of fact unknown.
+         * Returns everything Otto holds about one player. A kicker, a
+         * defense or a player with no position has every kind of fact
+         * unknown.
          *
          * @param playerId the Sleeper player id
          * @param name his full name, as the advice writes it
@@ -97,7 +98,8 @@ public class PlayerAnalytics {
                             .flatMap(provider -> provider.about(subject).stream())
                             .filter(PlayerAnalytics::mayReachAModel)
                             .toList())
-                    .orElseGet(PlayerAnalytics::nothingKept);
+                    .orElseGet(() -> nothingKept(position == null ? "Otto doesn't know his position"
+                            : "Otto keeps analytics only for QB, RB, WR and TE"));
             return new PlayerFacts(playerId, name, facts, now);
         }
     }
@@ -112,10 +114,9 @@ public class PlayerAnalytics {
                 .noneMatch(known.item().source()::contains);
     }
 
-    private static List<PlayerFact> nothingKept() {
+    private static List<PlayerFact> nothingKept(String reason) {
         return Arrays.stream(PlayerFact.Kind.values())
-                .<PlayerFact>map(kind -> new PlayerFact.Unknown(kind,
-                        "Otto keeps analytics only for QB, RB, WR and TE"))
+                .<PlayerFact>map(kind -> new PlayerFact.Unknown(kind, reason))
                 .toList();
     }
 }
