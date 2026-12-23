@@ -980,14 +980,17 @@ its prompts. Since 2026-12-10 the same release also carries
 nflverse has not documented the new file. Its builder labels the source
 "gbs", which appears to mean the NFL's official game books, but that is an
 inference. The file still lists each player's Pro Football Reference id,
-which Otto uses only to match him to the Player-ID Map. On 2026-12-22 the
-two files agreed on the offensive snaps of all but 22 of the 47,525 player
-games they share across 2025 and 2026.
+which Otto uses only to match his row to him, through the player register
+or the Player-ID Map. On 2026-12-22 the two files agreed on the offensive
+snaps of all but 22 of the 47,525 player games they share across 2025 and
+2026.
 
 There is no fallback to the old file. nflverse may rename the new one, and
-then the download fails, the operator is alerted, and weeks not yet stored
-have an unknown snap share. The rows are stored under a document name of
-their own, so rows kept from the old file are never read again.
+then the download fails, the operator is alerted, and nflverse's snap
+share is unknown for the weeks not yet stored. Once part of the season is
+stored, the waiver board can still fill a late game from Sleeper's own
+snap counts. The rows are stored under a document name of their own, so
+rows kept from the old file are never read again.
 
 A paid source was the alternative. It stays a last resort, because the
 free file has every column Otto reads.
