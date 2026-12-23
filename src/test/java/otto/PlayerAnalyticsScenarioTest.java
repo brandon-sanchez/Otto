@@ -94,6 +94,33 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
     }
 
     @Test
+    void aPlayersUsageIncludesHisSnapShare() {
+        ravensSeasonPublished();
+        download();
+
+        EvidenceItem snapShare = evidence(LIKELY, "Isaiah Likely", "TE").stream()
+                .filter(item -> item.id().equals("matchup-player-snap-share-8150"))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(snapShare.source()).contains("snap_counts");
+        assertThat(snapShare.facts()).containsEntry("value", "66%").containsEntry("rank", "2nd");
+    }
+
+    @Test
+    void aSnapShareOttoCannotReadIsAGapBesideHisKnownUsage() {
+        ravensSeasonPublished();
+        feedDown(NflverseStubs.SNAPS_RELEASE_PATH);
+        download();
+
+        List<EvidenceItem> likely = evidence(LIKELY, "Isaiah Likely", "TE");
+
+        assertThat(facts(likely, "matchup-player-target-share-8150")).containsKey("value");
+        assertThat(facts(likely, "unknown-8150")).containsEntry("usageRanks",
+                "unknown: no stored stats rank his snap share");
+    }
+
+    @Test
     void aFeedThatIsDownIsUnknownWithItsReason() {
         ravensSeasonPublished();
         feedDown(NflverseStubs.NGS_RELEASE_PATH);
@@ -139,8 +166,7 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
 
         assertThat(henry).extracting(EvidenceItem::source)
                 .isNotEmpty()
-                .noneMatch(source -> source.contains("pfr_advstats")
-                        || source.contains("snap_counts"));
+                .noneMatch(source -> source.contains("pfr_advstats"));
         assertThat(facts(henry, "matchup-player-carry-share-3198")).containsKey("value");
     }
 
@@ -169,7 +195,8 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
         assertThat(facts(kelce, "matchup-last-season-dropback-share-1466"))
                 .containsKey("dropbackShare");
         assertThat(facts(kelce, "unknown-1466")).containsEntry("usageRanks",
-                "unknown: no stored stats rank his target share or targets per game");
+                "unknown: no stored stats rank his target share or targets per game "
+                        + "or snap share");
     }
 
     @Test

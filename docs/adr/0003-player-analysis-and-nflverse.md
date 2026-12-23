@@ -23,7 +23,8 @@ Amended (2026-12-22, issue #343): one component, `PlayerAnalytics`,
 gathers every fact about a player for a week, so recommendations stop
 reasoning over different slices of the data. Each kind of fact comes from
 a provider, and a gap is stated with its reason. Figures from Pro Football
-Reference stay out of it while issue #356 is open.
+Reference stay out of it, because its terms restrict prompting a model
+with them.
 
 The spec pins the nflverse sources, their refresh cadence, the
 defense-versus-position table and the two player tools. It leaves the

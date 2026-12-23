@@ -37,9 +37,11 @@ final class MatchupFactProvider implements FactProvider {
     }
 
     private static List<PlayerFact> usage(Subject subject) {
-        List<PlayerStat> stats = subject.position().playerStats().stream()
-                .filter(stat -> !PlayerAnalytics.fromProFootballReference(stat))
-                .toList();
+        List<PlayerStat> stats = new ArrayList<>(subject.position().playerStats());
+        stats.removeIf(PlayerAnalytics::fromProFootballReference);
+        if (subject.position() != Position.QB) {
+            stats.add(PlayerStat.SNAP_SHARE);
+        }
         List<PlayerFact> facts = new ArrayList<>(stats.isEmpty()
                 ? List.of(new PlayerFact.Unknown(PlayerFact.Kind.USAGE, "usageRanks",
                         "Otto ranks %s on no usage stat".formatted(subject.position().plural())))

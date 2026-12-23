@@ -22,9 +22,7 @@ import otto.nflverse.NflverseStore;
  *
  * <p>Figures from Pro Football Reference are left out, because its
  * <a href="https://www.sports-reference.com/data_use.html">data-use
- * terms</a> restrict prompting a model with them. A game listed only in
- * Pro Football Reference's snap counts still counts as one he played, so
- * his per-game averages and shares include it.
+ * terms</a> restrict prompting a model with them.
  */
 @Component
 public class PlayerAnalytics {
@@ -41,8 +39,8 @@ public class PlayerAnalytics {
             and not bad news: never build a reason on it.
             """;
 
-    private static final List<FeedId> PRO_FOOTBALL_REFERENCE = List.of(FeedId.SNAP_COUNTS,
-            FeedId.PFR_DEFENSE, FeedId.PFR_PASSING, FeedId.RUSHING_ADVANCED_STATS);
+    private static final List<FeedId> PRO_FOOTBALL_REFERENCE = List.of(FeedId.PFR_DEFENSE,
+            FeedId.PFR_PASSING, FeedId.RUSHING_ADVANCED_STATS);
 
     private final MatchupSourcesFactory sources;
     private final MatchupFacts matchups;
