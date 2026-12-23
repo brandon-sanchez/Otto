@@ -37,6 +37,22 @@ public interface DocumentBackend {
     void store(String name, byte[] json);
 
     /**
+     * Stores the bytes of one document only if it still holds
+     * {@code expected}, deciding in one step for every process that
+     * shares the backend.
+     *
+     * @param expected the bytes the caller read, or null when it found
+     *        no document
+     * @return false when the document changed since the caller read it
+     * @throws UnsupportedOperationException if this backend cannot decide
+     *         it in one step; keep such a document in one that can
+     */
+    default boolean storeIfUnchanged(String name, byte[] expected, byte[] json) {
+        throw new UnsupportedOperationException(
+                getClass().getSimpleName() + " cannot store " + name + " if unchanged");
+    }
+
+    /**
      * Removes one document, so it loads as empty from then on. Removing
      * a document that holds nothing does nothing. A backend that batches
      * writes may leave the stored copy until {@link #flush}, but loads
