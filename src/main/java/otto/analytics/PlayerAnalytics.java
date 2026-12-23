@@ -27,18 +27,6 @@ import otto.nflverse.PlayerUsage;
 @Component
 public class PlayerAnalytics {
 
-    /** How a model uses the facts, for the instructions of any advice written from them. */
-    public static final String WEIGH_FACTS = """
-            Weigh every fact in the evidence before you explain the call: how big each
-            player's role is and which way it is heading, what he does with it, what he
-            has scored against what his chances were worth, his tracking and charting
-            figures, the matchup and the schedule ahead. Then mention only the two or
-            three facts that decide it, in plain words, and leave the rest out. A bigger
-            projection is one fact among them, never the whole reason when another fact
-            explains it better. A value that starts with "unknown" is missing, not zero
-            and not bad news: never build a reason on it.
-            """;
-
     private static final List<FeedId> PRO_FOOTBALL_REFERENCE = List.of(FeedId.SNAP_COUNTS,
             FeedId.PFR_DEFENSE, FeedId.PFR_PASSING, FeedId.RUSHING_ADVANCED_STATS);
 

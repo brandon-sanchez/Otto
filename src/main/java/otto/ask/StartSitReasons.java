@@ -50,9 +50,21 @@ class StartSitReasons {
             Code has already made each call in the "call-" items, and the user reads the
             call and its projected points right above your reason. Never change a call,
             add one or repeat it.
-            """ + PlayerAnalytics.WEIGH_FACTS + """
-            When a deciding fact favors the player who sits, say so instead of hiding it.
-            When every other fact is unknown, say the projection is all there is to go on.
+
+            Explain each call with the one fact that best separates the two players, such
+            as a growing role, a bigger share of his team's work or a much easier matchup,
+            and say what it means for this week. Add a second fact only when it changes
+            how safe the call is, such as a strong reason to start the player who sits.
+            When nothing beyond the projection stands out, say so. A value that starts
+            with "unknown" is missing, so never use it as a reason.
+            These examples show how to choose; never use them as facts.
+            A clear reason: "Player A is the better start because his share of the carries
+            keeps growing."
+            A reason with a catch: "Player A is the safer start, even though Player B has
+            the easier matchup."
+            Nothing stands out: "The projection is the only thing separating Player A and
+            Player B."
+
             """ + RankConvention.ADVICE_RULES + FriendVoice.RULE + """
             Lay the message out as one line for each call, in the order of the calls, with
             no blank line, bullet or heading. Each line is one or two short sentences that
