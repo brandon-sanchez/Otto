@@ -25,12 +25,13 @@ import otto.sleeper.SleeperAdapter;
  * Writes a lineup recommendation as the user reads it: a sentence or two
  * that name the week and say what is left of it when it is under way,
  * then each move on a line of its own ("⬆️ Start <b>A</b> over B, +3.4
- * points"), the projected total before and after, and the lineup as a
- * short list with each player's status beside him.
+ * points") with its reason under it, the projected total before and
+ * after, and the lineup as a short list with each player's status beside
+ * him.
  *
- * Every name and number comes from the {@link LineupPlanner.LineupPlan}
- * and the week's games, so the text needs no further check and goes to
- * the user as it is.
+ * Every name and number comes from the {@link LineupPlanner.LineupPlan},
+ * whose reasons are already checked, and the week's games, so the text
+ * needs no further check and goes to the user as it is.
  */
 final class LineupMessage {
 
@@ -174,6 +175,9 @@ final class LineupMessage {
             lines.add("%s Start %s over %s, %s points".formatted(START,
                     TelegramHtml.bold(swap.start()), TelegramHtml.escape(swap.sit()),
                     swap.gain()));
+            if (swap.reason() != null) {
+                lines.add(swap.reason() + "\n");
+            }
         }
         lines.add("Projected <b>%s → %s</b>".formatted(plan.currentProjected(),
                 plan.optimalProjected()));

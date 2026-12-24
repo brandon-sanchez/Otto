@@ -170,6 +170,7 @@ class LineupWeekScenarioTest extends WireSeamTest {
                 .doesNotContain("FLEX:")
                 .contains("139.0")
                 .contains("112.0");
+        OutboundStubs.llmWroteNoAdvice(llm);
     }
 
     @Test
