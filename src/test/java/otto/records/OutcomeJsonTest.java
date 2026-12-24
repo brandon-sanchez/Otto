@@ -30,6 +30,20 @@ class OutcomeJsonTest {
     }
 
     @Test
+    void anOlderBoardThatFailedItsChecksReadsAsFailedChecks() throws Exception {
+        assertThat(read("""
+                {"result":"withheld","reason":"The board failed its checks twice: bad id",\
+                "notice":"No board this round."}
+                """)).isEqualTo(new Outcome.FailedChecks(
+                "The board failed its checks twice: bad id",
+                Optional.of("No board this round.")));
+        assertThat(read("""
+                {"result":"withheld","reason":"The board failed its checks twice: bad id"}
+                """)).isEqualTo(new Outcome.FailedChecks(
+                "The board failed its checks twice: bad id", Optional.empty()));
+    }
+
+    @Test
     void aBoardOutcomeThatKeepsNoPicksReadsWithNone() throws Exception {
         Outcome read = read("""
                 {"result":"sent-board","messages":["Your waiver options"],"allOptions":[]}
@@ -49,6 +63,8 @@ class OutcomeJsonTest {
                 new Outcome.HeldForBoard("held", "hold|none|news"),
                 new Outcome.Withheld("why"),
                 new Outcome.WithheldWithNotice("why", "notice"),
+                new Outcome.FailedChecks("failed", Optional.of("notice")),
+                new Outcome.FailedChecks("failed", Optional.empty()),
                 new Outcome.Silent("baselines"));
 
         for (Outcome outcome : outcomes) {
