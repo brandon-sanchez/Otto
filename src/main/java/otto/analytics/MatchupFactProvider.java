@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
@@ -16,12 +15,11 @@ import otto.matchup.MatchupFacts.Topic;
 import otto.matchup.PlayerStat;
 import otto.matchup.Position;
 import otto.matchup.RankedStat;
-import otto.nflverse.UsageTotals;
 
 @Component
 final class MatchupFactProvider implements FactProvider {
 
-    private static final String UNMATCHED = "Otto can't match him to nflverse's player ids";
+    static final String UNMATCHED = "Otto can't match him to nflverse's player ids";
 
     private static final String NO_TEAM = "he has no NFL team";
 
@@ -49,7 +47,6 @@ final class MatchupFactProvider implements FactProvider {
                         "Otto ranks %s on no usage stat".formatted(subject.position().plural())))
                 : ranksThenOneGap(subject, PlayerFact.Kind.USAGE, "usageRanks", "his", stats));
         if (subject.position() != Position.QB) {
-            facts.addAll(weeksLeftOut(subject));
             facts.addAll(on(subject, Topic.TARGETS_AGAINST_THE_BLITZ,
                     new PlayerFact.Unknown(PlayerFact.Kind.USAGE, "targetsWhenBlitzed",
                             subject.team() == null ? NO_TEAM
@@ -61,32 +58,6 @@ final class MatchupFactProvider implements FactProvider {
                                     + "dropback last season"))));
         }
         return facts;
-    }
-
-    private static List<PlayerFact> weeksLeftOut(Subject subject) {
-        List<PlayerFact> gaps = new ArrayList<>();
-        gsisId(subject)
-                .flatMap(gsisId -> subject.sources().usage().map(usage -> usage.games(gsisId)))
-                .map(UsageTotals::of)
-                .ifPresent(totals -> {
-                    weeksLeftOut("snapShareWeeksLeftOut", "snap counts", totals.snaps())
-                            .ifPresent(gaps::add);
-                    weeksLeftOut("targetAndCarryShareWeeksLeftOut", "targets or carries",
-                            totals.volume()).ifPresent(gaps::add);
-                });
-        return gaps;
-    }
-
-    private static Optional<PlayerFact> weeksLeftOut(String gapName, String what,
-            UsageTotals.Part<?> part) {
-        if (part.counted().isEmpty() || part.missing().isEmpty()) {
-            return Optional.empty();
-        }
-        String weeks = part.missing().stream().map(String::valueOf)
-                .collect(Collectors.joining(", "));
-        return Optional.of(new PlayerFact.Unknown(PlayerFact.Kind.USAGE, gapName,
-                "Otto has no %s for him in week%s %s".formatted(what,
-                        part.missing().size() == 1 ? "" : "s", weeks)));
     }
 
     private static List<PlayerFact> efficiency(Subject subject) {
