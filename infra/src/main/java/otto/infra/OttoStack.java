@@ -79,6 +79,15 @@ public class OttoStack extends Stack {
     private static final Number MEMORY_MB = 1024;
 
     /**
+     * The heap Lambda sizes by default leaves too little of
+     * {@link #MEMORY_MB} for the rest of the JVM, so Lambda kills the
+     * function before Java collects its garbage. Lambda drops its own
+     * defaults when these are set, so the serial collector is named
+     * here too.
+     */
+    private static final String SCHEDULED_JVM_OPTIONS = "-Xmx512m -XX:+UseSerialGC";
+
+    /**
      * The nightly defense-versus-position build reads a season of
      * nflverse rows, which is the longest thing the assistant does. A
      * Check is seconds; the timeout is sized for the slowest job. The
@@ -99,8 +108,8 @@ public class OttoStack extends Stack {
     private static final String METRIC_NAMESPACE = "Otto";
 
     /**
-     * The one object every big document but the nflverse feeds lives
-     * in. The app spells this too, in {@code S3BundleBackend}, and
+     * The one object every big document without an object of its own
+     * lives in. The app spells this too, in {@code S3BundleBackend}, and
      * cannot share the constant across the two builds. It is here to
      * keep the bucket grant down to the keys the app writes; a drift
      * between the two shows up as a denied write on the first Check
@@ -109,8 +118,8 @@ public class OttoStack extends Stack {
     private static final String DOCUMENTS_KEY = "documents.json";
 
     /**
-     * The prefix each nflverse feed is stored under as an object of its
-     * own. The app spells it too, in {@code S3FeedObjects}.
+     * The prefix each nflverse and expected-points feed is stored under
+     * as an object of its own. The app spells it too, in {@code S3FeedObjects}.
      */
     private static final String FEEDS_PREFIX = "nflverse/";
 
@@ -157,6 +166,7 @@ public class OttoStack extends Stack {
         LogGroup scheduledLogs = logGroup("ScheduledLogs");
         Function scheduled = appFunction("Scheduled", "otto.aws.ScheduledHandler",
                 SCHEDULED_TIMEOUT, scheduledLogs, environment, scheduledConcurrency());
+        scheduled.addEnvironment("AWS_LAMBDA_JAVA_TOOL_OPTIONS", SCHEDULED_JVM_OPTIONS);
         Alias scheduledLive = alias("ScheduledLive", scheduled);
 
         LogGroup webhookLogs = logGroup("WebhookLogs");

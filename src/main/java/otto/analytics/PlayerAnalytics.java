@@ -2,6 +2,7 @@ package otto.analytics;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -12,6 +13,7 @@ import otto.matchup.MatchupFacts;
 import otto.matchup.MatchupSources;
 import otto.matchup.MatchupSourcesFactory;
 import otto.matchup.Position;
+import otto.matchup.RankedStat;
 import otto.nflverse.FeedId;
 import otto.nflverse.NflverseStore;
 import otto.nflverse.PlayerUsage;
@@ -27,8 +29,8 @@ import otto.nflverse.PlayerUsage;
 @Component
 public class PlayerAnalytics {
 
-    private static final List<FeedId> PRO_FOOTBALL_REFERENCE = List.of(FeedId.SNAP_COUNTS,
-            FeedId.PFR_DEFENSE, FeedId.PFR_PASSING, FeedId.RUSHING_ADVANCED_STATS);
+    private static final List<FeedId> PRO_FOOTBALL_REFERENCE = List.of(FeedId.PFR_DEFENSE,
+            FeedId.PFR_PASSING, FeedId.RUSHING_ADVANCED_STATS);
 
     private final MatchupSourcesFactory sources;
     private final MatchupFacts matchups;
@@ -69,8 +71,9 @@ public class PlayerAnalytics {
         }
 
         /**
-         * Returns everything Otto holds about one player. A kicker or a
-         * defense has every kind of fact unknown.
+         * Returns everything Otto holds about one player. A kicker, a
+         * defense or a player with no position has every kind of fact
+         * unknown.
          *
          * @param playerId the Sleeper player id
          * @param name his full name, as the advice writes it
@@ -85,7 +88,8 @@ public class PlayerAnalytics {
                             .flatMap(provider -> provider.about(subject).stream())
                             .filter(PlayerAnalytics::mayReachAModel)
                             .toList())
-                    .orElseGet(PlayerAnalytics::nothingKept);
+                    .orElseGet(() -> nothingKept(position == null ? "Otto doesn't know his position"
+                            : "Otto keeps analytics only for QB, RB, WR and TE"));
             return new PlayerFacts(playerId, name, facts, now);
         }
 
@@ -97,7 +101,7 @@ public class PlayerAnalytics {
             Optional<String> gsisId = opened.store().playerIds()
                     .flatMap(ids -> ids.gsisFor(playerId));
             if (gsisId.isEmpty()) {
-                return new Subject.Season.NoGames("Otto can't match him to nflverse's player ids");
+                return new Subject.Season.NoGames(MatchupFactProvider.UNMATCHED);
             }
             List<PlayerUsage.Game> games = usage.get().games(gsisId.get());
             return games.isEmpty()
@@ -108,16 +112,19 @@ public class PlayerAnalytics {
         }
     }
 
+    static boolean fromProFootballReference(RankedStat stat) {
+        return !Collections.disjoint(stat.feeds(), PRO_FOOTBALL_REFERENCE);
+    }
+
     private static boolean mayReachAModel(PlayerFact fact) {
         return !(fact instanceof PlayerFact.Known known) || PRO_FOOTBALL_REFERENCE.stream()
                 .map(feed -> NflverseStore.source(List.of(feed)).substring("nflverse:".length()))
                 .noneMatch(known.item().source()::contains);
     }
 
-    private static List<PlayerFact> nothingKept() {
+    private static List<PlayerFact> nothingKept(String reason) {
         return Arrays.stream(PlayerFact.Kind.values())
-                .<PlayerFact>map(kind -> new PlayerFact.Unknown(kind,
-                        "Otto keeps analytics only for QB, RB, WR and TE"))
+                .<PlayerFact>map(kind -> new PlayerFact.Unknown(kind, reason))
                 .toList();
     }
 }
