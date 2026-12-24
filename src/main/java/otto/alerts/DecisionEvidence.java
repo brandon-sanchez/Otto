@@ -28,7 +28,6 @@ import otto.decisions.RosterPlans;
 import otto.decisions.TaxiSquad;
 import otto.directory.DirectoryPlayer;
 import otto.directory.PlayerHealth;
-import otto.format.TelegramHtml;
 import otto.league.LeagueWeek;
 import otto.lineup.Slot;
 import otto.matchup.MatchupFacts;
@@ -72,23 +71,33 @@ final class DecisionEvidence {
     }
 
     /**
+     * What every player decision reads besides the candidate itself.
+     *
+     * @param directory the Player Directory's players, empty when it is
+     *        not stored
+     * @param profiles a player's nflverse profile, by Sleeper id
+     */
+    record Context(LeagueWeek leagueWeek, RosterSnapshot roster,
+            Collection<DirectoryPlayer> directory,
+            Function<String, Optional<Players.Player>> profiles, MatchupFacts.Week matchups,
+            DropRanking drops, Instant now) {
+    }
+
+    /**
      * The evidence for a status change on a player whose slot is not a
      * lineup problem in this Check. A starter his team ruled out still
      * gets his slot filled.
      */
     static LineupEvidence.Draft draft(AlertCandidate transition, Map<String, String> research,
-            PlayerAvailability availability, Absence absence, LeagueWeek leagueWeek,
-            RosterSnapshot roster, Collection<DirectoryPlayer> directory,
-            Function<String, Optional<Players.Player>> profiles, MatchupFacts.Week matchups,
-            DropRanking drops, Instant now) {
-        StatusChange change = statusChange(transition, research, availability, absence,
-                leagueWeek, roster, directory, profiles, matchups, drops, now);
+            PlayerAvailability availability, Absence absence, Context context) {
+        StatusChange change = statusChange(transition, research, availability, absence, context);
+        LeagueWeek leagueWeek = context.leagueWeek();
+        RosterSnapshot roster = context.roster();
         String playerId = transition.playerId();
         if (change.announced() && availability.ruledOut()
                 && roster.starters().contains(playerId)) {
             return withAnnouncedSlotFix(change.builder(), roster.starters().indexOf(playerId),
-                    leagueWeek.week(), change.task(), change.plans(), change.unknowns(),
-                    AvailabilityEvidence.announced(availability));
+                    leagueWeek.week(), change.task(), change.plans(), change.unknowns());
         }
         if (change.to() == PlayerHealth.QUESTIONABLE || change.to() == PlayerHealth.DOUBTFUL) {
             return change.builder().decisionDraft(change.task() + UNCERTAIN_TASK, List.of(),
@@ -107,13 +116,9 @@ final class DecisionEvidence {
      */
     static LineupEvidence.Draft draft(AlertCandidate transition, AlertCandidate legality,
             Map<String, String> research, PlayerAvailability availability, Absence absence,
-            LeagueWeek leagueWeek, RosterSnapshot roster,
-            Collection<DirectoryPlayer> directory,
-            Function<String, Optional<Players.Player>> profiles, MatchupFacts.Week matchups,
-            DropRanking drops, Instant now) {
-        StatusChange change = statusChange(transition, research, availability, absence,
-                leagueWeek, roster, directory, profiles, matchups, drops, now);
-        return withSlotFix(change.builder(), legality, leagueWeek.week(), change.to(),
+            Context context) {
+        StatusChange change = statusChange(transition, research, availability, absence, context);
+        return withSlotFix(change.builder(), legality, context.leagueWeek().week(), change.to(),
                 change.task(), change.plans(), change.unknowns(), change.caveat());
     }
 
@@ -122,8 +127,8 @@ final class DecisionEvidence {
      *
      * @param urgent the fallback text for a change with no slot to fix,
      *        under a headline that already names the player and his status
-     * @param caveat the fallback's lines on a team update Sleeper's later
-     *        designation contradicts, empty when the sources agree
+     * @param caveat the fallback's line on an earlier team statement
+     *        Sleeper's later designation contradicts; empty otherwise
      */
     private record StatusChange(LineupEvidence builder, PlayerHealth to, boolean announced,
             String task, RosterPlans.Plans plans, List<String> unknowns, String urgent,
@@ -132,13 +137,11 @@ final class DecisionEvidence {
 
     private static StatusChange statusChange(AlertCandidate transition,
             Map<String, String> research, PlayerAvailability availability, Absence absence,
-            LeagueWeek leagueWeek, RosterSnapshot roster,
-            Collection<DirectoryPlayer> directory,
-            Function<String, Optional<Players.Player>> profiles, MatchupFacts.Week matchups,
-            DropRanking drops, Instant now) {
-        WeekFacts week = leagueWeek.week();
-        LineupEvidence builder = new LineupEvidence(roster, week, leagueWeek.snapshot().at(), now,
-                matchups);
+            Context context) {
+        LeagueWeek leagueWeek = context.leagueWeek();
+        Instant now = context.now();
+        LineupEvidence builder = new LineupEvidence(context.roster(), leagueWeek.week(),
+                leagueWeek.snapshot().at(), now, context.matchups());
         String playerId = transition.playerId();
         String name = builder.name(playerId);
         PlayerHealth from = PlayerHealth.valueOf(transition.facts().get("from"));
@@ -162,16 +165,18 @@ final class DecisionEvidence {
                 : unknownRecovery(builder, research, name, now));
 
         Planned planned = plans(builder, playerId, absence, reported, absence.forWeeks(),
-                leagueWeek, roster, directory, drops, now);
+                context);
         RosterPlans.Plans plans = planned.plans();
-        addPlanEvidence(builder, planned, playerId, leagueWeek, roster, profiles, now);
+        addPlanEvidence(builder, planned, playerId, context);
         unknowns.addAll(AvailabilityEvidence.add(builder, name, availability, plans,
                 leagueWeek.snapshot().at(), now));
 
-        List<String> caveat = AvailabilityEvidence.disagreement(availability).stream().toList();
+        List<String> caveat = announced
+                ? List.of()
+                : AvailabilityEvidence.disagreement(availability).stream().toList();
         String urgent = announced
-                ? capitalized(AvailabilityEvidence.announced(availability)) + "."
-                : lines("He was %s before.".formatted(wasPhrase(from)), caveat);
+                ? lineupPlace(context.roster(), playerId)
+                : lines("He was %s before.".formatted(RosterPlans.listedAs(from)), caveat);
         String task = "Advise what to do with %s after %s: choose one of rosterPlans."
                 .formatted(name, announced ? "his team's announcement" : "his status change");
         return new StatusChange(builder, to, announced, task, plans, unknowns, urgent, caveat);
@@ -187,13 +192,13 @@ final class DecisionEvidence {
      * @return empty when no decision is open: he can only be kept where
      *         he is and no lineup change touches him
      */
-    static Optional<LineupEvidence.Draft> roleSlip(AlertCandidate slip, LeagueWeek leagueWeek,
-            RosterSnapshot roster, Collection<DirectoryPlayer> directory,
-            Function<String, Optional<Players.Player>> profiles, MatchupFacts.Week matchups,
-            DropRanking drops, Instant now) {
+    static Optional<LineupEvidence.Draft> roleSlip(AlertCandidate slip, Context context) {
+        LeagueWeek leagueWeek = context.leagueWeek();
+        RosterSnapshot roster = context.roster();
+        Instant now = context.now();
         WeekFacts week = leagueWeek.week();
         LineupEvidence builder = new LineupEvidence(roster, week, leagueWeek.snapshot().at(), now,
-                matchups);
+                context.matchups());
         String playerId = slip.playerId();
         String name = builder.name(playerId);
         builder.addPlayer(playerId, "the player whose role may have slipped");
@@ -201,7 +206,7 @@ final class DecisionEvidence {
 
         PlayerHealth health = roster.playerHealth().getOrDefault(playerId, PlayerHealth.ACTIVE);
         Planned planned = plans(builder, playerId, Absence.unreported(health), true, true,
-                leagueWeek, roster, directory, drops, now);
+                context);
         RosterPlans.Plans plans = planned.plans();
 
         int slotIndex = roster.starters().indexOf(playerId);
@@ -212,13 +217,14 @@ final class DecisionEvidence {
         if (onlyHold && moves.isEmpty()) {
             return Optional.empty();
         }
-        addPlanEvidence(builder, planned, playerId, leagueWeek, roster, profiles, now);
+        addPlanEvidence(builder, planned, playerId, context);
 
         String task = "Advise what to do with %s, whose role may have slipped: choose one of "
                 .formatted(name) + "rosterPlans"
                 + (moves.isEmpty() ? "." : ", and say whether to bench him this week for one "
                         + "of legalMoves or keep him in.");
-        boolean dropTempting = mistakenDropPlausible(planned, playerId, roster, week, drops);
+        boolean dropTempting = mistakenDropPlausible(planned, playerId, roster, week,
+                context.drops());
         return Optional.of(builder.decisionDraft(task, moves, true, plans.legal(), List.of(),
                 Optional.empty(), !dropTempting));
     }
@@ -246,9 +252,10 @@ final class DecisionEvidence {
      *        {@link Pickups.Subject} reads it
      */
     private static Planned plans(LineupEvidence builder, String playerId, Absence absence,
-            boolean recoveryReported, boolean replaceable, LeagueWeek leagueWeek,
-            RosterSnapshot roster, Collection<DirectoryPlayer> directory, DropRanking drops,
-            Instant now) {
+            boolean recoveryReported, boolean replaceable, Context context) {
+        LeagueWeek leagueWeek = context.leagueWeek();
+        RosterSnapshot roster = context.roster();
+        Collection<DirectoryPlayer> directory = context.directory();
         WeekFacts week = leagueWeek.week();
         Set<String> rostered = new HashSet<>();
         leagueWeek.rosters().forEach(team -> rostered.addAll(team.players()));
@@ -265,15 +272,15 @@ final class DecisionEvidence {
         replacement.ifPresent(free -> names.put(free.playerId(), free.fullName()));
         Optional<DirectoryPlayer> listed = listed(playerId, directory);
         RosterPlans.Plans plans = RosterPlans.forStatusChange(leagueWeek.league(), roster, week,
-                now, new RosterPlans.DecisionSubject(playerId, absence.health(),
+                context.now(), new RosterPlans.DecisionSubject(playerId, absence.health(),
                         recoveryReported, pickup,
                         listed.flatMap(DirectoryPlayer::yearsInLeague)),
                 id -> names.getOrDefault(id, id));
         boolean redraft = leagueWeek.league().rules().format()
                 .filter(LeagueRules.LeagueFormat.REDRAFT::equals).isPresent();
         boolean protectedStarter = !(redraft && absence.pastFantasyPlayoffs());
-        return new Planned(droppingOnlyTheLeastValuable(plans, playerId, roster, drops, names,
-                week, protectedStarter), replacement, listed);
+        return new Planned(droppingOnlyTheLeastValuable(plans, playerId, roster,
+                context.drops(), names, week, protectedStarter), replacement, listed);
     }
 
     /**
@@ -321,8 +328,9 @@ final class DecisionEvidence {
      * profile and experience.
      */
     private static void addPlanEvidence(LineupEvidence builder, Planned planned, String playerId,
-            LeagueWeek leagueWeek, RosterSnapshot roster,
-            Function<String, Optional<Players.Player>> profiles, Instant now) {
+            Context context) {
+        LeagueWeek leagueWeek = context.leagueWeek();
+        Instant now = context.now();
         RosterPlans.Plans plans = planned.plans();
         plans.legal().stream()
                 .flatMap(plan -> plan.drop().stream())
@@ -335,10 +343,12 @@ final class DecisionEvidence {
         }
         builder.addItem(new EvidenceItem("league", "sleeper:league", Optional.empty(),
                 leagueWeek.snapshot().at(), "the league's format and roster rules",
-                leagueFacts(leagueWeek, roster)));
-        profiles.apply(playerId).map(profile -> profileFacts(profile, now)).ifPresent(facts ->
-                builder.addItem(new EvidenceItem("profile-" + playerId, "nflverse:players",
-                        Optional.empty(), now, "his age and where he was drafted", facts)));
+                leagueFacts(leagueWeek, context.roster())));
+        context.profiles().apply(playerId)
+                .map(profile -> profileFacts(profile, now))
+                .ifPresent(facts -> builder.addItem(new EvidenceItem("profile-" + playerId,
+                        "nflverse:players", Optional.empty(), now,
+                        "his age and where he was drafted", facts)));
         builder.addItem(experience(playerId, planned, leagueWeek));
     }
 
@@ -431,7 +441,7 @@ final class DecisionEvidence {
      */
     private static LineupEvidence.Draft withAnnouncedSlotFix(LineupEvidence builder,
             int slotIndex, WeekFacts week, String task, RosterPlans.Plans plans,
-            List<String> unknowns, String announcement) {
+            List<String> unknowns) {
         Slot slot = week.startingSlots().get(slotIndex);
         Map<String, String> problem = new LinkedHashMap<>();
         problem.put("problem", "his team ruled out a starter Sleeper still lets you start");
@@ -441,20 +451,18 @@ final class DecisionEvidence {
         return builder.decisionDraft(task + " He is in your %s slot, so also advise whether to "
                         .formatted(slot.label()) + "replace him there from legalMoves.", moves,
                 true, plans.legal(), unknowns,
-                Optional.of(TelegramHtml.bold("Replace him in your %s slot".formatted(slot.label()))
-                        + ": " + announcement + ".\n" + builder.bestOption(moves)), false);
+                Optional.of(builder.bestOption(moves)), false);
     }
 
-    private static String wasPhrase(PlayerHealth health) {
-        return health == PlayerHealth.IR ? "on IR" : RosterPlans.designation(health);
+    private static String lineupPlace(RosterSnapshot roster, String playerId) {
+        if (roster.starters().contains(playerId)) {
+            return "He is in your starting lineup.";
+        }
+        return roster.reserve().contains(playerId) ? "He is on your IR." : "He is on your bench.";
     }
 
     private static String lines(String text, List<String> more) {
         return Stream.concat(Stream.of(text), more.stream()).collect(Collectors.joining("\n"));
-    }
-
-    private static String capitalized(String clause) {
-        return Character.toUpperCase(clause.charAt(0)) + clause.substring(1);
     }
 
     private static Optional<String> projection(WeekFacts week, DirectoryPlayer player) {

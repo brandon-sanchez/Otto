@@ -239,9 +239,8 @@ final class LineupEvidence {
             return "No playable bench player fits it.";
         }
         String best = moves.getFirst().start();
-        return "Best bench option: %s, %s.".formatted(TelegramHtml.escape(name(best)),
-                projection(best).map(points -> "projected " + points)
-                        .orElse("with no projection"));
+        return "Best bench option: %s (%s)".formatted(TelegramHtml.escape(name(best)),
+                projection(best).map(points -> "Proj " + points).orElse("no projection"));
     }
 
     static String fillSlot(Slot slot) {

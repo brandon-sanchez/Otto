@@ -95,5 +95,10 @@ class SelfReportServiceTest {
         public void store(String name, byte[] json) {
             documents.put(name, json);
         }
+
+        @Override
+        public void delete(String name) {
+            documents.remove(name);
+        }
     }
 }

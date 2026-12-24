@@ -6,27 +6,13 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import otto.directory.PlayerDirectoryStore;
-import otto.storage.DocumentBackend;
-import otto.storage.JsonStore;
+import otto.harness.FakePlayerDirectory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class AdviceCheckSurnameTest {
 
-    private static final DocumentBackend NOTHING_STORED = new DocumentBackend() {
-        @Override
-        public Optional<byte[]> load(String name) {
-            return Optional.empty();
-        }
-
-        @Override
-        public void store(String name, byte[] json) {
-        }
-    };
-
-    private final AdviceCheck check =
-            new AdviceCheck(new PlayerDirectoryStore(new JsonStore(NOTHING_STORED)));
+    private final AdviceCheck check = new AdviceCheck(FakePlayerDirectory.empty());
 
     private List<String> surnameFailures(String message, String... fullNames) {
         List<BundlePlayer> players = Arrays.stream(fullNames)
