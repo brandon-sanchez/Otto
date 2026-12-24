@@ -64,7 +64,8 @@ class StartSitReasons {
             and say what it means for this week. Add a second fact only when it changes
             how safe the call is, such as a strong reason to start the player who sits.
             When nothing beyond the projection stands out, say so. A value that starts
-            with "unknown" is missing, so never use it as a reason.
+            with "unknown" is missing, such as a game the schedule doesn't list, so never
+            use it as a reason or mention it.
             These examples show how to choose; never use them as facts.
             A clear reason: "Player A is the better start because his share of the carries
             keeps growing."
@@ -78,6 +79,9 @@ class StartSitReasons {
             no blank line, bullet or heading. Each line is one or two short sentences that
             name the "start" player by full name and nobody from another call. Never write a
             confidence label such as High or Medium. Stay under "maxLength" characters.
+            The call is already the answer the user asked for, so open each line with the
+            reason, never with "Start", and bold nothing. Leave projected points out unless
+            the projection is the only thing separating the two players.
             """ + AdvicePrompt.answerShape(AdvicePrompt.Naming.LISTED_BY_FULL_NAME);
 
     private final PlayerAnalytics analytics;
