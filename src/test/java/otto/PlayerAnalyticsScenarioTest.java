@@ -28,6 +28,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.InstanceOfAssertFactories.STRING;
 
 class PlayerAnalyticsScenarioTest extends WireSeamTest {
 
@@ -127,7 +128,8 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
     void aWeekHisSnapShareLeavesOutIsNamed() {
         ravensSeasonPublished();
         nflverse.stubFor(get(urlEqualTo(NflverseStubs.SNAPS_2026_PATH)).willReturn(aResponse()
-                .withBody(withoutRows("nflverse/snap-counts-likely.csv", "2026_05_BAL_HOU"))));
+                .withBody(withoutFixtureRows("nflverse/snap-counts-likely.csv",
+                        "2026_05_BAL_HOU"))));
         download();
 
         List<EvidenceItem> likely = evidence(LIKELY, "Isaiah Likely", "TE");
@@ -144,7 +146,7 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
     void aWeekHisTargetShareLeavesOutIsNamed() {
         ravensSeasonPublished();
         nflverse.stubFor(get(urlEqualTo(NflverseStubs.STATS_2026_PATH)).willReturn(aResponse()
-                .withBody(withoutRows("nflverse/stats-player-week-likely.csv",
+                .withBody(withoutFixtureRows("nflverse/stats-player-week-likely.csv",
                         "2026,5,REG,BAL"))));
         download();
 
@@ -314,11 +316,15 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
     void aRunnersCarriesNameTheirOwnWeeksWhenThePlayByPlayIsBehind() {
         ravensSeasonPublished();
         nflverse.stubFor(get(urlEqualTo(NflverseStubs.PBP_2026_PATH)).willReturn(aResponse()
-                .withBody(withoutRows("nflverse/play-by-play-likely.csv", "2026_05_"))));
+                .withBody(withoutFixtureRows("nflverse/play-by-play-likely.csv", "2026_05_"))));
         download();
 
-        assertThat(facts(evidence(HENRY, "Derrick Henry", "RB"), "usage-season-3198"))
-                .containsEntry("carries", "82 of his team's 115 in weeks 1 to 5 of 2026")
+        List<EvidenceItem> henry = evidence(HENRY, "Derrick Henry", "RB");
+
+        assertThat(facts(henry, "carries-3198"))
+                .containsEntry("carries", "82 of his team's 115")
+                .containsEntry("weeks", "weeks 1 to 5 of 2026");
+        assertThat(facts(henry, "usage-season-3198"))
                 .containsEntry("weeks", "weeks 1 to 4 of 2026");
     }
 
@@ -360,6 +366,151 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
         assertThat(henry).filteredOn(item -> item.id().equals("usage-trend-3198"))
                 .extracting(EvidenceItem::source)
                 .containsExactly("nflverse:stats_player");
+    }
+
+    @Test
+    void aTrendNamesOnlyTheWeeksItCounted() {
+        ravensSeasonPublished();
+        statsWithoutRavensWeek(5);
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "usage-trend-8150"))
+                .containsEntry("targetShare",
+                        "18% in week 4, about the same as 16% in weeks 1 to 2");
+    }
+
+    @Test
+    void aTrendNamesAWeekMissingFromTheMiddleOfAStretch() {
+        ravensSeasonPublished();
+        statsWithoutRavensWeek(2);
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "usage-trend-8150"))
+                .extractingByKey("targetShare", STRING)
+                .contains("in week 5, ")
+                .endsWith(" in weeks 1 to 4 (without week 2)");
+    }
+
+    @Test
+    void aTrendWithTooFewStoredGamesDoesNotSayHeHasNotPlayed() {
+        ravensSeasonPublished();
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.STATS_2026_PATH)).willReturn(aResponse()
+                .withBody(withoutRows(withoutRows(withoutRows(
+                        Fixtures.read("nflverse/stats-player-week-likely.csv"),
+                        "2026,2,REG,BAL"), "2026,4,REG,BAL"), "2026,5,REG,BAL"))));
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "unknown-8150"))
+                .containsEntry("usageTrend", "unknown: Otto has targets and carries stored for "
+                        + "fewer than two of his games this season");
+    }
+
+    @Test
+    void aWeekASourceMissesInTheMiddleOfTheSeasonIsNamed() {
+        ravensSeasonPublished();
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.PBP_2026_PATH)).willReturn(aResponse()
+                .withBody(withoutFixtureRows("nflverse/play-by-play-likely.csv", "2026_04_"))));
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.EXPECTED_POINTS_2026_PATH))
+                .willReturn(aResponse().withBody(
+                        withoutFixtureRows("nflverse/ep-weekly-likely.csv", "2026_04_"))));
+        download();
+
+        List<EvidenceItem> likely = evidence(LIKELY, "Isaiah Likely", "TE");
+
+        assertThat(List.of("usage-season-8150", "expected-points-8150", "first-reads-8150"))
+                .allSatisfy(id -> assertThat(facts(likely, id))
+                        .containsEntry("weeks", "weeks 1 to 5 of 2026 (without week 4)"));
+        assertThat(facts(likely, "unknown-8150"))
+                .containsEntry("goalLineAndDownfieldWeeksLeftOut",
+                        "unknown: Otto has no play-by-play for him in week 4")
+                .containsEntry("expectedPointsWeeksLeftOut",
+                        "unknown: Otto has no expected fantasy points for him in week 4")
+                .containsEntry("firstReadWeeksLeftOut",
+                        "unknown: Otto has no first-read charting for him in week 4");
+    }
+
+    @Test
+    void aQuarterbacksMissingCarriesAreAGap() {
+        ravensSeasonPublished();
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.STATS_2026_PATH)).willReturn(aResponse()
+                .withBody(withoutFixtureRows("nflverse/stats-player-week-likely.csv",
+                        ",REG,BAL"))));
+        download();
+
+        assertThat(facts(evidence("4881", "Lamar Jackson", "QB"), "unknown-4881"))
+                .containsEntry("carries", "unknown: Otto has no carries stored for his games");
+    }
+
+    @Test
+    void aWeekAQuarterbacksCarriesLeaveOutIsNamed() {
+        ravensSeasonPublished();
+        statsWithoutRavensWeek(2);
+        download();
+
+        List<EvidenceItem> jackson = evidence("4881", "Lamar Jackson", "QB");
+
+        assertThat(facts(jackson, "carries-4881"))
+                .containsEntry("weeks", "weeks 1 to 5 of 2026 (without week 2)");
+        assertThat(facts(jackson, "unknown-4881")).containsEntry("carryWeeksLeftOut",
+                "unknown: Otto has no carries for him in week 2");
+    }
+
+    @Test
+    void aQuarterbacksCarriesOutlastAMissingPlayByPlay() {
+        ravensSeasonPublished();
+        feedDown(NflverseStubs.PBP_RELEASE_PATH);
+        download();
+
+        assertThat(facts(evidence("4881", "Lamar Jackson", "QB"), "carries-4881"))
+                .containsEntry("carries", "30 of his team's 115");
+    }
+
+    @Test
+    void aPlayerWhoMatchedHisChancesDidNotOutscoreThem() {
+        ravensSeasonPublished();
+        download();
+
+        assertThat(facts(evidence("5012", "Mark Andrews", "TE"), "expected-points-5012"))
+                .containsEntry("scoredPerGame", "0.0")
+                .containsEntry("chancesWereWorthPerGame", "0.0")
+                .containsEntry("difference",
+                        "he has scored about as much as his chances were worth");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            PBP | Otto has no play-by-play stored for his games
+            FTN | Otto has no FTN charting stored for his games
+            """)
+    void missingFirstReadsNameTheSourceThatIsMissing(String down, String reason) {
+        ravensSeasonPublished();
+        feedDown(down.equals("PBP") ? NflverseStubs.PBP_RELEASE_PATH
+                : NflverseStubs.FTN_RELEASE_PATH);
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "unknown-8150"))
+                .containsEntry("ftnCharting", "unknown: " + reason);
+    }
+
+    @Test
+    void lastSeasonsWorkIsNotCalledThisSeasons() {
+        ravensSeasonPublished();
+        NflverseStubs.beforeAnyGameIsPlayed(nflverse);
+        Map.of(NflverseStubs.STATS_2025_PATH, "nflverse/stats-player-week-likely.csv",
+                NflverseStubs.PBP_2025_PATH, "nflverse/play-by-play-likely.csv")
+                .forEach((path, fixture) -> nflverse.stubFor(get(urlEqualTo(path)).willReturn(
+                        aResponse().withBody(Fixtures.read(fixture).replace("2026", "2025")))));
+        download();
+
+        List<EvidenceItem> likely = evidence(LIKELY, "Isaiah Likely", "TE");
+
+        assertThat(likely).filteredOn(item -> item.id().equals("usage-season-8150"))
+                .singleElement()
+                .satisfies(item -> assertThat(item.scoringBasis())
+                        .isEqualTo("his work near the goal line and downfield last season"));
+        assertThat(facts(likely, "unknown-8150")).containsEntry("usageTrend",
+                "unknown: Otto has targets and carries stored for fewer than two of his games "
+                        + "this season");
     }
 
     @Test
@@ -490,8 +641,18 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
                 .willReturn(aResponse().withBody(zipped.toByteArray())));
     }
 
-    private static String withoutRows(String fixture, String text) {
-        return Fixtures.read(fixture).lines()
+    private void statsWithoutRavensWeek(int week) {
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.STATS_2026_PATH)).willReturn(aResponse()
+                .withBody(withoutFixtureRows("nflverse/stats-player-week-likely.csv",
+                        "2026,%d,REG,BAL".formatted(week)))));
+    }
+
+    private static String withoutFixtureRows(String fixture, String text) {
+        return withoutRows(Fixtures.read(fixture), text);
+    }
+
+    private static String withoutRows(String csv, String text) {
+        return csv.lines()
                 .filter(line -> !line.contains(text))
                 .collect(Collectors.joining("\n", "", "\n"));
     }

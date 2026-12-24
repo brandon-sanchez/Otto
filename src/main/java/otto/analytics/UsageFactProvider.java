@@ -1,12 +1,12 @@
 package otto.analytics;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.ToIntFunction;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
@@ -29,6 +29,8 @@ final class UsageFactProvider implements FactProvider {
 
     private static final double MIN_Z_SCORE = 2.0;
 
+    private static final String NO_PLAY_BY_PLAY = "Otto has no play-by-play stored for his games";
+
     @Override
     public List<PlayerFact> about(Subject subject) {
         return switch (subject.season()) {
@@ -42,24 +44,24 @@ final class UsageFactProvider implements FactProvider {
                     .toList();
             case Subject.Season.Played played -> {
                 UsageTotals totals = UsageTotals.of(played.games());
-                yield Stream.of(work(subject, played, totals), trend(subject, played),
-                                expectedPoints(subject, played, totals),
-                                firstReads(subject, played, totals))
+                yield Stream.of(looks(subject, played, totals), carries(subject, played, totals),
+                                trend(subject, played), expectedPoints(subject, played, totals),
+                                firstReads(subject, played, totals),
+                                weeksLeftOut(subject, totals))
                         .flatMap(List::stream)
                         .toList();
             }
         };
     }
 
-    private static List<PlayerFact> work(Subject subject, Subject.Season.Played played,
+    private static List<PlayerFact> looks(Subject subject, Subject.Season.Played played,
             UsageTotals totals) {
         UsageTotals.Looks looks = totals.looks().value();
         if (looks == null) {
             return List.of(new PlayerFact.Unknown(PlayerFact.Kind.USAGE,
-                    "goalLineAndDownfieldWork", "Otto has no play-by-play stored for his games"));
+                    "goalLineAndDownfieldWork", NO_PLAY_BY_PLAY));
         }
         Map<String, String> facts = new LinkedHashMap<>();
-        List<FeedId> feeds = new ArrayList<>(List.of(FeedId.PLAY_BY_PLAY));
         if (catches(subject)) {
             facts.put("redZoneTargets", String.valueOf(looks.redZoneTargets()));
             facts.put("endZoneTargets", String.valueOf(looks.endZoneTargets()));
@@ -67,71 +69,73 @@ final class UsageFactProvider implements FactProvider {
         }
         if (runs(subject)) {
             facts.put("redZoneCarries", String.valueOf(looks.redZoneCarries()));
-            UsageTotals.Volume volume = totals.volume().value();
-            if (volume != null) {
-                facts.put("carries", "%d of his team's %d in %s".formatted(volume.carries(),
-                        volume.teamCarries(), weeks(played, totals.volume().counted())));
-                feeds.add(FeedId.WEEKLY_STATS);
-            }
         }
-        facts.put("weeks", weeks(played, totals.looks().counted()));
-        return List.of(known(PlayerFact.Kind.USAGE, "usage-season", subject, feeds,
-                "his work near the goal line and downfield this season", facts));
+        facts.put("weeks", weeks(played, totals.looks()));
+        return List.of(known(PlayerFact.Kind.USAGE, "usage-season", subject,
+                List.of(FeedId.PLAY_BY_PLAY),
+                "his work near the goal line and downfield " + season(played), facts));
+    }
+
+    private static List<PlayerFact> carries(Subject subject, Subject.Season.Played played,
+            UsageTotals totals) {
+        if (!runs(subject)) {
+            return List.of();
+        }
+        UsageTotals.Volume volume = totals.volume().value();
+        return List.of(volume == null
+                ? new PlayerFact.Unknown(PlayerFact.Kind.USAGE, "carries",
+                        "Otto has no carries stored for his games")
+                : known(PlayerFact.Kind.USAGE, "carries", subject, List.of(FeedId.WEEKLY_STATS),
+                        "how much of his team's running he did " + season(played),
+                        Map.of("carries", "%d of his team's %d".formatted(volume.carries(),
+                                        volume.teamCarries()),
+                                "weeks", weeks(played, totals.volume()))));
     }
 
     private static List<PlayerFact> trend(Subject subject, Subject.Season.Played played) {
         if (!catches(subject)) {
             return List.of();
         }
-        List<PlayerUsage.Game> games = played.games();
-        if (played.priorSeasonFinal() || games.size() < 2) {
+        List<PlayerUsage.Game> games = played.priorSeasonFinal() ? List.of()
+                : played.games().stream().filter(game -> game.volume() != null).toList();
+        if (games.size() < 2) {
             return List.of(new PlayerFact.Unknown(PlayerFact.Kind.TREND,
-                    "he has played fewer than two games this season"));
+                    "Otto has targets and carries stored for fewer than two of his games "
+                            + "this season"));
         }
-        int split = games.size() - latestGameCount(games.size());
-        Move move = new Move(Stretch.of(games.subList(split, games.size())),
-                Stretch.of(games.subList(0, split)));
+        int firstLatestWeek = games.get(games.size() - latestGameCount(games.size())).week();
+        Map<Boolean, List<PlayerUsage.Game>> gamesByLatest = played.games().stream()
+                .collect(Collectors.partitioningBy(game -> game.week() >= firstLatestWeek));
+        Move move = new Move(UsageTotals.of(gamesByLatest.get(true)).volume(),
+                UsageTotals.of(gamesByLatest.get(false)).volume());
 
         Map<String, String> facts = new LinkedHashMap<>();
-        move.ofShare(UsageTotals.Volume::targets, UsageTotals.Volume::teamTargets)
-                .ifPresent(words -> facts.put("targetShare", words));
+        facts.put("targetShare", move.ofShare(UsageTotals.Volume::targets,
+                UsageTotals.Volume::teamTargets));
         if (subject.position() == Position.RB) {
-            move.ofShare(UsageTotals.Volume::carries, UsageTotals.Volume::teamCarries)
-                    .ifPresent(words -> facts.put("carryShare", words));
+            facts.put("carryShare", move.ofShare(UsageTotals.Volume::carries,
+                    UsageTotals.Volume::teamCarries));
         }
-        return List.of(facts.isEmpty()
-                ? new PlayerFact.Unknown(PlayerFact.Kind.TREND,
-                        "no stored source holds his role in both his latest and earlier games")
-                : known(PlayerFact.Kind.TREND, "usage-trend", subject,
-                        List.of(FeedId.WEEKLY_STATS),
-                        "whether his role is growing or shrinking", facts));
+        return List.of(known(PlayerFact.Kind.TREND, "usage-trend", subject,
+                List.of(FeedId.WEEKLY_STATS), "whether his role is growing or shrinking", facts));
     }
 
     private static int latestGameCount(int played) {
         return Math.min(MAX_LATEST_GAMES, played / 2);
     }
 
-    private record Stretch(String weeks, UsageTotals totals) {
+    private record Move(UsageTotals.Part<UsageTotals.Volume> latest,
+            UsageTotals.Part<UsageTotals.Volume> before) {
 
-        static Stretch of(List<PlayerUsage.Game> games) {
-            return new Stretch(span(games), UsageTotals.of(games));
-        }
-    }
-
-    private record Move(Stretch latest, Stretch before) {
-
-        Optional<String> ofShare(ToIntFunction<UsageTotals.Volume> his,
+        String ofShare(ToIntFunction<UsageTotals.Volume> his,
                 ToIntFunction<UsageTotals.Volume> teams) {
-            return Share.of(latest.totals(), his, teams).flatMap(now ->
-                    Share.of(before.totals(), his, teams).map(then -> words(now, then)));
-        }
-
-        private String words(Share now, Share then) {
+            Share now = Share.of(latest.value(), his, teams);
+            Share then = Share.of(before.value(), his, teams);
             boolean moved = now.isFarFrom(then);
             String direction = !moved ? "about the same as"
                     : now.value() > then.value() ? "up from" : "down from";
             String words = "%s in %s, %s %s in %s".formatted(RankWords.percent(now.value()),
-                    latest.weeks(), direction, RankWords.percent(then.value()), before.weeks());
+                    span(latest), direction, RankWords.percent(then.value()), span(before));
             return moved && !now.differsBeyondLuck(then)
                     ? words + ", but it's too early to tell if his role changed"
                     : words;
@@ -140,11 +144,9 @@ final class UsageFactProvider implements FactProvider {
 
     private record Share(int his, int teams) {
 
-        static Optional<Share> of(UsageTotals totals, ToIntFunction<UsageTotals.Volume> his,
+        static Share of(UsageTotals.Volume volume, ToIntFunction<UsageTotals.Volume> his,
                 ToIntFunction<UsageTotals.Volume> teams) {
-            return Optional.ofNullable(totals.volume().value())
-                    .map(volume -> new Share(his.applyAsInt(volume), teams.applyAsInt(volume)))
-                    .filter(share -> share.teams() > 0);
+            return new Share(his.applyAsInt(volume), teams.applyAsInt(volume));
         }
 
         double value() {
@@ -176,17 +178,19 @@ final class UsageFactProvider implements FactProvider {
                     "Otto has no expected fantasy points stored for his games"));
         }
         int games = part.counted().size();
-        double scored = part.value().points() / games;
-        double worth = part.value().expectedPoints() / games;
+        String scored = decimal(part.value().points() / games);
+        String worth = decimal(part.value().expectedPoints() / games);
+        String comparison = scored.equals(worth) ? "about as much as"
+                : part.value().points() > part.value().expectedPoints() ? "more than" : "less than";
         return List.of(known(PlayerFact.Kind.EXPECTED_POINTS, "expected-points", subject,
                 List.of(FeedId.EXPECTED_POINTS),
                 "what he scored against what his chances were worth on average, in full PPR and "
                         + "not the league's scoring",
-                Map.of("scoredPerGame", decimal(scored),
-                        "chancesWereWorthPerGame", decimal(worth),
-                        "difference", "he has scored %s than his chances were worth".formatted(
-                                scored >= worth ? "more" : "less"),
-                        "weeks", weeks(played, part.counted()))));
+                Map.of("scoredPerGame", scored,
+                        "chancesWereWorthPerGame", worth,
+                        "difference",
+                        "he has scored %s his chances were worth".formatted(comparison),
+                        "weeks", weeks(played, part))));
     }
 
     private static List<PlayerFact> firstReads(Subject subject, Subject.Season.Played played,
@@ -197,12 +201,41 @@ final class UsageFactProvider implements FactProvider {
         UsageTotals.Part<Integer> reads = totals.firstReads();
         return List.of(reads.value() == null
                 ? new PlayerFact.Unknown(PlayerFact.Kind.FTN_CHARTING,
-                        "FTN has not charted his games")
+                        totals.looks().value() == null ? NO_PLAY_BY_PLAY
+                                : "Otto has no FTN charting stored for his games")
                 : known(PlayerFact.Kind.FTN_CHARTING, "first-reads", subject,
                         List.of(FeedId.FTN_CHARTING, FeedId.PLAY_BY_PLAY),
                         "how often he was the first receiver his quarterback looked for",
                         Map.of("firstReadTargets", String.valueOf(reads.value()),
-                                "weeks", weeks(played, reads.counted()))));
+                                "weeks", weeks(played, reads))));
+    }
+
+    private static List<PlayerFact> weeksLeftOut(Subject subject, UsageTotals totals) {
+        Stream<Optional<PlayerFact>> everyPosition = Stream.of(
+                weeksLeftOut(PlayerFact.Kind.USAGE, "goalLineAndDownfieldWeeksLeftOut",
+                        "play-by-play", totals.looks()),
+                weeksLeftOut(PlayerFact.Kind.EXPECTED_POINTS, "expectedPointsWeeksLeftOut",
+                        "expected fantasy points", totals.expected()));
+        Stream<Optional<PlayerFact>> byPosition = catches(subject)
+                ? Stream.of(
+                        weeksLeftOut(PlayerFact.Kind.USAGE, "snapShareWeeksLeftOut",
+                                "snap counts", totals.snaps()),
+                        weeksLeftOut(PlayerFact.Kind.USAGE, "targetAndCarryShareWeeksLeftOut",
+                                "targets or carries", totals.volume()),
+                        weeksLeftOut(PlayerFact.Kind.FTN_CHARTING, "firstReadWeeksLeftOut",
+                                "first-read charting", totals.firstReads()))
+                : Stream.of(weeksLeftOut(PlayerFact.Kind.USAGE, "carryWeeksLeftOut", "carries",
+                        totals.volume()));
+        return Stream.concat(everyPosition, byPosition).flatMap(Optional::stream).toList();
+    }
+
+    private static Optional<PlayerFact> weeksLeftOut(PlayerFact.Kind kind, String gapName,
+            String what, UsageTotals.Part<?> part) {
+        if (part.counted().isEmpty() || part.missing().isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new PlayerFact.Unknown(kind, gapName,
+                "Otto has no %s for him in %s".formatted(what, listed(part.missing()))));
     }
 
     private static PlayerFact.Known known(PlayerFact.Kind kind, String fact, Subject subject,
@@ -222,14 +255,33 @@ final class UsageFactProvider implements FactProvider {
         return subject.position() == Position.RB || subject.position() == Position.QB;
     }
 
-    private static String weeks(Subject.Season.Played played, List<Integer> counted) {
-        return RankWords.weeks(new Ranking.Weeks(played.year(), played.priorSeasonFinal(),
-                counted.getFirst(), counted.getLast()));
+    private static String season(Subject.Season.Played played) {
+        return played.priorSeasonFinal() ? "last season" : "this season";
     }
 
-    private static String span(List<PlayerUsage.Game> games) {
-        return games.size() == 1 ? "week " + games.getFirst().week()
-                : "weeks %d to %d".formatted(games.getFirst().week(), games.getLast().week());
+    private static String weeks(Subject.Season.Played played, UsageTotals.Part<?> part) {
+        return RankWords.weeks(new Ranking.Weeks(played.year(), played.priorSeasonFinal(),
+                part.counted().getFirst(), part.counted().getLast())) + without(part);
+    }
+
+    private static String span(UsageTotals.Part<?> part) {
+        int first = part.counted().getFirst();
+        int last = part.counted().getLast();
+        return (first == last ? "week " + first : "weeks %d to %d".formatted(first, last))
+                + without(part);
+    }
+
+    private static String without(UsageTotals.Part<?> part) {
+        List<Integer> inside = part.missing().stream()
+                .filter(week -> week > part.counted().getFirst()
+                        && week < part.counted().getLast())
+                .toList();
+        return inside.isEmpty() ? "" : " (without %s)".formatted(listed(inside));
+    }
+
+    private static String listed(List<Integer> weeks) {
+        return (weeks.size() == 1 ? "week " : "weeks ")
+                + weeks.stream().map(String::valueOf).collect(Collectors.joining(", "));
     }
 
     private static String decimal(double value) {
