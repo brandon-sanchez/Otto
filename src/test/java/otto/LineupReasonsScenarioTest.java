@@ -39,6 +39,9 @@ class LineupReasonsScenarioTest extends WireSeamTest {
     private static final String CARRIES_FELL = "Josh Jacobs is the safer start because James "
             + "Cook's share of the carries fell to 33% in week 3 from 73% before that.";
 
+    private static final String MORE_CATCHES = "Dallas Goedert has the better projection, and "
+            + "that's all there is to go on.";
+
     private static final String REASONS_REQUEST = "Explain each start";
 
     @Autowired
@@ -61,6 +64,15 @@ class LineupReasonsScenarioTest extends WireSeamTest {
         SleeperStubs.stubJson(sleeper, SleeperStubs.PROJECTIONS_PATH,
                 "sleeper/projections-edge.json", "projections-v1");
         NflverseStubs.jamesCooksRoleSlips(nflverse);
+    }
+
+    private void goedertAlsoProjectsAboveKelce() throws IOException {
+        // Six catches put Dallas Goedert at 13.0, over Travis Kelce at 11.0.
+        ObjectNode projections = (ObjectNode) OttoJson.MAPPER.readTree(getClass()
+                .getResourceAsStream("/fixtures/sleeper/projections-edge.json"));
+        projections.putObject("6813").put("rec", 6).put("rec_yd", 40);
+        sleeper.stubFor(get(urlEqualTo(SleeperStubs.PROJECTIONS_PATH))
+                .willReturn(okJson(projections.toString())));
     }
 
     private void askForTheLineup(String... replies) {
@@ -116,20 +128,26 @@ class LineupReasonsScenarioTest extends WireSeamTest {
     @Test
     void eachReasonSitsUnderItsOwnSwap() throws IOException {
         cooksCarriesFallAway();
-        // Six catches put Dallas Goedert at 13.0, over Travis Kelce at 11.0.
-        ObjectNode projections = (ObjectNode) OttoJson.MAPPER.readTree(getClass()
-                .getResourceAsStream("/fixtures/sleeper/projections-edge.json"));
-        projections.putObject("6813").put("rec", 6).put("rec_yd", 40);
-        sleeper.stubFor(get(urlEqualTo(SleeperStubs.PROJECTIONS_PATH))
-                .willReturn(okJson(projections.toString())));
-        String moreCatches = "Dallas Goedert has the better projection, and that's all there is "
-                + "to go on.";
+        goedertAlsoProjectsAboveKelce();
 
-        askForTheLineup(reasons(moreCatches + "\n" + CARRIES_FELL),
-                reasons(CARRIES_FELL + "\n" + moreCatches));
+        askForTheLineup(reasons(MORE_CATCHES + "\n" + CARRIES_FELL),
+                reasons(CARRIES_FELL + "\n" + MORE_CATCHES));
 
         theUserReads(SWAP + "\\n" + CARRIES_FELL,
-                "⬆️ Start <b>Dallas Goedert</b> over Travis Kelce, +2.0 points\\n" + moreCatches);
+                "⬆️ Start <b>Dallas Goedert</b> over Travis Kelce, +2.0 points\\n" + MORE_CATCHES);
+    }
+
+    @Test
+    void aReasonThatWouldShowOnTwoLinesNeverLandsUnderAnotherSwap() throws IOException {
+        cooksCarriesFallAway();
+        goedertAlsoProjectsAboveKelce();
+
+        askForTheLineup(reasons("Josh Jacobs is the safer start.<br>James Cook is losing "
+                        + "carries.\n" + MORE_CATCHES),
+                reasons(CARRIES_FELL + "\n" + MORE_CATCHES));
+
+        theUserReads(SWAP + "\\n" + CARRIES_FELL,
+                "⬆️ Start <b>Dallas Goedert</b> over Travis Kelce, +2.0 points\\n" + MORE_CATCHES);
     }
 
     @Test

@@ -25,6 +25,7 @@ import otto.advice.EvidenceItem;
 import otto.advice.FriendVoice;
 import otto.advice.RankConvention;
 import otto.analytics.PlayerAnalytics;
+import otto.format.TelegramHtml;
 import otto.lineup.ProjectionTable;
 import otto.records.Candidate;
 import otto.records.Outcome;
@@ -184,6 +185,6 @@ class StartSitReasons {
     }
 
     private static List<String> lines(String message) {
-        return message.lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
+        return TelegramHtml.normalize(message).lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
     }
 }
