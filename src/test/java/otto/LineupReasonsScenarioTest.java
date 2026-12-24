@@ -5,6 +5,8 @@ import java.util.List;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import otto.check.CheckRunner;
@@ -42,6 +44,11 @@ class LineupReasonsScenarioTest extends WireSeamTest {
     private static final String MORE_CATCHES = "Dallas Goedert has the better projection, and "
             + "that's all there is to go on.";
 
+    private static final String GOEDERT_SWAP =
+            "⬆️ Start <b>Dallas Goedert</b> over Travis Kelce, +2.0 points";
+
+    private static final String DALLAS_GOEDERT = "6813";
+
     private static final String REASONS_REQUEST = "Explain each start";
 
     @Autowired
@@ -67,10 +74,9 @@ class LineupReasonsScenarioTest extends WireSeamTest {
     }
 
     private void goedertAlsoProjectsAboveKelce() throws IOException {
-        // Six catches put Dallas Goedert at 13.0, over Travis Kelce at 11.0.
         ObjectNode projections = (ObjectNode) OttoJson.MAPPER.readTree(getClass()
                 .getResourceAsStream("/fixtures/sleeper/projections-edge.json"));
-        projections.putObject("6813").put("rec", 6).put("rec_yd", 40);
+        projections.putObject(DALLAS_GOEDERT).put("rec", 6).put("rec_yd", 40);
         sleeper.stubFor(get(urlEqualTo(SleeperStubs.PROJECTIONS_PATH))
                 .willReturn(okJson(projections.toString())));
     }
@@ -134,7 +140,7 @@ class LineupReasonsScenarioTest extends WireSeamTest {
                 reasons(CARRIES_FELL + "\n" + MORE_CATCHES));
 
         theUserReads(SWAP + "\\n" + CARRIES_FELL,
-                "⬆️ Start <b>Dallas Goedert</b> over Travis Kelce, +2.0 points\\n" + MORE_CATCHES);
+                GOEDERT_SWAP + "\\n" + MORE_CATCHES);
     }
 
     @Test
@@ -147,7 +153,7 @@ class LineupReasonsScenarioTest extends WireSeamTest {
                 reasons(CARRIES_FELL + "\n" + MORE_CATCHES));
 
         theUserReads(SWAP + "\\n" + CARRIES_FELL,
-                "⬆️ Start <b>Dallas Goedert</b> over Travis Kelce, +2.0 points\\n" + MORE_CATCHES);
+                GOEDERT_SWAP + "\\n" + MORE_CATCHES);
     }
 
     @Test
@@ -163,6 +169,42 @@ class LineupReasonsScenarioTest extends WireSeamTest {
                 .withRequestBody(containing("88%")));
         assertThat(records()).singleElement().satisfies(record ->
                 assertThat(record.outcome()).isInstanceOf(Outcome.Withheld.class));
+    }
+
+    @Test
+    void reasonsInTheWrongOrderAreSentBackEvenWhenEachNamesBothStarters() throws IOException {
+        cooksCarriesFallAway();
+        goedertAlsoProjectsAboveKelce();
+
+        askForTheLineup(reasons("Unlike Josh Jacobs, Dallas Goedert only has the projection.\n"
+                        + "Unlike Dallas Goedert, Josh Jacobs is gaining on James Cook."),
+                reasons(CARRIES_FELL + "\n" + MORE_CATCHES));
+
+        theUserReads(SWAP + "\\n" + CARRIES_FELL, GOEDERT_SWAP + "\\n" + MORE_CATCHES);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "Josh Jacobs should sit this week, so start James Cook instead.",
+        "James Cook gets more work than Josh Jacobs, so I'd be starting Cook.",
+        "⬆️ Start <b>James Cook</b> over Josh Jacobs, +3.5 points"})
+    void aReasonThatTellsTheUserToStartTheOtherPlayerIsLeftOut(String reversed) {
+        cooksCarriesFallAway();
+
+        askForTheLineup(reasons(reversed));
+
+        theUserReads(SWAP + "\\nProjected <b>145.0 → 148.5</b>");
+    }
+
+    @Test
+    void formattingAroundTwoReasonsStaysOffTheSwapBetweenThem() throws IOException {
+        cooksCarriesFallAway();
+        goedertAlsoProjectsAboveKelce();
+
+        askForTheLineup(reasons("<b>" + CARRIES_FELL + "\n" + MORE_CATCHES + "</b>"));
+
+        theUserReads(SWAP + "\\n<b>" + CARRIES_FELL + "</b>\\n\\n" + GOEDERT_SWAP + "\\n"
+                + MORE_CATCHES + "\\n\\nProjected");
     }
 
     @Test

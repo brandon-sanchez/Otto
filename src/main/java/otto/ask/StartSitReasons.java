@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -45,12 +46,14 @@ class StartSitReasons {
 
     private static final String START = "start";
 
+    private static final String SIT = "sit";
+
     private static final String INSTRUCTIONS = AdvicePrompt.preamble("about whom to start",
             AdvicePrompt.Naming.LISTED_BY_FULL_NAME) + """
 
             Code has already made each call in the "call-" items, and the user reads the
             call and its projected points right above your reason. Never change a call,
-            add one or repeat it.
+            add one, repeat it or argue against it.
 
             Explain each call with the one fact that best separates the two players, such
             as a growing role, a bigger share of his team's work or a much easier matchup,
@@ -69,8 +72,8 @@ class StartSitReasons {
             """ + RankConvention.ADVICE_RULES + FriendVoice.RULE + """
             Lay the message out as one line for each call, in the order of the calls, with
             no blank line, bullet or heading. Each line is one or two short sentences that
-            name the "start" player by full name. Never write a confidence label such as
-            High or Medium. Stay under "maxLength" characters.
+            name the "start" player by full name and nobody from another call. Never write a
+            confidence label such as High or Medium. Stay under "maxLength" characters.
             """ + AdvicePrompt.answerShape(AdvicePrompt.Naming.LISTED_BY_FULL_NAME);
 
     private final PlayerAnalytics analytics;
@@ -141,7 +144,7 @@ class StartSitReasons {
         for (Call call : calls) {
             evidence.add(new EvidenceItem(CALL_PREFIX + (evidence.size() + 1), "otto:lineup",
                     Optional.empty(), now, "projected points in league scoring",
-                    Map.of(START, call.start().name(), "sit", call.sit().name(),
+                    Map.of(START, call.start().name(), SIT, call.sit().name(),
                             "projectedGain", call.signedGain())));
             for (Player player : List.of(call.start(), call.sit())) {
                 players.add(new BundlePlayer(player.playerId(), player.name(),
@@ -165,26 +168,49 @@ class StartSitReasons {
     }
 
     private static List<String> misplacedLines(EvidenceBundle bundle, String message) {
-        List<String> starters = bundle.evidence().stream()
+        List<Map<String, String>> calls = bundle.evidence().stream()
                 .filter(item -> item.id().startsWith(CALL_PREFIX))
-                .map(item -> item.facts().get(START))
+                .map(EvidenceItem::facts)
                 .toList();
         List<String> lines = lines(message);
-        if (lines.size() != starters.size()) {
+        if (lines.size() != calls.size()) {
             return List.of("Write exactly %d line%s, one for each call; the message has %d."
-                    .formatted(starters.size(), starters.size() == 1 ? "" : "s", lines.size()));
+                    .formatted(calls.size(), calls.size() == 1 ? "" : "s", lines.size()));
         }
-        List<String> failures = new ArrayList<>();
-        for (int index = 0; index < lines.size(); index++) {
-            if (!lines.get(index).contains(starters.get(index))) {
-                failures.add("Line %d must name %s, the player that call starts, by full name."
-                        .formatted(index + 1, starters.get(index)));
-            }
-        }
-        return failures;
+        return IntStream.range(0, lines.size()).boxed()
+                .flatMap(index -> misplaced(index, TelegramHtml.words(lines.get(index)), calls))
+                .toList();
+    }
+
+    private static Stream<String> misplaced(int index, String line,
+            List<Map<String, String>> calls) {
+        Map<String, String> call = calls.get(index);
+        Stream<String> starterMissing = line.contains(call.get(START)) ? Stream.of()
+                : Stream.of("Line %d must name %s, the player that call starts, by full name."
+                        .formatted(index + 1, call.get(START)));
+        Stream<String> callReversed = !tellsUserToStart(line, call.get(SIT)) ? Stream.of()
+                : Stream.of("Line %d must not tell the user to start %s, the player that call sits."
+                        .formatted(index + 1, call.get(SIT)));
+        Stream<String> fromOtherCalls = calls.stream()
+                .filter(other -> other != call)
+                .flatMap(other -> Stream.of(other.get(START), other.get(SIT)))
+                .filter(line::contains)
+                .map(name -> "Line %d must not name %s, who is in another call."
+                        .formatted(index + 1, name));
+        return Stream.of(starterMissing, callReversed, fromOtherCalls).flatMap(part -> part);
+    }
+
+    private static boolean tellsUserToStart(String line, String player) {
+        String surname = player.substring(player.lastIndexOf(' ') + 1);
+        return Pattern.compile("(?i)\\bstart(?:ing)? (?:%s|%s)\\b"
+                .formatted(Pattern.quote(player), Pattern.quote(surname))).matcher(line).find();
     }
 
     private static List<String> lines(String message) {
-        return TelegramHtml.normalize(message).lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
+        return TelegramHtml.normalize(message).lines()
+                .map(String::strip)
+                .filter(line -> !line.isEmpty())
+                .map(TelegramHtml::normalize)
+                .toList();
     }
 }
