@@ -12,6 +12,8 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import otto.advice.AdviceAnswer;
@@ -47,6 +49,8 @@ class StartSitReasons {
     private static final String START = "start";
 
     private static final String SIT = "sit";
+
+    private static final Logger log = LoggerFactory.getLogger(StartSitReasons.class);
 
     private static final String INSTRUCTIONS = AdvicePrompt.preamble("about whom to start",
             AdvicePrompt.Naming.LISTED_BY_FULL_NAME) + """
@@ -102,16 +106,24 @@ class StartSitReasons {
     /**
      * Has the model explain the calls.
      *
-     * <p>Side effects: with at least one call, one or two model calls and
-     * one Decision Record of the given kind whatever the outcome.
+     * <p>Side effects: with at least one call and readable facts, one or
+     * two model calls and one Decision Record of the given kind whatever
+     * the outcome.
      *
      * @return each reason as Telegram HTML by the id of the player it
-     *         starts; empty when no model answered or the reasons failed
-     *         their checks
+     *         starts; empty when the stored facts can't be read, no model
+     *         answered or the reasons failed their checks
      */
     Map<String, String> explain(List<Call> calls, RunKind kind, SleeperAdapter.League league,
             OptionalInt week, Instant now, AnswerDelivery delivery) {
         if (calls.isEmpty()) {
+            return Map.of();
+        }
+        EvidenceBundle bundle;
+        try {
+            bundle = bundle(calls, week, now);
+        } catch (RuntimeException e) {
+            log.error("Cannot read the facts behind the lineup; sending it without reasons", e);
             return Map.of();
         }
         List<Candidate> candidates = calls.stream()
@@ -121,7 +133,7 @@ class StartSitReasons {
                         new Candidate(call.sit().playerId(), call.sit().name(), false,
                                 "the player to sit")))
                 .toList();
-        CheckedAdvice.Checked checked = advice.write(bundle(calls, week, now), form,
+        CheckedAdvice.Checked checked = advice.write(bundle, form,
                 new CheckedAdvice.Run("start-sit-", List.of(league.leagueId()), kind, league,
                         candidates, "start and sit reasons"), now, delivery);
         return switch (checked.outcome()) {

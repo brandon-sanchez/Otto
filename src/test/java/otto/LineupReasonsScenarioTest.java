@@ -20,6 +20,7 @@ import otto.records.DecisionRecord;
 import otto.records.DecisionRecords;
 import otto.records.Outcome;
 import otto.records.RunKind;
+import otto.storage.JsonStore;
 import otto.storage.OttoJson;
 import otto.webhook.TelegramWebhook;
 import otto.webhook.WebhookResult;
@@ -66,6 +67,9 @@ class LineupReasonsScenarioTest extends WireSeamTest {
     @Autowired
     private OttoProperties properties;
 
+    @Autowired
+    private JsonStore store;
+
     private void cooksCarriesFallAway() {
         SleeperStubs.healthyInSeason(sleeper);
         SleeperStubs.stubJson(sleeper, SleeperStubs.PROJECTIONS_PATH,
@@ -82,10 +86,15 @@ class LineupReasonsScenarioTest extends WireSeamTest {
     }
 
     private void askForTheLineup(String... replies) {
+        askForTheLineup(() -> { }, replies);
+    }
+
+    private void askForTheLineup(Runnable afterTheFeedsRan, String... replies) {
         OutboundStubs.telegramOk(telegram);
         OutboundStubs.llmPhrases(llm, "An alert.");
         checkRunner.runCheck();
         feeds.updateIfDue();
+        afterTheFeedsRan.run();
         llm.resetAll();
         telegram.resetRequests();
         OutboundStubs.telegramOk(telegram);
@@ -205,6 +214,17 @@ class LineupReasonsScenarioTest extends WireSeamTest {
 
         theUserReads(SWAP + "\\n<b>" + CARRIES_FELL + "</b>\\n\\n" + GOEDERT_SWAP + "\\n"
                 + MORE_CATCHES + "\\n\\nProjected");
+    }
+
+    @Test
+    void whenTheStoredStatsCannotBeReadTheLineupGoesOutWithoutReasons() {
+        cooksCarriesFallAway();
+
+        askForTheLineup(() -> store.write("nflverse-weekly-stats", "not a stats document"),
+                reasons(CARRIES_FELL));
+
+        theUserReads(SWAP + "\\nProjected <b>145.0 → 148.5</b>");
+        OutboundStubs.llmWroteNoAdvice(llm);
     }
 
     @Test
