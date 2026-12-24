@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalDouble;
-import java.util.function.DoubleFunction;
 import java.util.function.ToIntFunction;
 import java.util.stream.Stream;
 
@@ -31,16 +29,15 @@ final class UsageFactProvider implements FactProvider {
 
     private static final double MIN_Z_SCORE = 2.0;
 
-    private static final double MIN_EXPECTED_POINTS_CHANGE = 1.0;
-
     @Override
     public List<PlayerFact> about(Subject subject) {
         return switch (subject.season()) {
-            case Subject.Season.NoGames none -> Stream.of(PlayerFact.Kind.USAGE,
-                            PlayerFact.Kind.TREND, PlayerFact.Kind.EXPECTED_POINTS,
-                            PlayerFact.Kind.FTN_CHARTING)
-                    .filter(kind -> kind != PlayerFact.Kind.FTN_CHARTING
-                            || catches(subject))
+            case Subject.Season.NoGames none -> (catches(subject)
+                            ? Stream.of(PlayerFact.Kind.USAGE, PlayerFact.Kind.TREND,
+                                    PlayerFact.Kind.EXPECTED_POINTS,
+                                    PlayerFact.Kind.FTN_CHARTING)
+                            : Stream.of(PlayerFact.Kind.USAGE,
+                                    PlayerFact.Kind.EXPECTED_POINTS))
                     .<PlayerFact>map(kind -> new PlayerFact.Unknown(kind, none.reason()))
                     .toList();
             case Subject.Season.Played played -> {
@@ -83,6 +80,9 @@ final class UsageFactProvider implements FactProvider {
     }
 
     private static List<PlayerFact> trend(Subject subject, Subject.Season.Played played) {
+        if (!catches(subject)) {
+            return List.of();
+        }
         List<PlayerUsage.Game> games = played.games();
         if (played.priorSeasonFinal() || games.size() < 2) {
             return List.of(new PlayerFact.Unknown(PlayerFact.Kind.TREND,
@@ -93,27 +93,18 @@ final class UsageFactProvider implements FactProvider {
                 Stretch.of(games.subList(0, split)));
 
         Map<String, String> facts = new LinkedHashMap<>();
-        if (catches(subject)) {
-            move.ofShare(UsageTotals.Volume::targets, UsageTotals.Volume::teamTargets)
-                    .ifPresent(words -> facts.put("targetShare", words));
-        }
+        move.ofShare(UsageTotals.Volume::targets, UsageTotals.Volume::teamTargets)
+                .ifPresent(words -> facts.put("targetShare", words));
         if (subject.position() == Position.RB) {
             move.ofShare(UsageTotals.Volume::carries, UsageTotals.Volume::teamCarries)
                     .ifPresent(words -> facts.put("carryShare", words));
         }
-        List<FeedId> feeds = new ArrayList<>(facts.isEmpty() ? List.of()
-                : List.of(FeedId.WEEKLY_STATS));
-        move.ofExpectedPoints()
-                .ifPresent(words -> {
-                    facts.put("pointsHisChancesWereWorthPerGame", words);
-                    feeds.add(FeedId.EXPECTED_POINTS);
-                });
         return List.of(facts.isEmpty()
                 ? new PlayerFact.Unknown(PlayerFact.Kind.TREND,
                         "no stored source holds his role in both his latest and earlier games")
-                : known(PlayerFact.Kind.TREND, "usage-trend", subject, feeds,
-                        "whether his role is growing or shrinking; points are full PPR, not "
-                                + "the league's scoring", facts));
+                : known(PlayerFact.Kind.TREND, "usage-trend", subject,
+                        List.of(FeedId.WEEKLY_STATS),
+                        "whether his role is growing or shrinking", facts));
     }
 
     private static int latestGameCount(int played) {
@@ -132,33 +123,18 @@ final class UsageFactProvider implements FactProvider {
         Optional<String> ofShare(ToIntFunction<UsageTotals.Volume> his,
                 ToIntFunction<UsageTotals.Volume> teams) {
             return Share.of(latest.totals(), his, teams).flatMap(now ->
-                    Share.of(before.totals(), his, teams).map(then -> {
-                        boolean moved = now.isFarFrom(then);
-                        String words = words(now.value(), then.value(), moved,
-                                RankWords::percent);
-                        return moved && !now.differsBeyondLuck(then)
-                                ? words + ", but it's too early to tell if his role changed"
-                                : words;
-                    }));
+                    Share.of(before.totals(), his, teams).map(then -> words(now, then)));
         }
 
-        Optional<String> ofExpectedPoints() {
-            OptionalDouble now = latest.totals().expectedPerGame().value();
-            OptionalDouble then = before.totals().expectedPerGame().value();
-            if (now.isEmpty() || then.isEmpty()) {
-                return Optional.empty();
-            }
-            boolean moved = Math.abs(now.getAsDouble() - then.getAsDouble())
-                    >= MIN_EXPECTED_POINTS_CHANGE;
-            return Optional.of(words(now.getAsDouble(), then.getAsDouble(), moved,
-                    UsageFactProvider::decimal));
-        }
-
-        private String words(double now, double then, boolean moved,
-                DoubleFunction<String> written) {
-            String direction = !moved ? "about the same as" : now > then ? "up from" : "down from";
-            return "%s in %s, %s %s in %s".formatted(written.apply(now), latest.weeks(),
-                    direction, written.apply(then), before.weeks());
+        private String words(Share now, Share then) {
+            boolean moved = now.isFarFrom(then);
+            String direction = !moved ? "about the same as"
+                    : now.value() > then.value() ? "up from" : "down from";
+            String words = "%s in %s, %s %s in %s".formatted(RankWords.percent(now.value()),
+                    latest.weeks(), direction, RankWords.percent(then.value()), before.weeks());
+            return moved && !now.differsBeyondLuck(then)
+                    ? words + ", but it's too early to tell if his role changed"
+                    : words;
         }
     }
 

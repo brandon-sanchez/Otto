@@ -323,14 +323,14 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void aQuarterbackWithNoGamesHasNoFirstReadGap() {
+    void aQuarterbackWithNoGamesHasNoGapsAboutAPassCatchersRole() {
         ravensSeasonPublished();
         feedDown(NflverseStubs.STATS_RELEASE_PATH);
         download();
 
         assertThat(facts(evidence("4881", "Lamar Jackson", "QB"), "unknown-4881"))
-                .containsKey("usageTrend")
-                .doesNotContainKey("ftnCharting");
+                .containsKey("expectedPoints")
+                .doesNotContainKeys("usageTrend", "ftnCharting");
     }
 
     @Test
@@ -349,18 +349,41 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void aTrendCreditsOnlyTheFeedsItWasReadFrom() {
+    void aTrendComparesOnlyHisShares() {
+        ravensSeasonPublished();
+        download();
+
+        List<EvidenceItem> henry = evidence(HENRY, "Derrick Henry", "RB");
+
+        assertThat(facts(henry, "usage-trend-3198"))
+                .containsOnlyKeys("targetShare", "carryShare", "subject");
+        assertThat(henry).filteredOn(item -> item.id().equals("usage-trend-3198"))
+                .extracting(EvidenceItem::source)
+                .containsExactly("nflverse:stats_player");
+    }
+
+    @Test
+    void aQuarterbackHasNoTrend() {
+        ravensSeasonPublished();
+        download();
+
+        List<EvidenceItem> jackson = evidence("4881", "Lamar Jackson", "QB");
+
+        assertThat(jackson).extracting(EvidenceItem::id)
+                .contains("expected-points-4881")
+                .doesNotContain("usage-trend-4881");
+        assertThat(facts(jackson, "unknown-4881")).doesNotContainKey("usageTrend");
+    }
+
+    @Test
+    void missingExpectedPointsAreAGap() {
         ravensSeasonPublished();
         feedDown(NflverseStubs.EXPECTED_POINTS_RELEASE_PATH);
         download();
 
-        List<EvidenceItem> likely = evidence(LIKELY, "Isaiah Likely", "TE");
-
-        assertThat(facts(likely, "unknown-8150")).containsEntry("expectedPoints",
-                "unknown: Otto has no expected fantasy points stored for his games");
-        assertThat(likely).filteredOn(item -> item.id().equals("usage-trend-8150"))
-                .extracting(EvidenceItem::source)
-                .containsExactly("nflverse:stats_player");
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "unknown-8150"))
+                .containsEntry("expectedPoints",
+                        "unknown: Otto has no expected fantasy points stored for his games");
     }
 
     @Test
