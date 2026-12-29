@@ -40,7 +40,8 @@ class AdviceCheckRankTest {
     private List<String> failures(EvidenceBundle bundle, String text) {
         return check.checkAnswer(bundle, new AdviceAnswer(text, Optional.empty(),
                 List.of("4881"), List.of(new AdviceAnswer.Claim(text, List.of(ITEM))),
-                List.of(), Optional.empty(), List.of()));
+                List.of(), Optional.empty(), List.of()))
+                .stream().map(CheckFailure::message).toList();
     }
 
     @Test
@@ -80,7 +81,8 @@ class AdviceCheckRankTest {
         assertThat(check.checkAnswer(bundle, new AdviceAnswer(
                 "Patrick Mahomes faces MIN, 12th in pressure rate.",
                 Optional.empty(), List.of("4881"), List.of(), List.of(), Optional.empty(),
-                List.of()))).anySatisfy(failure -> assertThat(failure).contains("The rank 12th"));
+                List.of())))
+                .anySatisfy(failure -> assertThat(failure.message()).contains("The rank 12th"));
     }
 
     @Test
@@ -99,7 +101,8 @@ class AdviceCheckRankTest {
 
     private List<String> messageFailures(String text) {
         return check.checkAnswer(bundle(3, 30), new AdviceAnswer(text, Optional.empty(),
-                List.of("4881"), List.of(), List.of(), Optional.empty(), List.of()));
+                List.of("4881"), List.of(), List.of(), Optional.empty(), List.of()))
+                .stream().map(CheckFailure::message).toList();
     }
 
     @Test
@@ -146,7 +149,8 @@ class AdviceCheckRankTest {
         List<String> failures = check.checkAnswer(twoQuarterbacks(), new AdviceAnswer(
                 "Patrick Mahomes faces the 2nd pass rush. Jalen Hurts is fine.",
                 Optional.empty(), List.of("4881"), List.of(), List.of(), Optional.empty(),
-                List.of()));
+                List.of()))
+                .stream().map(CheckFailure::message).toList();
 
         assertThat(failures).anySatisfy(failure -> assertThat(failure)
                 .contains("2nd").contains("about Patrick Mahomes"));
@@ -159,7 +163,8 @@ class AdviceCheckRankTest {
                 Optional.empty(), List.of("4881"),
                 List.of(new AdviceAnswer.Claim("Patrick Mahomes faces the 2nd pass rush.",
                         List.of("matchup-defense-pressure-rate-6904"))),
-                List.of(), Optional.empty(), List.of()));
+                List.of(), Optional.empty(), List.of()))
+                .stream().map(CheckFailure::message).toList();
 
         assertThat(failures).anySatisfy(failure -> assertThat(failure)
                         .contains("matchup-defense-pressure-rate-6904")
@@ -173,7 +178,8 @@ class AdviceCheckRankTest {
                 Optional.empty(), List.of("4881", "6904"),
                 List.of(new AdviceAnswer.Claim("Jalen Hurts faces the 2nd pass rush.",
                         List.of("matchup-defense-pressure-rate-6904"))),
-                List.of(), Optional.empty(), List.of()));
+                List.of(), Optional.empty(), List.of()))
+                .stream().map(CheckFailure::message).toList();
 
         assertThat(failures).isEmpty();
     }
@@ -193,7 +199,7 @@ class AdviceCheckRankTest {
         assertThat(check.checkAnswer(bundle, new AdviceAnswer(
                 "Your RB room is 8th of 12 this week.", Optional.empty(), List.of(), List.of(),
                 List.of(), Optional.empty(), List.of())))
-                .anySatisfy(failure -> assertThat(failure).contains("rank 8th"));
+                .anySatisfy(failure -> assertThat(failure.message()).contains("rank 8th"));
     }
 
     @Test

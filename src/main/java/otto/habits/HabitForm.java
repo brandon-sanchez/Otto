@@ -9,6 +9,8 @@ import otto.advice.AdviceAnswer;
 import otto.advice.AdviceCheck;
 import otto.advice.AdviceForm;
 import otto.advice.AdvicePrompt;
+import otto.advice.AdviceRule;
+import otto.advice.CheckFailure;
 import otto.advice.EvidenceBundle;
 import otto.advice.FriendVoice;
 
@@ -66,9 +68,10 @@ final class HabitForm implements AdviceForm<AdviceAnswer> {
         if (answer.isEmpty()) {
             return verdict;
         }
-        List<String> failures = new ArrayList<>(verdict.failures());
+        List<CheckFailure> failures = new ArrayList<>(verdict.failures());
         if (LIST_LINE.matcher(answer.get().message()).find()) {
-            failures.add("Write short lines with no bullets or numbers, not a list.");
+            failures.add(AdviceRule.LAYOUT.broken(
+                    "Write short lines with no bullets or numbers, not a list."));
         }
         return AdviceCheck.Verdict.checked(answer.get(), failures);
     }

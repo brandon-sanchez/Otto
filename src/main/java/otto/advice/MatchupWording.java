@@ -46,23 +46,25 @@ public final class MatchupWording {
     }
 
     /**
-     * Returns one failure, written for the model, per broken rule: a
+     * Returns one failure per broken rule: a
      * matchup described by colour, and each defense rank written without
      * its own dot right before it. Empty when the message keeps both.
      */
-    public static List<String> failures(String message) {
-        List<String> failures = new ArrayList<>();
+    public static List<CheckFailure> failures(String message) {
+        List<CheckFailure> failures = new ArrayList<>();
         if (describesByColour(message)) {
-            failures.add("Never describe a matchup by a colour such as red or green; say how "
-                    + "tough it is in words: tough, tricky, OK or easy.");
+            failures.add(AdviceRule.MATCHUP_WORDING.broken("Never describe a matchup by a colour "
+                    + "such as red or green; say how tough it is in words: tough, tricky, OK or "
+                    + "easy."));
         }
         Matcher rank = RANK_AGAINST.matcher(TelegramHtml.visible(message));
         while (rank.find()) {
             String dot = Dot.matchup(Integer.parseInt(rank.group(2))).emoji();
             if (!rank.group(1).endsWith(dot)) {
                 String written = rank.group().substring(rank.group(1).length()).strip();
-                failures.add("Write \"%s\" with its matchup dot right before it: \"%s %s\"."
-                        .formatted(written, dot, written));
+                failures.add(AdviceRule.MATCHUP_WORDING.broken(
+                        "Write \"%s\" with its matchup dot right before it: \"%s %s\"."
+                                .formatted(written, dot, written)));
             }
         }
         return failures;
