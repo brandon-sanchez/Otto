@@ -59,9 +59,32 @@ class StoredWithoutDropbacksTest {
     @Test
     void aPlayByPlayCopyWithoutDropbacksLoadsHoldingNone() {
         storeWithoutDropbacks("pbp", new PlayByPlay("2026", false, AT, AT,
-                new Coverage(1, List.of()), List.of(), List.of()));
+                new Coverage(1, List.of()), List.of(), List.of(), List.of()));
 
         assertThat(store.read("pbp", PlayByPlay.class))
                 .hasValueSatisfying(plays -> assertThat(plays.dropbacks()).isEmpty());
+    }
+
+    @Test
+    void aPlayByPlayCopyWithoutPlayDetailLoadsWithTheDetailUnknown() {
+        documents.put("pbp", """
+                {"season": "2026", "priorSeasonFinal": false,
+                 "assetUpdatedAt": "2026-10-01T12:00:00Z", "checkedAt": "2026-10-01T12:00:00Z",
+                 "coverage": {"contentVersion": 4, "units": []},
+                 "rows": [{"gameId": "2026_01_SF_LA", "playId": "40", "week": 1, "team": "SF",
+                           "defense": "LAR", "kind": "TARGET", "gsisId": "00-0041021",
+                           "yardline100": 14, "airYards": 9}],
+                 "dropbacks": [{"gameId": "2026_01_SF_LA", "playId": "40", "week": 1,
+                                "offense": "SF", "defense": "LAR", "passerId": "00-0036389",
+                                "scramble": false}]}
+                """.getBytes(StandardCharsets.UTF_8));
+
+        PlayByPlay plays = store.read("pbp", PlayByPlay.class).orElseThrow();
+
+        assertThat(plays.rows()).singleElement()
+                .satisfies(target -> assertThat(target.down()).isNull());
+        assertThat(plays.dropbacks()).singleElement()
+                .satisfies(dropback -> assertThat(dropback.epa()).isNull());
+        assertThat(plays.neutralPlays()).isEmpty();
     }
 }

@@ -4,16 +4,19 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * nflverse's regular-season play-by-play, trimmed to two kinds of row:
- * every target and carry, one row per play and player, and every
- * dropback, one row per pass play or scramble. Two-point tries, kneels, spikes and
- * plays a penalty wiped out are left out.
+ * nflverse's regular-season play-by-play, trimmed to three kinds of row: every
+ * target and carry, one row per play and player; every dropback, one row per
+ * pass play or scramble; and each offense's passing in a neutral game script,
+ * one row per game. Two-point tries, kneels, spikes and plays a penalty wiped
+ * out are left out.
  *
  * @param priorSeasonFinal true when the current season has no played
  *        week yet, so these rows are last season's final record
  * @param rows every target and carry
- * @param dropbacks every pass play, targeted or not, sacks included, and
- *        every scramble
+ * @param dropbacks every pass play, targeted or not, sacks included, and every
+ *        scramble
+ * @param neutralPlays an offense with no neutral play in a game has no row for
+ *        it
  */
 public record PlayByPlay(
         String season,
@@ -22,27 +25,31 @@ public record PlayByPlay(
         Instant checkedAt,
         Coverage coverage,
         List<Opportunity> rows,
-        List<Dropback> dropbacks) implements NflverseFeed {
+        List<Dropback> dropbacks,
+        List<NeutralPlays> neutralPlays) implements NflverseFeed {
 
     /** The yard line, measured from the goal, inside which a play is in the red zone. */
     public static final int RED_ZONE = 20;
 
+    /** The lowest win probability at which a game script is neutral. */
+    public static final double NEUTRAL_MIN_WIN_PROBABILITY = 0.20;
+
+    /** The highest win probability at which a game script is neutral. */
+    public static final double NEUTRAL_MAX_WIN_PROBABILITY = 0.80;
+
+    /** The seconds left in a half that make up the two-minute drill, which is never neutral. */
+    public static final int TWO_MINUTE_DRILL_SECONDS = 120;
+
     public PlayByPlay {
         rows = List.copyOf(rows);
         dropbacks = dropbacks == null ? List.of() : List.copyOf(dropbacks);
+        neutralPlays = neutralPlays == null ? List.of() : List.copyOf(neutralPlays);
     }
 
-    /**
-     * One row of the play-by-play as the feed reads it.
-     *
-     * @param playId nflverse's play id, unique within a game and shared
-     *        with FTN's charting of the same play
-     */
-    public sealed interface Play permits Opportunity, Dropback {
+    /** One row of the play-by-play as the feed keeps it. */
+    public sealed interface Row permits Opportunity, Dropback, NeutralPlays {
 
         String gameId();
-
-        String playId();
 
         int week();
     }
@@ -56,16 +63,23 @@ public record PlayByPlay(
     /**
      * One player's target or carry on one play.
      *
+     * @param playId nflverse's play id, unique within a game and shared
+     *        with FTN's charting of the same play
      * @param team the offence, in Sleeper's codes
      * @param defense the defence, in Sleeper's codes
      * @param gsisId the targeted receiver or the ball carrier
      * @param yardline100 yards from the goal line at the snap, 1 to 99
      * @param airYards how far past the line the ball travelled, or null
      *        on a carry or when the file left it out
+     * @param down 1 to 4, or null when the file names none
+     * @param halfSecondsRemaining the seconds left in the half or in
+     *        overtime at the snap, or null when the file left it out
+     * @param yards what he gained by catching or running the ball, or
+     *        null when he caught nothing or the file left it out
      */
     public record Opportunity(String gameId, String playId, int week, String team,
-            String defense, Kind kind, String gsisId, int yardline100, Integer airYards)
-            implements Play {
+            String defense, Kind kind, String gsisId, int yardline100, Integer airYards,
+            Integer down, Integer halfSecondsRemaining, Integer yards) implements Row {
 
         /** Returns true when the play started at or inside the opponent's 20. */
         public boolean redZone() {
@@ -83,12 +97,37 @@ public record PlayByPlay(
      * targeted or not, a sack, or a scramble. The play-by-play writes a
      * scramble as a run, and FTN charts its pass rush like any dropback.
      *
+     * @param playId as {@link Opportunity#playId}
      * @param offense the offence, in Sleeper's codes
      * @param defense the defence, in Sleeper's codes
      * @param passerId the quarterback's gsis id, or null when the file names none
      * @param scramble true when he ran instead of throwing or being sacked
+     * @param epa the expected points the play added, as nflverse credits
+     *        them to the quarterback, or null when the file left it out
+     * @param completionOverExpected 100 times the catch, 1 or 0, less the
+     *        chance nflverse gave the throw of being caught; null when it
+     *        gave none, as for a sack, a scramble or a throwaway
      */
     public record Dropback(String gameId, String playId, int week, String offense,
-            String defense, String passerId, boolean scramble) implements Play {
+            String defense, String passerId, boolean scramble, Double epa,
+            Double completionOverExpected) implements Row {
+    }
+
+    /**
+     * One offense's passes and runs in one game while its script was neutral:
+     * its win probability was from {@value #NEUTRAL_MIN_WIN_PROBABILITY} to
+     * {@value #NEUTRAL_MAX_WIN_PROBABILITY} and more than
+     * {@value #TWO_MINUTE_DRILL_SECONDS} seconds were left in the half. Every
+     * down counts, because the expected pass rate already accounts for the down
+     * and distance.
+     *
+     * @param team the offense, in Sleeper's codes
+     * @param plays its passes and runs
+     * @param passes the plays called as passes, sacks and scrambles included
+     * @param expectedPasses the sum over the plays of the chance nflverse gave
+     *        each of being a pass
+     */
+    public record NeutralPlays(String gameId, int week, String team, int plays, int passes,
+            double expectedPasses) implements Row {
     }
 }
