@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
@@ -19,6 +20,7 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import otto.nflverse.BigPlays;
 import otto.nflverse.NflverseStore;
 import otto.nflverse.Passing;
 import otto.nflverse.PfrPassing;
@@ -151,6 +153,13 @@ final class PlayerMeasures {
             case EPA_PER_DROPBACK -> passing(Passing::epaPerDropback, Passing::dropbacks);
             case COMPLETION_OVER_EXPECTED ->
                     passing(Passing::completionPercentageOverExpected, Passing::ratedThrows);
+            case AVERAGE_DEPTH_OF_TARGET -> bigPlays((plays, _) ->
+                    new Figure(plays.averageDepthOfTarget(), plays.measuredTargets()));
+            case EXPLOSIVE_PLAYS_PER_GAME -> bigPlays((plays, games) ->
+                    new Figure(Ratio.of(plays.explosivePlays(), games), games));
+            case LONG_RECEPTIONS -> bigPlays(BigPlays::longReceptions);
+            case EXPLOSIVE_RUNS -> bigPlays(BigPlays::explosiveRuns);
+            case LONG_RUNS -> bigPlays(BigPlays::longRuns);
             case TARGETS -> boxTotal("rec_tgt");
             case CARRIES -> boxTotal("rush_att");
             case RECEPTIONS -> boxTotal("rec");
@@ -202,6 +211,19 @@ final class PlayerMeasures {
             Passing passing = totals.passing().value();
             return passing == null ? new Figure(OptionalDouble.empty(), 0)
                     : new Figure(rate.apply(passing), sample.applyAsInt(passing));
+        });
+    }
+
+    private static Recipe bigPlays(ToIntFunction<BigPlays> count) {
+        return bigPlays((plays, games) ->
+                new Figure(OptionalDouble.of(count.applyAsInt(plays)), games));
+    }
+
+    private static Recipe bigPlays(BiFunction<BigPlays, Integer, Figure> figure) {
+        return new Recipe.FromGames(game -> game.bigPlays() != null, totals -> {
+            UsageTotals.Part<BigPlays> part = totals.bigPlays();
+            return part.value() == null ? new Figure(OptionalDouble.empty(), 0)
+                    : figure.apply(part.value(), part.counted().size());
         });
     }
 

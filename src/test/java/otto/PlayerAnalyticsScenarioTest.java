@@ -211,7 +211,7 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
                 .satisfies(item -> {
                     assertThat(item.facts()).containsOnlyKeys("subject", "usage", "usageRanks",
                             "usageTrend", "targetsWhenBlitzed", "lastSeasonDropbackShare",
-                            "efficiency", "quarterbackEfficiency", "expectedPoints",
+                            "efficiency", "quarterbackEfficiency", "bigPlays", "expectedPoints",
                             "nextGenStats", "ftnCharting", "matchup", "bettingLine",
                             "restOfSeasonSchedule");
                     assertThat(item.facts()).allSatisfy((fact, value) -> assertThat(value)
@@ -729,5 +729,44 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
                 .containsEntry("epaPerDropbackRank",
                         "2nd of 4 quarterbacks with at least 42 dropbacks")
                 .doesNotContainKey("epaPerDropbackLastFourWeeks");
+    }
+
+    @Test
+    void aReceiversTargetDepthAndExplosivePlaysAreGivenForTheSeasonAndTheLastFourWeeks() {
+        ravensSeasonPublished();
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "big-plays-8150"))
+                .containsEntry("averageDepthOfTarget", "8.7 yards on 22 targets")
+                .containsEntry("averageDepthOfTargetLastFourWeeks", "9.2 yards on 18 targets")
+                .containsEntry("averageDepthOfTargetRank",
+                        "1st of 1 tight ends with at least 10 targets")
+                .containsEntry("explosivePlays", "4 in 4 games")
+                .containsEntry("explosivePlaysLastFourWeeks", "2 in 3 games")
+                .containsEntry("weeks", "weeks 1 to 5 of 2026");
+    }
+
+    @Test
+    void aBacksExplosivePlaysComeWithoutATargetDepth() {
+        ravensSeasonPublished();
+        download();
+
+        assertThat(facts(evidence("3198", "Derrick Henry", "RB"), "big-plays-3198"))
+                .containsEntry("explosivePlays", "3 in 4 games")
+                .containsEntry("explosivePlaysLastFourWeeks", "2 in 3 games")
+                .doesNotContainKey("averageDepthOfTarget");
+    }
+
+    @Test
+    void aPlayerNflverseListsAtAnotherPositionIsNotToldHeFellShortOfASample() {
+        ravensSeasonPublished();
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.STATS_2026_PATH)).willReturn(aResponse()
+                .withBody(Fixtures.read("nflverse/stats-player-week-likely.csv")
+                        .replace("Isaiah Likely,TE,TE", "Isaiah Likely,CB,DB"))));
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "big-plays-8150"))
+                .containsEntry("averageDepthOfTargetRank",
+                        "none: nflverse doesn't list him among the tight ends it ranks");
     }
 }

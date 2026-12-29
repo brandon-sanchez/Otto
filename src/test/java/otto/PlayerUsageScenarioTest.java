@@ -11,6 +11,7 @@ import otto.harness.NflverseStubs;
 import otto.harness.OutboundStubs;
 import otto.harness.SleeperStubs;
 import otto.harness.WireSeamTest;
+import otto.nflverse.BigPlays;
 import otto.nflverse.NflverseFeedService;
 import otto.nflverse.NflverseStore;
 import otto.nflverse.Passing;
@@ -176,6 +177,18 @@ class PlayerUsageScenarioTest extends WireSeamTest {
                 .isCloseTo(-3.92745, within(0.00001));
         assertThat(week(HAMPTON, 4).passing().epaPerDropback()).isEmpty();
         assertThat(week(MITCHELL, 5).passing()).as("the play-by-play does not hold week 5")
+                .isNull();
+    }
+
+    @Test
+    void targetDepthAndLongGainsComeFromThePlayByPlay() {
+        assertThat(week(MITCHELL, 4).bigPlays()).isEqualTo(new BigPlays(6, -7, 0, 1, 1));
+        assertThat(week(SMITH_NJIGBA, 4).bigPlays()).isEqualTo(new BigPlays(6, 66, 2, 0, 0));
+        assertThat(week(SMITH_NJIGBA, 4).bigPlays().averageDepthOfTarget()).hasValue(11.0);
+        assertThat(week(RUCCI, 4).bigPlays()).as("on the field with no touches")
+                .isEqualTo(new BigPlays(0, 0, 0, 0, 0));
+        assertThat(week(RUCCI, 4).bigPlays().averageDepthOfTarget()).isEmpty();
+        assertThat(week(MITCHELL, 5).bigPlays()).as("the play-by-play does not hold week 5")
                 .isNull();
     }
 }

@@ -23,10 +23,12 @@ import java.util.function.ToIntFunction;
  * @param wopr the mean of nflverse's per-game WOPR
  * @param expectedPerGame the mean of his per-game expected full-PPR points
  * @param passing his dropbacks from the play-by-play
+ * @param bigPlays his target depth and long gains from the play-by-play
  */
 public record UsageTotals(Part<Snaps> snaps, Part<Volume> volume, Part<Looks> looks,
         Part<Integer> firstReads, Part<Expected> expected, Mean airYardsShare, Mean wopr,
-        Mean expectedPerGame, Part<Passing> passing) {
+        Mean expectedPerGame, Part<Passing> passing,
+        Part<BigPlays> bigPlays) {
 
     /**
      * A sum over the games whose source holds it.
@@ -103,7 +105,9 @@ public record UsageTotals(Part<Snaps> snaps, Part<Volume> volume, Part<Looks> lo
                 mean(games, game -> game.expected() == null ? null
                         : game.expected().expectedFantasyPoints()),
                 part(games, PlayerUsage.Game::passing,
-                        held -> held.stream().reduce(Passing.NONE, Passing::plus)));
+                        held -> held.stream().reduce(Passing.NONE, Passing::plus)),
+                part(games, PlayerUsage.Game::bigPlays,
+                        held -> held.stream().reduce(BigPlays.NONE, BigPlays::plus)));
     }
 
     private static <S, T> Part<T> part(List<PlayerUsage.Game> games,

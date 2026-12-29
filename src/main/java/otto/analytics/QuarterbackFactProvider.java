@@ -13,14 +13,11 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
-import otto.advice.Ordinal;
 import otto.matchup.PlayerStat;
 import otto.matchup.Position;
 import otto.matchup.RankWords;
-import otto.matchup.WeekSpan;
 import otto.nflverse.Passing;
 import otto.nflverse.PlayByPlay;
-import otto.nflverse.PlayerUsage;
 import otto.nflverse.UsageTotals;
 
 @Component
@@ -70,41 +67,22 @@ final class QuarterbackFactProvider implements FactProvider {
 
     private static PlayerFact efficiency(Subject subject, Optional<String> quarterback,
             List<Rate> rates, String fact, String about, PlayerFact.Unknown gap) {
-        Optional<PlayerUsage> usage = subject.sources().usage();
-        if (quarterback.isEmpty() || usage.isEmpty()) {
-            return gap;
-        }
-        List<PlayerUsage.Game> games = usage.get().games(quarterback.get());
-        UsageTotals.Part<Passing> season = UsageTotals.of(games).passing();
-        if (season.value() == null || season.value().dropbacks() == 0) {
-            return gap;
-        }
-        Optional<WeekSpan> recentWeeks = subject.sources().recentWeeks();
-        Optional<Passing> recent = recentWeeks.map(span -> UsageTotals.of(games.stream()
-                .filter(game -> span.contains(game.week())).toList()).passing().value());
-        Map<String, String> facts = new LinkedHashMap<>();
-        for (Rate rate : rates) {
-            facts.put(rate.fact, rate.describe(season.value()));
-            rank(subject, rate.stat, quarterback.get())
-                    .ifPresent(rank -> facts.put(rate.fact + "Rank", rank));
-            recent.ifPresent(passing ->
-                    facts.put(rate.fact + "LastFourWeeks", rate.describe(passing)));
-        }
-        facts.put("weeks", UsageFactProvider.weeks(usage.get().season(),
-                usage.get().priorSeasonFinal(), season));
-        recentWeeks.ifPresent(span -> facts.put("lastFourWeeks",
-                "weeks %d to %d".formatted(span.first(), span.last())));
-        return UsageFactProvider.known(PlayerFact.Kind.EFFICIENCY, fact, subject,
-                PlayerStat.EPA_PER_DROPBACK.feeds(), about, facts);
-    }
-
-    private static Optional<String> rank(Subject subject, PlayerStat stat, String gsisId) {
-        return subject.sources().rankings().players(stat, Position.QB).map(ranking ->
-                ranking.placement(gsisId)
-                        .map(placement -> "%s %s".formatted(Ordinal.of(placement.rank()),
-                                ranking.population().describe()))
-                        .orElseGet(() -> "none: a rank needs at least %d %s".formatted(
-                                ranking.population().minimumSample(), stat.sampleUnit())));
+        return quarterback
+                .flatMap(id -> SeasonAndRecent.of(subject, id, UsageTotals::passing)
+                        .filter(figures -> figures.season().value().dropbacks() > 0)
+                        .<PlayerFact>map(figures -> {
+                            Map<String, String> facts = new LinkedHashMap<>();
+                            rates.forEach(rate -> {
+                                figures.describe(facts, rate.fact,
+                                        part -> rate.describe(part.value()));
+                                SeasonAndRecent.describeRank(facts, rate.fact, subject,
+                                        rate.stat, Position.QB, id);
+                            });
+                            figures.describeWeeks(facts);
+                            return UsageFactProvider.known(PlayerFact.Kind.EFFICIENCY, fact,
+                                    subject, PlayerStat.EPA_PER_DROPBACK.feeds(), about, facts);
+                        }))
+                .orElse(gap);
     }
 
     private enum Rate {
