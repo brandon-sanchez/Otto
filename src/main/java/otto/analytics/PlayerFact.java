@@ -16,6 +16,7 @@ public sealed interface PlayerFact {
      */
     enum Kind {
         USAGE("usage"),
+        ESTIMATE("roleEstimates"),
         TREND("usageTrend"),
         EFFICIENCY("efficiency"),
         EXPECTED_POINTS("expectedPoints"),

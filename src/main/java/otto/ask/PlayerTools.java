@@ -78,12 +78,14 @@ public class PlayerTools {
             play-action targets, under-center carries, yards a carry
             against loaded boxes, expected fantasy points against actual,
             estimated routes run, targets per route (TPRR) and yards per
-            route (YPRR), his Next Gen Stats, a quarterback's EPA per
-            dropback and completion percentage over expected and, for a
-            running back, PFR's contact figures, his
-            fantasy points in the user's league scoring with his rank at
-            his position when fantasyPoints is set, each with
-            its sample and his season rank at his position, already written
+            route (YPRR), his team's estimated personnel groupings (11,
+            12, 21) and whether he stays on the field for them, his Next
+            Gen Stats, a quarterback's EPA per dropback and completion
+            percentage over expected and, for a running back, PFR's
+            contact figures, his fantasy points in the user's league
+            scoring with his rank at his position when fantasyPoints is
+            set, each with its sample and his season rank at his position,
+            already written
             and fact-checked. Send its message word for word. Otto stores
             all of these, so call this before ever saying a stat is out of
             reach. Give at most one of week, weeksAgo and lastGames, and

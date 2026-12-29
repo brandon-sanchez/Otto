@@ -384,6 +384,16 @@ class WaiverBoardScenarioTest extends WireSeamTest {
     }
 
     @Test
+    void aCandidateComesWithOttosEstimatesOfHisRole() {
+        tuesdayEveningWithTheModelAnswering(board(false, OPENING, List.of(IRVING), List.of()));
+
+        llm.verify(1, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                .withRequestBody(containing(BOARD_REQUEST))
+                .withRequestBody(containing("estimatedRoutes"))
+                .withRequestBody(containing("personnelGroupings")));
+    }
+
+    @Test
     void aStatCorrectionBeforeTheBoardIsBuiltIsWhatTheBoardIsBuiltOn() {
         aWaiverWeekOnDisk();
         NflverseStubs.waiverWeekStatsCorrected(nflverse);

@@ -729,8 +729,9 @@ the league is screened. Each kind of evidence is a lane:
 - **Production**: what he scored in each of those games in the league's
   own scoring, and the box score behind it.
 - **Trend and efficiency**: whether his share of the work is growing or
-  shrinking, his yards per carry and per target, and what he scored
-  against what his chances were worth. The other facts Otto holds about
+  shrinking, his yards per carry and per target, what he scored against
+  what his chances were worth, and Otto's estimates of the routes he runs
+  and whether he stays on the field in each personnel grouping. The other facts Otto holds about
   him are already in the lanes above, so this lane leaves them out. It
   names nobody.
 - **Projections**: this week's projection in league scoring.

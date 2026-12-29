@@ -20,6 +20,7 @@ import otto.directory.DirectoryPlayer;
 import otto.matchup.FormationFacts;
 import otto.matchup.MatchupSources;
 import otto.matchup.NextGenMetric;
+import otto.matchup.PersonnelWords;
 import otto.matchup.PlayerStat;
 import otto.matchup.Position;
 import otto.matchup.RankWords;
@@ -36,13 +37,12 @@ import otto.nflverse.Situations;
 import otto.nflverse.UsageTotals;
 
 /**
- * Writes one player's stats over a span as the evidence bundle the
- * model explains them from: his snaps, targets, carries, air yards,
- * red-zone, end-zone and first-read looks, his work by formation,
- * expected points, estimated routes and per-route rates, the Next Gen and
- * PFR figures his position has, and his season rank among his position on
- * each ranked stat. A stat no stored source holds is written
- * as "unknown" with the reason, never as zero.
+ * Writes one player's stats over a span as the evidence bundle the model
+ * explains them from: his usage, his work by formation, expected points,
+ * estimated routes and per-route rates, his part in his team's estimated
+ * personnel groupings, the Next Gen and PFR figures his position has, and his
+ * season rank at his position on each ranked stat. A stat no stored source
+ * holds is written as "unknown" with the reason, never as zero.
  */
 final class PlayerStatsEvidence {
 
@@ -65,12 +65,13 @@ final class PlayerStatsEvidence {
             + "work from the play-by-play; first-read targets and work by formation "
             + "from FTN charting; for quarterbacks, EPA per dropback and completion percentage "
             + "over expected; expected fantasy points from ffopportunity; Otto's own "
-            + "estimates of routes, targets per route and yards per route; Next Gen Stats "
-            + "tracking figures; and, for running backs, PFR's yards before and after contact "
-            + "and broken tackles";
+            + "estimates of routes, targets per route and yards per route, and of how often his "
+            + "team uses each personnel grouping; Next Gen Stats tracking figures; and, for "
+            + "running backs, PFR's yards before and after contact and broken tackles";
 
     private static final String NOT_IN_FREE_DATA = "exact route participation, routes run "
-            + "and yards per route run, which no free source Otto reads publishes this season";
+            + "and yards per route run, and who was on the field for each play, which no free "
+            + "source Otto reads publishes this season";
 
     private PlayerStatsEvidence() {
     }
@@ -134,6 +135,7 @@ final class PlayerStatsEvidence {
         items.add(expected(subject, totals, leaguePoints.isEmpty(), now));
         if (subject.position() != Position.QB) {
             items.add(routes(subject, sources, now));
+            items.add(personnel(subject, sources, now));
         }
         items.addAll(nextGen(subject, sources, season, now));
         if (subject.position() == Position.QB) {
@@ -346,6 +348,16 @@ final class PlayerStatsEvidence {
                                 subject.position(), subject.games())))
                         .orElse(Map.of("estimatedRoutes",
                                 UNKNOWN + "nflverse's weekly stats are not stored")));
+    }
+
+    private static EvidenceItem personnel(Subject subject, MatchupSources sources, Instant now) {
+        return item("personnel", subject, "Otto's estimate of his team's personnel groupings",
+                now, sources.personnel()
+                        .map(personnel -> PersonnelWords.facts(personnel.over(subject.team(),
+                                subject.position(), sources.usage().orElseThrow()
+                                        .games(subject.gsisId()))))
+                        .orElse(Map.of(PersonnelWords.UNKNOWN_FACT,
+                                UNKNOWN + "nflverse's snap counts are not stored")));
     }
 
     private static EvidenceItem expected(Subject subject, UsageTotals totals, boolean withFullPprPoints,

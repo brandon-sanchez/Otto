@@ -156,7 +156,7 @@ The tools fall into two kinds:
 - **Fact tools** return computed data, such as the roster, the standings, a player's news or a league's scoring settings. The chat model reads the data and writes a short reply, which doesn't go through the Advice Check.
 - **Advice tools** build an evidence bundle and have the model write the advice inside the tool, held by the Advice Check. Lineup advice, player comparisons, team weaknesses, trade offers, market values, buy-low and sell-high, player ceilings, stat answers and habits work this way. When the advice tool is the only tool the model called, Otto sends the checked text unchanged.
 
-Some stats have no free source during the season, such as routes run. Otto estimates one only when a backtest on a finished season shows the estimate is close, shows a range or nothing when it isn't, and always says it is an estimate ([ADR-0013](adr/0013-estimates-from-free-data.md)).
+Some stats have no free source during the season, such as routes run or the backs and tight ends a team lines up with. Otto estimates one only when a backtest on a finished season shows the estimate is close, shows a range or nothing when it isn't, and always says it is an estimate ([ADR-0013](adr/0013-estimates-from-free-data.md)).
 
 Code makes every start and sit call. For a lineup swap or a comparison, the model reads what `PlayerAnalytics` holds about both players and writes a short reason, which code places under the call. If the stored facts can't be read or no reason passes the Advice Check, the call goes out without one.
 

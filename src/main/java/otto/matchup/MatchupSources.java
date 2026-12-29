@@ -39,6 +39,7 @@ public final class MatchupSources {
     private RushingContact rushingContact;
     private Optional<ScheduleStrength> scheduleStrength;
     private Optional<RouteEstimates> routes;
+    private Optional<PersonnelEstimates> personnel;
 
     MatchupSources(JsonStore snapshot) {
         this.store = new NflverseStore(snapshot);
@@ -154,5 +155,13 @@ public final class MatchupSources {
             routes = usage().map(usage -> RouteEstimates.from(store, usage));
         }
         return routes;
+    }
+
+    /** Returns each team's estimated personnel groupings; empty when no snap counts are stored. */
+    public Optional<PersonnelEstimates> personnel() {
+        if (personnel == null) {
+            personnel = PersonnelEstimates.from(store);
+        }
+        return personnel;
     }
 }
