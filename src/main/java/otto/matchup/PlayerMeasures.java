@@ -20,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import otto.nflverse.NflverseStore;
+import otto.nflverse.Passing;
 import otto.nflverse.PfrPassing;
 import otto.nflverse.PlayerUsage;
 import otto.nflverse.Players;
@@ -147,6 +148,9 @@ final class PlayerMeasures {
                     game -> game.expected() != null
                             && game.expected().expectedFantasyPoints() != null,
                     totals -> mean(totals.expectedPerGame()));
+            case EPA_PER_DROPBACK -> passing(Passing::epaPerDropback, Passing::dropbacks);
+            case COMPLETION_OVER_EXPECTED ->
+                    passing(Passing::completionPercentageOverExpected, Passing::ratedThrows);
             case TARGETS -> boxTotal("rec_tgt");
             case CARRIES -> boxTotal("rush_att");
             case RECEPTIONS -> boxTotal("rec");
@@ -190,6 +194,15 @@ final class PlayerMeasures {
     private static Recipe looks(ToIntFunction<UsageTotals.Looks> count) {
         return new Recipe.FromGames(game -> game.opportunities() != null,
                 totals -> total(totals.looks(), looks -> count.applyAsInt(looks)));
+    }
+
+    private static Recipe passing(Function<Passing, OptionalDouble> rate,
+            ToIntFunction<Passing> sample) {
+        return new Recipe.FromGames(game -> game.passing() != null, totals -> {
+            Passing passing = totals.passing().value();
+            return passing == null ? new Figure(OptionalDouble.empty(), 0)
+                    : new Figure(rate.apply(passing), sample.applyAsInt(passing));
+        });
     }
 
     /** A summed part as a figure over the games it counts; empty when no game holds it. */

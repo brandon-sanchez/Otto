@@ -26,6 +26,7 @@ import otto.matchup.Ranking;
 import otto.nflverse.FeedId;
 import otto.nflverse.NextGenColumn;
 import otto.nflverse.NextGenStats;
+import otto.nflverse.Passing;
 import otto.nflverse.PlayerUsage;
 import otto.nflverse.RushingAdvancedStats;
 import otto.nflverse.UsageTotals;
@@ -55,7 +56,8 @@ final class PlayerStatsEvidence {
     private static final String WHAT_OTTO_READS = "snaps and snap share, targets and target "
             + "share, carries and carry share, air yards, air-yards share and WOPR from "
             + "nflverse; red-zone and end-zone looks from the play-by-play; first-read targets "
-            + "from FTN charting; expected fantasy points from ffopportunity; Next Gen Stats "
+            + "from FTN charting; for quarterbacks, EPA per dropback and completion percentage "
+            + "over expected; expected fantasy points from ffopportunity; Next Gen Stats "
             + "tracking figures; and, for running backs, PFR's yards before and after contact "
             + "and broken tackles";
 
@@ -118,6 +120,9 @@ final class PlayerStatsEvidence {
         items.add(looks(subject, totals, now));
         items.add(expected(subject, totals, leaguePoints.isEmpty(), now));
         items.addAll(nextGen(subject, sources, season, now));
+        if (subject.position() == Position.QB) {
+            items.add(passing(subject, totals, now));
+        }
         if (subject.position() == Position.RB) {
             items.add(contact(subject, sources, now));
         }
@@ -343,6 +348,31 @@ final class PlayerStatsEvidence {
                 facts);
     }
 
+    private static EvidenceItem passing(Subject subject, UsageTotals totals, Instant now) {
+        Map<String, String> facts = new LinkedHashMap<>();
+        UsageTotals.Part<Passing> part = totals.passing();
+        if (part.value() == null) {
+            String unknown = unknown("the play-by-play", subject, part);
+            facts.put("epaPerDropback", unknown);
+            facts.put("completionPercentageOverExpected", unknown);
+        } else {
+            Passing passing = part.value();
+            facts.put("epaPerDropback", decimalOr(passing.epaPerDropback(), 2,
+                    "the play-by-play gives him no dropback in " + subject.window().label()));
+            facts.put("dropbacks", String.valueOf(passing.dropbacks()));
+            facts.put("completionPercentageOverExpected", decimalOr(
+                    passing.completionPercentageOverExpected(), 1,
+                    "the play-by-play rates none of his throws in " + subject.window().label()));
+            facts.put("ratedThrows", String.valueOf(passing.ratedThrows()));
+            missingWeeks(facts, part);
+        }
+        facts.put("meaning", "EPA is the expected points a play added, over pass attempts, sacks "
+                + "and scrambles; completion percentage over expected is in percentage points, "
+                + "and leaves out throwaways");
+        return item("passing", subject, "how efficient he is when he drops back, from "
+                + "nflverse's play-by-play", now, facts);
+    }
+
     private static EvidenceItem contact(Subject subject, MatchupSources sources, Instant now) {
         List<Integer> weeks = subject.window().weeks();
         List<RushingAdvancedStats.RushLine> lines = sources.rushingContact().runner(subject.id())
@@ -383,6 +413,10 @@ final class PlayerStatsEvidence {
                         PlayerStat.SNAP_SHARE)
                 : List.of(PlayerStat.SNAP_SHARE));
         stats.addAll(subject.position().playerStats());
+        if (subject.position() == Position.QB) {
+            stats.addAll(List.of(PlayerStat.EPA_PER_DROPBACK,
+                    PlayerStat.COMPLETION_OVER_EXPECTED));
+        }
         return stats.stream()
                 .flatMap(stat -> sources.rankings().players(stat, subject.rankPositions())
                         .map(ranking -> rankItem(subject, ranking, now)).stream())
@@ -413,7 +447,11 @@ final class PlayerStatsEvidence {
             facts.put("noRank", ranking.unranked().stream()
                     .filter(entry -> entry.id().equals(subject.gsisId()))
                     .findFirst()
-                    .map(_ -> "no stored source holds this stat for him")
+                    .map(entry -> entry.reason() == Ranking.Reason.BELOW_MINIMUM
+                            ? "his %s are under the %d a rank needs".formatted(
+                                    RankWords.count(entry.sample(), ranking.stat().sampleUnit()),
+                                    ranking.population().minimumSample())
+                            : "no stored source holds this stat for him")
                     .orElse("no stored source lists him for this stat"));
         }
         return new EvidenceItem(PREFIX + "rank-" + slug(ranking) + "-" + subject.id(),

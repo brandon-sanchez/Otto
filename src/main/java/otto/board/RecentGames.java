@@ -211,7 +211,7 @@ final class RecentGames {
                 .findFirst()
                 .orElseGet(() -> new PlayerUsage.Game(gsisId(player).orElse(player.playerId()),
                         player.fullName(), player.position(), player.team(), sleeper.week(),
-                        null, null, null, null, null));
+                        null, null, null, null, null, null));
         Optional<PlayerUsage.Snaps> snaps = game.snaps() == null
                 ? sleeper.snaps(player) : Optional.empty();
         Optional<PlayerUsage.Volume> volume = game.volume() == null
@@ -225,7 +225,7 @@ final class RecentGames {
         return Optional.of(new Usage(new PlayerUsage.Game(game.gsisId(), game.player(),
                 game.position(), game.team(), game.week(), snaps.orElse(game.snaps()),
                 volume.orElse(game.volume()), game.receiving(), game.opportunities(),
-                game.expected()), fromSleeper));
+                game.expected(), game.passing()), fromSleeper));
     }
 
     private Optional<String> gsisId(DirectoryPlayer player) {

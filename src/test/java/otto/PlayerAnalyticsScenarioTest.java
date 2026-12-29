@@ -211,8 +211,9 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
                 .satisfies(item -> {
                     assertThat(item.facts()).containsOnlyKeys("subject", "usage", "usageRanks",
                             "usageTrend", "targetsWhenBlitzed", "lastSeasonDropbackShare",
-                            "efficiency", "expectedPoints", "nextGenStats", "ftnCharting",
-                            "matchup", "bettingLine", "restOfSeasonSchedule");
+                            "efficiency", "quarterbackEfficiency", "expectedPoints",
+                            "nextGenStats", "ftnCharting", "matchup", "bettingLine",
+                            "restOfSeasonSchedule");
                     assertThat(item.facts()).allSatisfy((fact, value) -> assertThat(value)
                             .startsWith(fact.equals("subject") ? "Isaiah Likely" : "unknown: "));
                 });
@@ -683,5 +684,50 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
                     return String.join(",", row);
                 })
                 .collect(Collectors.joining("\n", "", "\n"));
+    }
+
+    @Test
+    void aQuarterbacksEfficiencyIsGivenForTheSeasonAndTheLastFourWeeks() {
+        ravensSeasonPublished();
+        download();
+
+        assertThat(facts(evidence("4881", "Lamar Jackson", "QB"), "passing-efficiency-4881"))
+                .containsEntry("epaPerDropback", "0.41 expected points on 28 dropbacks")
+                .containsEntry("epaPerDropbackLastFourWeeks",
+                        "0.32 expected points on 23 dropbacks")
+                .containsEntry("epaPerDropbackRank", "none: a rank needs at least 70 dropbacks")
+                .containsEntry("completionPercentageOverExpected",
+                        "-3.0 percentage points on 26 throws")
+                .containsEntry("weeks", "weeks 1 to 5 of 2026")
+                .containsEntry("lastFourWeeks", "weeks 2 to 5");
+    }
+
+    @Test
+    void aPassCatchersFactsSayHowEfficientHisQuarterbackIsWithoutNamingHim() {
+        ravensSeasonPublished();
+        download();
+
+        EvidenceItem quarterback = evidence(LIKELY, "Isaiah Likely", "TE").stream()
+                .filter(item -> item.id().equals("quarterback-efficiency-8150"))
+                .findFirst().orElseThrow();
+
+        assertThat(quarterback.source()).isEqualTo("nflverse:pbp");
+        assertThat(quarterback.facts())
+                .containsEntry("epaPerDropback", "0.41 expected points on 28 dropbacks")
+                .containsEntry("subject", "Isaiah Likely");
+        assertThat(quarterback.facts().values()).noneMatch(value -> value.contains("Jackson"));
+    }
+
+    @Test
+    void aQuarterbackWhoQualifiesIsRanked() {
+        ravensSeasonPublished();
+        NflverseStubs.pressureSeason(nflverse);
+        download();
+
+        assertThat(facts(evidence("8135", "Jordan Love", "QB", "GB"), "passing-efficiency-8135"))
+                .containsEntry("epaPerDropback", "0.20 expected points on 132 dropbacks")
+                .containsEntry("epaPerDropbackRank",
+                        "2nd of 4 quarterbacks with at least 42 dropbacks")
+                .doesNotContainKey("epaPerDropbackLastFourWeeks");
     }
 }

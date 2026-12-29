@@ -117,4 +117,22 @@ class StatLeadersScenarioTest extends WireSeamTest {
         llm.verify(0, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
                 .withRequestBody(containing(TOOL_RESULT)));
     }
+
+    @Test
+    void quarterbackEfficiencyLeadersComeWithTheirDropbacks() {
+        SleeperStubs.healthyInSeason(sleeper);
+        NflverseStubs.healthy(nflverse);
+        NflverseStubs.pressureSeason(nflverse);
+        feeds.updateIfDue();
+
+        assertThat(ranks.leaders("epa per dropback", "QB", 2, null, null).facts().message())
+                .isEqualTo("""
+                        <b>Top 2 quarterbacks in EPA per dropback</b> (weeks 1 to 4 of 2026)
+
+                        🟢 1. Jordan Love · <b>0.20</b> EPA per dropback on 132 dropbacks
+                        🟡 2. Josh Allen · <b>0.15</b> EPA per dropback on 101 dropbacks""");
+        assertThat(ranks.lookup("epa_per_dropback", "QB", "Cooper Rush").facts().askedNote())
+                .isEqualTo("Cooper Rush is not ranked: 46 dropbacks is under the 56 dropbacks "
+                        + "the ranking needs.");
+    }
 }

@@ -5,11 +5,11 @@ import java.util.List;
 import otto.nflverse.FeedId;
 
 /**
- * The player stats Otto ranks, within a position or across every
- * position, over the season or a span of weeks. Every player with a
- * measured value is ranked, so a rank reads from week 1; a per-attempt
- * stat is always quoted with its sample, because one long carry can top
- * a list early in the season.
+ * The player stats Otto ranks, within a position or across every position, over
+ * the season or a span of weeks. Unless {@link #minimumSample} says otherwise,
+ * every player with a measured value is ranked, so a rank reads from week 1. A
+ * per-attempt stat is always quoted with its sample, because one long carry can
+ * top a list early in the season.
  */
 public enum PlayerStat implements RankedStat {
 
@@ -41,6 +41,17 @@ public enum PlayerStat implements RankedStat {
      */
     PRESSURED_RATE("pressured rate", Figure.SHARE, "dropbacks", true,
             List.of(FeedId.PFR_PASSING, FeedId.PLAY_BY_PLAY)),
+
+    /** The mean of the expected points nflverse credits a quarterback on his dropbacks. */
+    EPA_PER_DROPBACK("EPA per dropback", Figure.RATING, "dropbacks", true,
+            List.of(FeedId.PLAY_BY_PLAY)),
+
+    /**
+     * A quarterback's completion percentage less the percentage nflverse
+     * expected of the same throws, in percentage points.
+     */
+    COMPLETION_OVER_EXPECTED("completion % over expected", Figure.AVERAGE, "throws", true,
+            List.of(FeedId.PLAY_BY_PLAY)),
 
     /** His targets, from the weekly stats. */
     TARGETS("targets", Figure.TOTAL, "games", false, List.of(FeedId.WEEKLY_STATS)),
@@ -131,9 +142,12 @@ public enum PlayerStat implements RankedStat {
         AVERAGE,
         /** A share from 0 to 1, written as a percentage. */
         SHARE,
-        /** An index near 0 to 1 that is not a share, written to two decimal places. */
+        /** A figure near 0 that is not a share, written to two decimal places. */
         RATING
     }
+
+    /** The NFL's own qualifying mark for passing rates, 14 attempts per team game. */
+    private static final int QUALIFYING_THROWS_PER_WEEK = 14;
 
     private final String label;
     private final Figure figure;
@@ -166,10 +180,18 @@ public enum PlayerStat implements RankedStat {
         return sampleUnit;
     }
 
-    /** Returns 0: a player with any measured value is ranked. */
+    /**
+     * Returns 14 a week for a quarterback's EPA and completions over
+     * expected, and 0 for every other stat: a player with any measured
+     * value is ranked.
+     */
     @Override
-    public int minimumSample() {
-        return 0;
+    public int minimumSample(int weeks) {
+        return switch (this) {
+            case EPA_PER_DROPBACK, COMPLETION_OVER_EXPECTED ->
+                    QUALIFYING_THROWS_PER_WEEK * weeks;
+            default -> 0;
+        };
     }
 
     @Override

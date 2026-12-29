@@ -2,6 +2,7 @@ package otto.nflverse;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.OptionalInt;
 
 /**
  * nflverse's regular-season play-by-play, trimmed to three kinds of row: every
@@ -44,6 +45,11 @@ public record PlayByPlay(
         rows = List.copyOf(rows);
         dropbacks = dropbacks == null ? List.of() : List.copyOf(dropbacks);
         neutralPlays = neutralPlays == null ? List.of() : List.copyOf(neutralPlays);
+    }
+
+    /** Returns the latest week with a pass play; empty when none is held. */
+    public OptionalInt latestWeek() {
+        return dropbacks.stream().mapToInt(Dropback::week).max();
     }
 
     /** One row of the play-by-play as the feed keeps it. */

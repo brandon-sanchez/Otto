@@ -1,9 +1,11 @@
 package otto.matchup;
 
 import java.util.Optional;
+import java.util.OptionalInt;
 
 import otto.directory.PlayerDirectoryStore;
 import otto.nflverse.NflverseStore;
+import otto.nflverse.PlayByPlay;
 import otto.nflverse.PlayerUsage;
 import otto.storage.JsonStore;
 
@@ -96,6 +98,18 @@ public final class MatchupSources {
                             .flatMap(players -> BlitzRates.of(plays, charting, players))));
         }
         return blitzRates;
+    }
+
+    /**
+     * Returns the last {@value WeekSpan#RECENT_WEEKS} weeks the
+     * play-by-play holds; empty when it holds no more than that, because
+     * the season to date then covers the same weeks.
+     */
+    public Optional<WeekSpan> recentWeeks() {
+        OptionalInt latest = store.playByPlay().map(PlayByPlay::latestWeek)
+                .orElse(OptionalInt.empty());
+        return latest.isPresent() && latest.getAsInt() > WeekSpan.RECENT_WEEKS
+                ? Optional.of(WeekSpan.recent(latest.getAsInt())) : Optional.empty();
     }
 
     /** Returns each runner's and each defense's contact figures. */

@@ -23,8 +23,12 @@ public sealed interface RankedStat permits PlayerStat, DefenseStat, ScheduleStat
     /** Returns what the sample is counted in, plural, such as "targets" or "games". */
     String sampleUnit();
 
-    /** Returns the smallest sample, in {@link #sampleUnit()}, that is ranked at all. */
-    int minimumSample();
+    /**
+     * Returns the smallest sample, in {@link #sampleUnit()}, that is ranked.
+     *
+     * @param weeks how many weeks the ranking covers
+     */
+    int minimumSample(int weeks);
 
     /**
      * Returns true when rank 1 is the highest value. A player stat ranks

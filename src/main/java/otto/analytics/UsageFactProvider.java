@@ -190,7 +190,7 @@ final class UsageFactProvider implements FactProvider {
                 "Otto has no %s for him in %s".formatted(what, ShareTrend.listed(part.missing()))));
     }
 
-    private static PlayerFact.Known known(PlayerFact.Kind kind, String fact, Subject subject,
+    static PlayerFact.Known known(PlayerFact.Kind kind, String fact, Subject subject,
             List<FeedId> feeds, String about, Map<String, String> facts) {
         Map<String, String> named = new LinkedHashMap<>(facts);
         named.put("subject", subject.name());
@@ -212,7 +212,11 @@ final class UsageFactProvider implements FactProvider {
     }
 
     private static String weeks(Subject.Season.Played played, UsageTotals.Part<?> part) {
-        return RankWords.weeks(new Ranking.Weeks(played.year(), played.priorSeasonFinal(),
+        return weeks(played.year(), played.priorSeasonFinal(), part);
+    }
+
+    static String weeks(String season, boolean priorSeasonFinal, UsageTotals.Part<?> part) {
+        return RankWords.weeks(new Ranking.Weeks(season, priorSeasonFinal,
                 part.counted().getFirst(), part.counted().getLast()))
                 + ShareTrend.without(part);
     }

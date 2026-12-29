@@ -76,7 +76,7 @@ public enum DefenseStat implements RankedStat {
     }
 
     @Override
-    public int minimumSample() {
+    public int minimumSample(int weeks) {
         return 1;
     }
 

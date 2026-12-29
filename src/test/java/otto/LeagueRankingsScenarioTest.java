@@ -216,4 +216,36 @@ class LeagueRankingsScenarioTest extends WireSeamTest {
         assertThat(passers.stat().direction()).isEqualTo(Direction.HIGHER_IS_WORSE);
         assertThat(passers.unmatched()).contains("Jared Goff").doesNotContain("Brock Purdy");
     }
+
+    @Test
+    void quarterbacksRankByEpaPerDropbackOnceTheyAverageFourteenAWeek() {
+        feedsReady();
+        feeds.updateIfDue();
+
+        Ranking passers = rankings().players(PlayerStat.EPA_PER_DROPBACK, Position.QB).orElseThrow();
+
+        assertThat(passers.ranked()).extracting(Ranking.Placement::name)
+                .containsExactly("Jordan Love", "Josh Allen", "Brock Purdy");
+        assertThat(passers.placement(LOVE).orElseThrow().value()).isCloseTo(0.2, within(1e-9));
+        assertThat(passers.placement(LOVE).orElseThrow().sample()).isEqualTo(132);
+        assertThat(passers.population().describe())
+                .isEqualTo("of 3 quarterbacks with at least 56 dropbacks");
+        assertThat(passers.unranked()).contains(new Ranking.Unranked(RUSH, "Cooper Rush",
+                Ranking.Reason.BELOW_MINIMUM, 46));
+    }
+
+    @Test
+    void quarterbacksRankByCompletionPercentageOverExpected() {
+        feedsReady();
+        feeds.updateIfDue();
+
+        Ranking passers = rankings().players(PlayerStat.COMPLETION_OVER_EXPECTED, Position.QB)
+                .orElseThrow();
+
+        assertThat(passers.ranked()).extracting(Ranking.Placement::name)
+                .containsExactly("Josh Allen", "Jordan Love");
+        assertThat(passers.placement(LOVE).orElseThrow().value()).isCloseTo(2.0, within(1e-9));
+        assertThat(passers.unranked()).extracting(Ranking.Unranked::id, Ranking.Unranked::reason)
+                .contains(tuple(PURDY, Ranking.Reason.MISSING));
+    }
 }

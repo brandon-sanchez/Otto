@@ -298,3 +298,18 @@ touches has zero targets, but a week the snap file has not reached
 has unknown snaps. A blank optional column, such as `racr` for a player
 with no air yards, is null and never zero. A source stored for a
 different season than the weekly stats is left out of the join.
+
+## Efficiency and roles from the play-by-play
+
+Each figure covers the season and the last four weeks the play-by-play
+holds. Start and sit advice reads both. The last four weeks are left out
+until a fifth week is played, because until then they are the season.
+
+- **Quarterback efficiency.** EPA per dropback averages nflverse's
+  `qb_epa` over pass attempts, sacks and scrambles. Completion percentage
+  over expected averages `cpoe` over the throws nflverse rates, which
+  leaves out throwaways. A quarterback is ranked once he averages 14
+  dropbacks, or 14 rated throws, a week, the NFL's own mark for passing
+  rates. Below that his figures are given without a rank. A pass
+  catcher's evidence gives the same EPA for the quarterback with the most
+  dropbacks in his team's latest game.
