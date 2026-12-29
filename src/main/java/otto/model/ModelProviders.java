@@ -1,5 +1,6 @@
 package otto.model;
 
+import java.time.Clock;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +23,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.retry.RetryPolicy;
 import org.springframework.core.retry.RetryTemplate;
 
+import otto.traces.Traces;
+
 /**
  * Builds the providers of the {@link ModelChain}, in the configured
  * order. OpenAI is the model Spring AI configures from
@@ -36,8 +39,10 @@ import org.springframework.core.retry.RetryTemplate;
 class ModelProviders {
 
     private static final String OPENAI = "openai";
-    private static final String ANTHROPIC = "anthropic";
+    static final String ANTHROPIC = "anthropic";
     private static final String GEMINI = "gemini";
+
+    private static final String FALLBACK_REASONING = "low";
 
     /** The api-key default in application.yml when no key is configured. */
     private static final String UNSET = "unset";
@@ -56,10 +61,14 @@ class ModelProviders {
     ModelChain modelChain(ModelProperties properties, ProviderBreakers breakers,
             ChatClient.Builder openAi,
             @Value("${spring.ai.openai.api-key:}") String openAiKey,
-            @Value("${spring.ai.openai.chat.options.model:unknown}") String openAiModel) {
+            @Value("${spring.ai.openai.chat.options.model:unknown}") String openAiModel,
+            @Value("${spring.ai.openai.chat.options.reasoning-effort:unknown}")
+            String openAiReasoning,
+            Traces traces, Clock clock) {
         Map<String, ChatProvider> configured = new HashMap<>();
         if (!openAiKey.isBlank() && !openAiKey.equals(UNSET)) {
-            configured.put(OPENAI, new ChatProvider(OPENAI, openAiModel, openAi.build()));
+            configured.put(OPENAI, new ChatProvider(OPENAI, openAiModel, openAiReasoning,
+                    openAi.build()));
         }
         if (properties.anthropic().configured()) {
             configured.put(ANTHROPIC, anthropic(properties.anthropic()));
@@ -72,7 +81,7 @@ class ModelProviders {
                 .map(configured::get)
                 .toList();
         log.info("Model chain: {}", chain.stream().map(ChatProvider::name).toList());
-        return new ModelChain(chain, breakers, properties.budgets());
+        return new ModelChain(chain, breakers, properties.budgets(), traces, clock);
     }
 
     /**
@@ -91,7 +100,8 @@ class ModelProviders {
                         .effort(OutputConfig.Effort.LOW)
                         .build())
                 .build();
-        return new ChatProvider(ANTHROPIC, provider.model(), ChatClient.create(model));
+        return new ChatProvider(ANTHROPIC, provider.model(), FALLBACK_REASONING,
+                ChatClient.create(model));
     }
 
     /**
@@ -119,6 +129,7 @@ class ModelProviders {
                         .build())
                 .retryTemplate(new RetryTemplate(RetryPolicy.builder().maxRetries(0).build()))
                 .build();
-        return new ChatProvider(GEMINI, provider.model(), ChatClient.create(model));
+        return new ChatProvider(GEMINI, provider.model(), FALLBACK_REASONING,
+                ChatClient.create(model));
     }
 }

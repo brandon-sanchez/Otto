@@ -110,7 +110,7 @@ public class PlayerStatsAnswers {
         this.sources = sources;
         this.leaguePoints = leaguePoints;
         this.advice = advice;
-        this.form = AdviceForm.of(INSTRUCTIONS, (bundle, reply) -> {
+        this.form = AdviceForm.of("player-stats", INSTRUCTIONS, (bundle, reply) -> {
             AdviceCheck.Verdict<AdviceAnswer> verdict = check.check(bundle, reply);
             if (verdict instanceof AdviceCheck.Verdict.Passed<AdviceAnswer> passed) {
                 AdviceAnswer answer = passed.answer();

@@ -34,6 +34,8 @@ import otto.followed.LeagueDocumentNaming;
 import otto.format.TelegramHtml;
 import otto.storage.DocumentNaming;
 import otto.storage.OttoJson;
+import otto.traces.ModelCall;
+import otto.traces.Traces;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -127,6 +129,13 @@ public abstract class WireSeamTest {
     @Autowired
     protected RecordingOperatorAlerts operator;
 
+    /** How each model call went; read it with {@link #modelCalls}. */
+    @Autowired
+    protected RecordedTraces traceObjects;
+
+    @Autowired
+    private Traces traces;
+
     @Autowired
     private otto.sleeper.SleeperCache sleeperCache;
 
@@ -211,6 +220,12 @@ public abstract class WireSeamTest {
         }
     }
 
+    /** Returns how every model call so far in this test went, once each is saved. */
+    protected List<ModelCall> modelCalls() {
+        traces.flush();
+        return traceObjects.calls();
+    }
+
     /** Asserts the operator heard that a data source is down, in words holding every fragment. */
     protected void assertOperatorToldOfOutage(String... fragments) {
         assertThat(operator.sent()).anySatisfy(sent -> {
@@ -231,6 +246,8 @@ public abstract class WireSeamTest {
         fantasyCalc.resetAll();
         openMeteo.resetAll();
         clock.set(TEST_START);
+        traces.flush();
+        traceObjects.deleteAll("");
         operator.reset();
         sleeperCache.clear();
         breakers.reset();
@@ -272,6 +289,12 @@ public abstract class WireSeamTest {
         @Primary
         MutableClock mutableClock() {
             return new MutableClock(TEST_START, ZoneId.of("America/Los_Angeles"));
+        }
+
+        @Bean
+        @Primary
+        RecordedTraces recordedTraces() {
+            return new RecordedTraces();
         }
 
         @Bean

@@ -54,6 +54,11 @@ final class HabitForm implements AdviceForm<AdviceAnswer> {
     }
 
     @Override
+    public String name() {
+        return "habits";
+    }
+
+    @Override
     public String instructions() {
         return INSTRUCTIONS;
     }

@@ -192,6 +192,7 @@ Every recommendation run also leaves a Decision Record in S3: what Otto knew, wh
 
 - Each provider has a circuit breaker. After three failures in a row, Otto skips that provider for five minutes, then tries one call.
 - Each kind of call has a deadline: 45 seconds for a chat answer, 150 seconds for advice and 30 seconds for phrasing an alert. The chain holds back time for later providers, so one provider that hangs can't use the whole deadline.
+- Every call leaves a record of its time, tokens, cost and ending, with no text from the prompt or the reply ([ADR-0015](adr/0015-model-call-traces.md)).
 - When every provider fails, urgent alerts go out as plain facts that code writes. Advice that can't be checked is held back: a bench swap isn't sent, and the waiver board is replaced by a short note saying why.
 
 ## On AWS
@@ -270,6 +271,6 @@ Packages under `src/main/java/otto` are grouped by feature.
 | `sleeper`, `nflverse`, `research`, `directory` | Data sources, the news cache and the player directory |
 | `followed`, `league` | Multiple leagues and each league's rules |
 | `model` | `ModelChain`, the provider fallback |
-| `traces` | Where traces of model calls are kept, and their deletion |
+| `traces` | How each model call went, and where that is kept |
 | `telegram`, `aws`, `storage`, `account` | Telegram, the Lambda handlers, storage backends and account deletion |
 | `format` | Telegram HTML escaping and cleanup, and the colored dots |

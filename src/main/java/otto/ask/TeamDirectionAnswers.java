@@ -68,7 +68,7 @@ public class TeamDirectionAnswers {
         this.directions = directions;
         this.choices = choices;
         this.advice = advice;
-        this.form = AdviceForm.of(INSTRUCTIONS, check::check);
+        this.form = AdviceForm.of("team-direction", INSTRUCTIONS, check::check);
     }
 
     /**

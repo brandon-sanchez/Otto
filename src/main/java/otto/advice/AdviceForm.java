@@ -14,12 +14,18 @@ public interface AdviceForm<T> {
     /**
      * Returns a form from its instructions and its check.
      *
+     * @param name see {@link #name}
      * @param check reads one raw reply against the bundle it was written
      *        from, as {@link #check} does
      */
-    static <T> AdviceForm<T> of(String instructions,
+    static <T> AdviceForm<T> of(String name, String instructions,
             BiFunction<EvidenceBundle, String, AdviceCheck.Verdict<T>> check) {
         return new AdviceForm<>() {
+            @Override
+            public String name() {
+                return name;
+            }
+
             @Override
             public String instructions() {
                 return instructions;
@@ -31,6 +37,13 @@ public interface AdviceForm<T> {
             }
         };
     }
+
+    /**
+     * The form's prompt in a few words, such as {@code waiver-board}.
+     * Traces are compared by it, so it stays the same when the
+     * instructions change.
+     */
+    String name();
 
     /** The system instructions for every call made under this form. */
     String instructions();

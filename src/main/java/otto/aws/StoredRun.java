@@ -3,6 +3,7 @@ package otto.aws;
 import java.util.function.Supplier;
 
 import otto.storage.JsonStore;
+import otto.traces.Traces;
 
 /**
  * One invocation's work, and the store call that keeps what it learned.
@@ -10,13 +11,24 @@ import otto.storage.JsonStore;
  * Snapshot and then lost a feed has learned the Snapshot. A store that
  * fails as well never hides why the run failed: it is attached to the
  * first failure rather than thrown over it.
+ *
+ * <p>The run ends by waiting, for a few seconds at most, for its traces
+ * to be saved. Everything the user gets has been sent by then.
  */
 final class StoredRun {
 
     private StoredRun() {
     }
 
-    static <T> T storing(JsonStore store, Supplier<T> work) {
+    static <T> T storing(JsonStore store, Traces traces, Supplier<T> work) {
+        try {
+            return storing(store, work);
+        } finally {
+            traces.flush();
+        }
+    }
+
+    private static <T> T storing(JsonStore store, Supplier<T> work) {
         T outcome;
         try {
             outcome = work.get();

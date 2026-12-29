@@ -11,6 +11,8 @@ import org.springframework.ai.chat.client.ChatClient;
  *        store it
  * @param model the model id the provider is asked for, such as
  *        {@code claude-sonnet-5-5}
+ * @param reasoningLevel how much the model is asked to think, as the
+ *        provider names it, such as {@code low}
  */
-public record ChatProvider(String name, String model, ChatClient chat) {
+public record ChatProvider(String name, String model, String reasoningLevel, ChatClient chat) {
 }

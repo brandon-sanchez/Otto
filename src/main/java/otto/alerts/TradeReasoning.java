@@ -94,7 +94,7 @@ class TradeReasoning {
         this.shapes = shapes;
         this.research = research;
         this.advice = advice;
-        this.form = AdviceForm.of(INSTRUCTIONS, check::check);
+        this.form = AdviceForm.of("trade-reasoning", INSTRUCTIONS, check::check);
     }
 
     /**

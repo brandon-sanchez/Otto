@@ -103,7 +103,7 @@ public class HabitService {
                     .outcome(new Outcome.Sent(codeWritten(report, bundle)))));
         }
         HabitForm form = new HabitForm(check);
-        AdviceResult<AdviceAnswer> result = writer.write(bundle, form);
+        AdviceResult<AdviceAnswer> result = writer.write(bundle, form, runId);
         Outcome outcome;
         switch (result) {
             case AdviceResult.Approved<AdviceAnswer> approved ->

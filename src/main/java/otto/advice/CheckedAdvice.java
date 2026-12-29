@@ -117,7 +117,8 @@ public class CheckedAdvice {
     /** Uses a verified, code-written answer when the model cannot explain the same facts. */
     public Checked write(EvidenceBundle bundle, AdviceForm<AdviceAnswer> form, Run run,
             Instant now, AnswerDelivery delivery, Supplier<String> verifiedFallback) {
-        AdviceResult<AdviceAnswer> result = laidOut(writer.write(bundle, form));
+        String runId = runId(bundle, run, now);
+        AdviceResult<AdviceAnswer> result = laidOut(writer.write(bundle, form, runId));
         Outcome outcome = switch (result) {
             case AdviceResult.Approved<AdviceAnswer> approved ->
                 delivered(approved.answer().message(), delivery);
@@ -128,15 +129,20 @@ public class CheckedAdvice {
             case AdviceResult.Unavailable<AdviceAnswer> unavailable ->
                 fallbackOrWithheld(verifiedFallback, delivery, unavailable.reason());
         };
-        return new Checked(runs.record(record(bundle, form, run, result, now, outcome)), result);
+        return new Checked(runs.record(record(runId, bundle, form, run, result, now,
+                outcome)), result);
     }
 
-    private DecisionRecord record(EvidenceBundle bundle, AdviceForm<AdviceAnswer> form, Run run,
-            AdviceResult<AdviceAnswer> result, Instant now, Outcome outcome) {
+    private static String runId(EvidenceBundle bundle, Run run, Instant now) {
         List<String> parts = new ArrayList<>(run.keys());
         parts.add(bundle.identity());
         parts.add(now.toString());
-        String runId = RunIds.stable(run.runIdPrefix(), parts.toArray(String[]::new));
+        return RunIds.stable(run.runIdPrefix(), parts.toArray(String[]::new));
+    }
+
+    private DecisionRecord record(String runId, EvidenceBundle bundle,
+            AdviceForm<AdviceAnswer> form, Run run, AdviceResult<AdviceAnswer> result,
+            Instant now, Outcome outcome) {
         return DecisionRecord.forRun(runId, run.kind(), now, userId, run.league().leagueId(),
                         OttoJson.MAPPER.valueToTree(run.league()))
                 .candidates(run.candidates())
