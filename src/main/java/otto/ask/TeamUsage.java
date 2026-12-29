@@ -11,23 +11,28 @@ import org.springframework.stereotype.Component;
 
 import otto.advice.ToolAnswer;
 import otto.format.TelegramHtml;
+import otto.matchup.MatchupSources;
+import otto.matchup.MatchupSourcesFactory;
 import otto.matchup.Position;
+import otto.matchup.RankWords;
+import otto.matchup.Ranking;
 import otto.matchup.TeamNames;
-import otto.nflverse.NflverseStore;
+import otto.matchup.OffenseStat;
+import otto.matchup.WeekSpan;
 import otto.nflverse.PlayerUsage;
 import otto.nflverse.Schedule;
 
 /**
- * One team's usage by position group over its most recent finished
- * games, from the stored nflverse data: each player's snaps, targets and
- * carries with his share of the team's, and each group's share of the
- * team's targets and carries.
+ * One team's usage by position group over its most recent finished games, from
+ * the stored nflverse data: each player's snaps, targets and carries with his
+ * share of the team's, each group's share of the team's targets and carries,
+ * and how pass-heavy the team is.
  *
- * A group's target and carry shares are sums over its players, but its
- * snaps never are: two backs on the field at once would count the same
- * snap twice. A week a source does not hold is written as missing, never
- * as zero. The answer is rendered here, bounded by {@link #WEEKS_SHOWN}
- * and {@link #PLAYERS_SHOWN}, so it always fits one Telegram message.
+ * <p>A group's target and carry shares are sums over its players, but its snaps
+ * never are: two backs on the field at once would count the same snap twice. A
+ * week a source does not hold is written as missing, never as zero. The answer
+ * is bounded by {@link #WEEKS_SHOWN} and {@link #PLAYERS_SHOWN}, so it always
+ * fits one Telegram message.
  */
 @Component
 public class TeamUsage {
@@ -43,10 +48,10 @@ public class TeamUsage {
             .reversed()
             .thenComparing(TeamUsage::name);
 
-    private final NflverseStore nflverse;
+    private final MatchupSourcesFactory sources;
 
-    public TeamUsage(NflverseStore nflverse) {
-        this.nflverse = nflverse;
+    public TeamUsage(MatchupSourcesFactory sources) {
+        this.sources = sources;
     }
 
     /**
@@ -98,11 +103,12 @@ public class TeamUsage {
             return ToolAnswer.unavailable(
                     "\"%s\" is not a position group; use QB, RB, WR or TE".formatted(position));
         }
-        Optional<PlayerUsage> usage = PlayerUsage.from(nflverse);
+        MatchupSources open = sources.open();
+        Optional<PlayerUsage> usage = open.usage();
         if (usage.isEmpty()) {
             return ToolAnswer.unavailable("no nflverse weekly stats are stored yet");
         }
-        Optional<Schedule> schedule = nflverse.schedule();
+        Optional<Schedule> schedule = open.store().schedule();
         if (schedule.isEmpty()) {
             return ToolAnswer.unavailable("no NFL schedule is stored yet");
         }
@@ -113,8 +119,8 @@ public class TeamUsage {
                     ToolAnswer<StatsSpan.Window> window = parsed.span().window(schedule.get(),
                             usage.get().season(), usage.get().priorSeasonFinal(), code.get());
                     yield window.facts() == null ? ToolAnswer.unavailable(window.unavailable())
-                            : ToolAnswer.of(report(usage.get(), code.get(), group.orElse(null),
-                                    window.facts().weeks(), snapShareOnly));
+                            : ToolAnswer.of(report(open, usage.get(), code.get(),
+                                    group.orElse(null), window.facts().weeks(), snapShareOnly));
                 }
             };
         }
@@ -123,11 +129,12 @@ public class TeamUsage {
             return ToolAnswer.unavailable("%s has no finished game in the %s season stored"
                     .formatted(code.get(), usage.get().season()));
         }
-        return ToolAnswer.of(report(usage.get(), code.get(), group.orElse(null), weeks, snapShareOnly));
+        return ToolAnswer.of(report(open, usage.get(), code.get(), group.orElse(null), weeks,
+                snapShareOnly));
     }
 
-    private static Report report(PlayerUsage usage, String team, Position group,
-            List<Integer> weeks, boolean snapShareOnly) {
+    private static Report report(MatchupSources sources, PlayerUsage usage, String team,
+            Position group, List<Integer> weeks, boolean snapShareOnly) {
         if (snapShareOnly) {
             return snapShares(usage, team, group, weeks);
         }
@@ -148,9 +155,42 @@ public class TeamUsage {
                     ? everyGroup(week, games, totals)
                     : oneGroup(week, group, games, totals));
         }
+        table.append(passRate(sources, usage.season(), team, group));
         return new Report(team, usage.season(), usage.priorSeasonFinal(),
                 group == null ? null : group.name(), weeks, missing,
                 table.toString());
+    }
+
+    private static String passRate(MatchupSources sources, String season, String team,
+            Position group) {
+        Position readFor = group == null ? Position.WR : group;
+        Optional<Ranking> ranking = sources.rankings()
+                .teams(OffenseStat.PASS_RATE_OVER_EXPECTED, readFor, WeekSpan.SEASON)
+                .filter(ranked -> ranked.weeks().season().equals(season));
+        Optional<Ranking.Placement> placement = ranking.flatMap(ranked -> ranked.placement(team));
+        if (placement.isEmpty()) {
+            return "Pass rate over expected: missing - no stored neutral play for this team\n";
+        }
+        String recent = sources.recentWeeks()
+                .map(span -> "; last %d weeks: %s".formatted(WeekSpan.RECENT_WEEKS,
+                        sources.rankings()
+                                .teams(OffenseStat.PASS_RATE_OVER_EXPECTED, readFor, span)
+                                .flatMap(ranked -> ranked.placement(team))
+                                .map(TeamUsage::passRate)
+                                .orElse("missing")))
+                .orElse("");
+        return "Pass rate over expected: %s, %s of %d%s\n(%s, %s)\n".formatted(
+                passRate(placement.get()),
+                RankWords.matchupLine(ranking.get(), placement.get()).orElseThrow(),
+                ranking.get().population().size(), recent,
+                RankWords.weeks(ranking.get().weeks()), OffenseStat.NEUTRAL_PLAYS);
+    }
+
+    private static String passRate(Ranking.Placement placement) {
+        return "%s on %s".formatted(
+                RankWords.value(OffenseStat.PASS_RATE_OVER_EXPECTED, placement.value()),
+                RankWords.count(placement.sample(),
+                        OffenseStat.PASS_RATE_OVER_EXPECTED.sampleUnit()));
     }
 
     private static Report snapShares(PlayerUsage usage, String team, Position group,

@@ -27,9 +27,13 @@ public final class RankWords {
 
     /**
      * Returns a value as the stat is quoted: a whole percentage, a whole
-     * count, two decimal places for a rating, or one decimal place.
+     * count, two decimal places for a rating, or one decimal place. A
+     * team stat carries its sign, such as "+4.2%".
      */
     public static String value(RankedStat stat, double value) {
+        if (stat instanceof OffenseStat) {
+            return String.format(Locale.ROOT, "%+.1f%%", value);
+        }
         if (stat.percentage()) {
             return percent(value);
         }
@@ -77,6 +81,12 @@ public final class RankWords {
                     .formatted(position.plural())
                     + "allow the fewest fantasy points; the last is the easiest";
         }
+        if (stat instanceof OffenseStat) {
+            return "1st is the most pass-heavy offense, the one furthest above its expected pass "
+                    + "rate; a pass-heavy offense is %s news for %s; %s".formatted(
+                            position == Position.RB ? "bad" : "good", position.plural(),
+                            OffenseStat.NEUTRAL_PLAYS);
+        }
         if (stat instanceof DefenseStat) {
             return "1st is the toughest defense for %s to face, the one with the %s %s; "
                     .formatted(position.plural(), stat.highestRanksFirst() ? "highest" : "lowest",
@@ -101,6 +111,11 @@ public final class RankWords {
                     toughness(placement.rank()), plural);
             case ScheduleStat _ -> "%s remaining schedule for %s".formatted(
                     toughness(placement.rank()), plural);
+            case OffenseStat _ -> switch (ranking.tone(placement)) {
+                case BAD -> "bad news for " + plural;
+                case GOOD -> "good news for " + plural;
+                case NEUTRAL -> "the middle of the league";
+            };
             case PlayerStat _ -> switch (ranking.tone(placement)) {
                 case BAD -> "bad news for his fantasy output";
                 case GOOD -> "good news for his fantasy output";
@@ -110,10 +125,10 @@ public final class RankWords {
     }
 
     /**
-     * Returns a defense's or remaining schedule's rank as every message
-     * shows it, its matchup dot first and the rank bold: "🔴 <b>1st</b>
-     * against WRs", or "🟢 <b>27th</b> hardest remaining schedule for
-     * WRs". Empty for a player's own stat, whose rank reads as
+     * Returns a defense's, remaining schedule's or offense's rank as every
+     * message shows it, such as "🔴 <b>1st</b> against WRs", "🟢 <b>27th</b>
+     * hardest remaining schedule for WRs" or "🟢 <b>4th</b> most pass-heavy
+     * offense". Empty for a player's own stat, whose rank reads as
      * {@link #placed}.
      */
     public static Optional<String> matchupLine(Ranking ranking, Ranking.Placement placement) {
@@ -124,6 +139,8 @@ public final class RankWords {
             case DefenseStat _ -> Optional.of("%s against %s".formatted(rank, group));
             case ScheduleStat _ -> Optional.of(
                     "%s hardest remaining schedule for %s".formatted(rank, group));
+            case OffenseStat _ -> Optional.of("%s <b>%s</b> most pass-heavy offense".formatted(
+                    ranking.dot(placement).emoji(), Ordinal.of(placement.rank())));
             case PlayerStat _ -> Optional.empty();
         };
     }

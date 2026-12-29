@@ -173,7 +173,7 @@ public class MatchupFacts {
         /**
          * Returns the rank of one stat for the player: his own for a player
          * stat, this week's opposing defense's for a defense stat, or his
-         * team's for a schedule stat. Empty when the stat does not apply to
+         * team's for a schedule or team stat. Empty when the stat does not apply to
          * him or no stored source ranks it.
          */
         public Optional<EvidenceItem> rank(String playerId, String fullName,
@@ -184,6 +184,7 @@ public class MatchupFacts {
                         case DefenseStat defenses ->
                             defenseRanks(subject, List.of(defenses)).findFirst();
                         case ScheduleStat ignored -> restOfSeason(subject);
+                        case OffenseStat offense -> teamRank(subject, offense);
                     });
         }
 
@@ -548,6 +549,15 @@ public class MatchupFacts {
                                             .formatted(position.plural())
                                             + "its opponents rated on "
                                             + sources.scheduleStrength().orElseThrow().basis())));
+        }
+
+        private Optional<EvidenceItem> teamRank(Subject subject, OffenseStat stat) {
+            return subject.team().flatMap(team -> sources.rankings()
+                    .teams(stat, subject.position(), WeekSpan.SEASON)
+                    .flatMap(ranking -> ranking.placement(team)
+                            .map(placement -> rankedItem(
+                                    itemId("team-" + RankWords.slug(stat), subject), team,
+                                    ranking, placement, "how pass-heavy his team is"))));
         }
 
         private Optional<Schedule> schedule() {

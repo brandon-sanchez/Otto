@@ -149,10 +149,12 @@ public class PlayerTools {
             One NFL team's usage by position group from nflverse, for a
             specific NFL week when requested or the last four finished games: each player's
             snaps and snap share, targets and target share, carries and
-            carry share, and the group's share of the team's targets and
-            carries. Its table is written to fit one message; show it as
+            carry share, the group's share of the team's targets and
+            carries, and the team's pass rate over expected (PROE) with its
+            league rank. Its table is written to fit one message; show it as
             it is. Call this for "Chargers RB usage", "Lions targets by
-            position", backfield splits and target shares. For "that week",
+            position", backfield splits, target shares and "how pass-heavy
+            are the Bills?". For "that week",
             use the exact NFL week established in the conversation. For a snap
             share comparison, request snapShareOnly.""")
     public ToolAnswer<TeamUsage.Report> getTeamUsage(
@@ -184,8 +186,8 @@ public class PlayerTools {
     @LeagueNeed(LeagueNeed.When.RANKED_IN_FANTASY_POINTS)
     @Tool(name = "get_league_rank", description = """
             Where one player ranks among his position, one defense
-            against a position, or one team's remaining schedule for a
-            position, on one stat this season, with the top and bottom
+            against a position, one team's remaining schedule for a
+            position, or how pass-heavy one team is, on one stat this season, with the top and bottom
             of the table. """ + RankConvention.DIRECTION + " "
             + RankConvention.TONE + """
              Quote ranks as written, such as 3rd or 5th from the bottom.
@@ -196,8 +198,8 @@ public class PlayerTools {
             group of multiple positions. Call this
             for "where does he
             rank in target share", "best pass rush in the league",
-            "toughest run defense" or "easiest schedule the rest of the
-            way".""")
+            "toughest run defense", "easiest schedule the rest of the
+            way" or "which teams pass the most over expected".""")
     public ToolAnswer<LeagueRankLookup.Answer> getLeagueRank(
             @ToolParam(description = """
                     The stat: for a player, any stat get_stat_leaders
@@ -205,15 +207,16 @@ public class PlayerTools {
                     yards_before_contact_per_carry; points_allowed, rushing_yards_allowed,
                     yards_before_contact_allowed, pressure_rate or
                     blitz_rate for a defense; remaining_schedule for a
-                    team's rest of season.""")
+                    team's rest of season; pass_rate_over_expected
+                    (PROE) for a team's offense.""")
             String stat,
             @ToolParam(description = """
                     QB, RB, WR or TE: the players' position, or the
                     position a defense is ranked against.""")
             String position,
             @ToolParam(required = false, description = """
-                    The player's full name, or the team for a defense
-                    or schedule stat, such as Lions or DET. Leave it out for the
+                    The player's full name, or the team for a defense,
+                    schedule or offense stat, such as Lions or DET. Leave it out for the
                     table alone.""")
             String who) {
         return leagueRanks.lookup(stat, position, who);

@@ -14,12 +14,14 @@ import java.util.stream.Collectors;
 import otto.nflverse.DefenseVersusPosition;
 import otto.nflverse.NflverseStore;
 import otto.nflverse.PfrDefense;
+import otto.nflverse.PlayByPlay;
 import otto.nflverse.RushingAdvancedStats;
 
 /**
- * Ranks players within a position, defenses against a position, and
- * remaining schedules for a position, for the stats in {@link PlayerStat},
- * {@link DefenseStat} and {@link ScheduleStat}, so that Otto can say "3rd
+ * Ranks players within a position, defenses against a position,
+ * remaining schedules for a position and offenses, for the stats in
+ * {@link PlayerStat}, {@link DefenseStat}, {@link ScheduleStat} and
+ * {@link OffenseStat}, so that Otto can say "3rd
  * in tight-end volume" or "the 1st pass rush in the league".
  *
  * <p>Rankings read from one {@link MatchupSources}, and each stat is
@@ -53,7 +55,8 @@ public final class LeagueRankings {
 
     /**
      * @param position null for a ranking across every position
-     * @param span the weeks a player ranking covers; null for a defense or schedule
+     * @param span the weeks a player or team ranking covers; null for a
+     *        defense or schedule
      */
     private record RankingKey(RankedStat stat, Position position, WeekSpan span) {
     }
@@ -203,6 +206,40 @@ public final class LeagueRankings {
                     return Ranking.rank(stat, position, new Ranking.Weeks(strength.season(),
                             false, strength.firstWeek(), strength.lastWeek()), measurements);
                 }));
+    }
+
+    /**
+     * Ranks every offense on the stat over the span.
+     *
+     * @param position the position the rank is read for, which decides
+     *        whether passing more is good news
+     * @return empty when the play-by-play holds no neutral play in the span
+     */
+    public Optional<Ranking> teams(OffenseStat stat, Position position, WeekSpan span) {
+        return ranked.computeIfAbsent(new RankingKey(stat, position, span), key -> switch (stat) {
+            case PASS_RATE_OVER_EXPECTED -> passRateOverExpected(position, span);
+        });
+    }
+
+    private Optional<Ranking> passRateOverExpected(Position position, WeekSpan span) {
+        return store.playByPlay().flatMap(plays -> {
+            List<PlayByPlay.NeutralPlays> neutral = plays.neutralPlays().stream()
+                    .filter(game -> span.contains(game.week()))
+                    .toList();
+            List<Ranking.Measurement> measurements = new ArrayList<>();
+            neutral.stream().collect(Collectors.groupingBy(PlayByPlay.NeutralPlays::team))
+                    .forEach((team, games) -> {
+                        int count = games.stream().mapToInt(PlayByPlay.NeutralPlays::plays).sum();
+                        double extraPasses = games.stream()
+                                .mapToDouble(game -> game.passes() - game.expectedPasses()).sum();
+                        measurements.add(new Ranking.Measurement(team, team,
+                                100 * extraPasses / count, count));
+                    });
+            return span(neutral.stream().mapToInt(PlayByPlay.NeutralPlays::week)
+                    .summaryStatistics(), plays.season(), plays.priorSeasonFinal())
+                    .map(weeks -> Ranking.rank(OffenseStat.PASS_RATE_OVER_EXPECTED, position, weeks,
+                            measurements));
+        });
     }
 
     private Optional<Ranking> fromTable(DefenseStat stat, Position position,

@@ -14,6 +14,8 @@ import otto.matchup.MatchupSourcesFactory;
 import otto.matchup.PlayerStat;
 import otto.matchup.Position;
 import otto.matchup.Ranking;
+import otto.matchup.OffenseStat;
+import otto.matchup.WeekSpan;
 import otto.nflverse.DefenseVersusPositionBuilder;
 import otto.nflverse.NflverseFeedService;
 
@@ -247,5 +249,23 @@ class LeagueRankingsScenarioTest extends WireSeamTest {
         assertThat(passers.placement(LOVE).orElseThrow().value()).isCloseTo(2.0, within(1e-9));
         assertThat(passers.unranked()).extracting(Ranking.Unranked::id, Ranking.Unranked::reason)
                 .contains(tuple(PURDY, Ranking.Reason.MISSING));
+    }
+
+    @Test
+    void offensesRankByTheirPassRateOverExpectedInNeutralPlays() {
+        SleeperStubs.healthyInSeason(sleeper);
+        NflverseStubs.chargersUsage(nflverse);
+        feeds.updateIfDue();
+
+        Ranking offenses = rankings().teams(OffenseStat.PASS_RATE_OVER_EXPECTED, Position.WR,
+                WeekSpan.SEASON).orElseThrow();
+
+        assertThat(offenses.ranked()).extracting(Ranking.Placement::id, Ranking.Placement::sample)
+                .containsExactly(tuple("LAC", 22), tuple("SEA", 25));
+        assertThat(offenses.placement("LAC").orElseThrow().value())
+                .as("12 passes against 13.0880 expected").isCloseTo(-4.9456, within(0.0001));
+        assertThat(offenses.placement("SEA").orElseThrow().value())
+                .as("12 passes against 15.47 expected").isCloseTo(-13.88, within(0.005));
+        assertThat(offenses.population().describe()).isEqualTo("of 2 teams");
     }
 }
