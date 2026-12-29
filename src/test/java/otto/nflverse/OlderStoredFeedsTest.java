@@ -14,7 +14,7 @@ import otto.storage.JsonStore;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class StoredWithoutDropbacksTest {
+class OlderStoredFeedsTest {
 
     private static final Instant AT = Instant.parse("2026-10-01T12:00:00Z");
 
@@ -37,20 +37,23 @@ class StoredWithoutDropbacksTest {
         }
     });
 
-    /** Stores the value, then drops its dropbacks field, as a copy from before it held them. */
-    private void storeWithoutDropbacks(String name, Object value) {
+    private void storeWithout(String name, Object value, String field, String empty) {
         store.write(name, value);
         store.flush();
         String json = new String(documents.get(name), StandardCharsets.UTF_8);
-        String without = json.replaceFirst(",\\s*\"dropbacks\"\\s*:\\s*\\[\\s*]", "");
-        assertThat(without).doesNotContain("dropbacks");
+        String without = json.replaceAll(",\\s*\"%s\"\\s*:\\s*%s".formatted(field, empty), "");
+        assertThat(without).isNotEqualTo(json);
         documents.put(name, without.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void storeWithoutDropbacks(String name, Object value) {
+        storeWithout(name, value, "dropbacks", "\\[\\s*]");
     }
 
     @Test
     void aChartingCopyWithoutDropbacksLoadsHoldingNone() {
         storeWithoutDropbacks("ftn", new FtnCharting("2026", AT, AT,
-                new Coverage(1, List.of()), List.of(), List.of()));
+                new Coverage(1, List.of()), List.of(), List.of(), List.of()));
 
         assertThat(store.read("ftn", FtnCharting.class))
                 .hasValueSatisfying(charting -> assertThat(charting.dropbacks()).isEmpty());
@@ -63,6 +66,41 @@ class StoredWithoutDropbacksTest {
 
         assertThat(store.read("pbp", PlayByPlay.class))
                 .hasValueSatisfying(plays -> assertThat(plays.dropbacks()).isEmpty());
+    }
+
+    @Test
+    void aChartingCopyWithoutSnapsLoadsHoldingNone() {
+        storeWithout("ftn", new FtnCharting("2026", AT, AT, new Coverage(1, List.of()), List.of(),
+                List.of(), List.of()), "games", "\\[\\s*]");
+
+        assertThat(store.read("ftn", FtnCharting.class))
+                .hasValueSatisfying(charting -> assertThat(charting.games()).isEmpty());
+    }
+
+    @Test
+    void aStoredSnapReadsBackAsItWasWritten() {
+        FtnCharting charting = new FtnCharting("2026", AT, AT, new Coverage(1, List.of()),
+                List.of(), List.of(), List.of(new FtnCharting.Game("2026_01_SF_LA", List.of(
+                        new FtnCharting.Snap("40", FtnCharting.Formation.PISTOL, 8, true, false,
+                                true, false, true, 0, false),
+                        new FtnCharting.Snap("62", null, null, false, true, false, true, false,
+                                null, true)))));
+        store.write("ftn", charting);
+
+        assertThat(store.read("ftn", FtnCharting.class)).contains(charting);
+    }
+
+    @Test
+    void aPlayByPlayCopyThatNeverKeptSacksSaysSoInsteadOfNone() {
+        storeWithout("pbp", new PlayByPlay("2026", false, AT, AT, new Coverage(1, List.of()),
+                List.of(), List.of(new PlayByPlay.Dropback("2026_01_SF_LA", "40", 1, "SF", "LAR",
+                        "00-0036389", false, null, null, false, false)), List.of()), "(?:sack|hit)", "false");
+
+        assertThat(store.read("pbp", PlayByPlay.class)).hasValueSatisfying(plays ->
+                assertThat(plays.dropbacks()).singleElement().satisfies(play -> {
+                    assertThat(play.sack()).isNull();
+                    assertThat(play.hit()).isNull();
+                }));
     }
 
     @Test

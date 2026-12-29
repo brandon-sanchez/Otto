@@ -28,7 +28,7 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Row, PlayByPlay> {
             "yardline_100", "air_yards", "rush_attempt", "two_point_attempt",
             "receiver_player_id", "rusher_player_id", "passer_player_id", "qb_scramble",
             "down", "half_seconds_remaining", "wp", "xpass", "pass", "qb_epa", "cpoe",
-            "receiving_yards", "rushing_yards");
+            "receiving_yards", "rushing_yards", "run_location", "sack", "qb_hit");
 
     private static final String PASS = "pass";
 
@@ -84,18 +84,20 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Row, PlayByPlay> {
                 kept.add(new PlayByPlay.Dropback(row.text("game_id"), row.text("play_id"),
                         row.integer("week"), NflTeams.normalize(row.text("posteam")),
                         NflTeams.normalize(row.text("defteam")), blankOrNa(passer) ? null : passer,
-                        scramble, optionalNumber(row, "qb_epa"), optionalNumber(row, "cpoe")));
+                        scramble, optionalNumber(row, "qb_epa"), optionalNumber(row, "cpoe"),
+                        row.integer("sack") == 1, row.integer("qb_hit") == 1));
             }
             String receiver = row.text("receiver_player_id");
             if (!blankOrNa(receiver)) {
                 kept.add(opportunity(row, PlayByPlay.Kind.TARGET, receiver, yardline,
                         optionalInteger(row, "air_yards"),
-                        optionalInteger(row, "receiving_yards")));
+                        optionalInteger(row, "receiving_yards"), null));
             }
             String rusher = row.text("rusher_player_id");
             if (!blankOrNa(rusher) && row.integer("rush_attempt") == 1) {
                 kept.add(opportunity(row, PlayByPlay.Kind.CARRY, rusher, yardline, null,
-                        optionalInteger(row, "rushing_yards")));
+                        optionalInteger(row, "rushing_yards"),
+                        runSide(row.text("run_location"))));
             }
         });
         kept.addAll(neutral.values());
@@ -132,17 +134,27 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Row, PlayByPlay> {
     }
 
     private static PlayByPlay.Opportunity opportunity(Csv.Row row, PlayByPlay.Kind kind,
-            String gsisId, double yardline, Integer airYards, Integer yards) {
+            String gsisId, double yardline, Integer airYards, Integer yards,
+            PlayByPlay.RunSide side) {
         return new PlayByPlay.Opportunity(row.text("game_id"), row.text("play_id"),
                 row.integer("week"), NflTeams.normalize(row.text("posteam")),
                 NflTeams.normalize(row.text("defteam")), kind, gsisId, (int) yardline, airYards,
                 optionalInteger(row, "down"), optionalInteger(row, "half_seconds_remaining"),
-                yards);
+                yards, side);
+    }
+
+    private static PlayByPlay.RunSide runSide(String location) {
+        return switch (location) {
+            case "left" -> PlayByPlay.RunSide.LEFT;
+            case "middle" -> PlayByPlay.RunSide.MIDDLE;
+            case "right" -> PlayByPlay.RunSide.RIGHT;
+            default -> null;
+        };
     }
 
     @Override
     public int contentVersion() {
-        return 5;
+        return 6;
     }
 
     @Override
