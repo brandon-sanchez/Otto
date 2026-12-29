@@ -114,6 +114,13 @@ class FingerprintPinTest {
     }
 
     @Test
+    void transactionsContent() {
+        pin(Feeds.TRANSACTIONS, 1, 2942952609708669839L,
+                new Transactions.Move("00-0039849", LocalDate.parse("2026-10-12"),
+                        Transactions.Kind.TRADED, "ARI", "HOU"));
+    }
+
+    @Test
     void pbpParticipationContent() {
         pin(Feeds.PBP_PARTICIPATION, 1, 5781561941494782773L,
                 new PbpParticipation.TeamGame("2025_01_KC_LAC", 1, "KC", "LAC", 8, 3, 5,

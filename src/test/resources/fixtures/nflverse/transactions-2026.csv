@@ -1,0 +1,7 @@
+season,date,transaction_type,transaction_code,description,gsis_id,esb_id,full_name,first_name,last_name,from_team,to_team
+2026,2026-08-30,reserve-list,RE01,Reserve/Injured,00-0041394,TRO363377,Keagen Trost,Keagen,Trost,LA,LA
+2026,2026-10-12,trades,TR01,Traded,00-0039849,HAR648677,Marvin Harrison Jr.,Marvin,Harrison,ARI,HOU
+2026,2026-12-01,waivers,RL01,"Terminated Via Waivers, all contracts",00-0036265,DIL237740,AJ Dillon,Algiers,Dillon,CAR,
+2026,2026-12-02,signings,PS07,Practice Squad Veteran,00-0036265,DIL237740,AJ Dillon,Algiers,Dillon,,PHI
+2026,2026-12-23,reserve-list,RE01,Reserve/Injured,00-0034844,BAR192674,Saquon Barkley,Saquon,Barkley,PHI,PHI
+2026,2026-12-23,signings,FA01,Free Agent Signing,00-0036265,DIL237740,AJ Dillon,Algiers,Dillon,,PHI

@@ -12,7 +12,8 @@ import java.time.Instant;
  */
 public sealed interface NflverseFeed
         permits Schedule, WeeklyStats, DepthCharts, WeeklyRosters, SnapCounts, FtnCharting,
-                PbpParticipation, NextGenStats, PlayByPlay, ExpectedPoints, Players {
+                PbpParticipation, NextGenStats, PlayByPlay, ExpectedPoints, Players,
+                Transactions {
 
     String season();
 
