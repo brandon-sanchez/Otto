@@ -82,7 +82,9 @@ final class TeamWeaknessEvidence {
             Optional<Direction> direction) {
     }
 
-    static EvidenceBundle bundle(Facts facts, int maxLength, Instant now) {
+    /** @param aboutTradedPlayers what is known about the players the trade offers move */
+    static EvidenceBundle bundle(Facts facts, List<EvidenceItem> aboutTradedPlayers,
+            int maxLength, Instant now) {
         List<EvidenceItem> evidence = new ArrayList<>();
         evidence.add(item("summary", now, summary(facts)));
         if (facts.everyLeague()) {
@@ -118,6 +120,7 @@ final class TeamWeaknessEvidence {
                             .noneMatch(known -> known.id().equals(item.id())))
                     .forEach(evidence::add);
         }
+        evidence.addAll(aboutTradedPlayers);
         facts.tradesClosed().ifPresent(reason -> evidence.add(item("trade-deadline", now,
                 Map.of("tradeDeadline", reason))));
         if (!facts.limits().isEmpty()) {

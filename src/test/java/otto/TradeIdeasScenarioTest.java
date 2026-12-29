@@ -607,6 +607,35 @@ class TradeIdeasScenarioTest extends WireSeamTest {
     }
 
     @Test
+    void anOfferIsExplainedByTheGrowingShareThatDecidesIt() {
+        redraftLeague("sleeper/rosters-offers.json");
+        NflverseStubs.saquonBarkleysRoleGrows(nflverse);
+        feeds.updateIfDue();
+        String growing = CHECKED + " Saquon Barkley's share of the carries jumped to 67% in week "
+                + "3 from 27% before that, so buy him now.";
+        OutboundStubs.llmCallsToolThenPhrases(llm, "suggest_trades", "{}", NARRATION);
+        OutboundStubs.llmAdvises(llm, answer(growing, GOEDERT, JEFFERSON, BARKLEY));
+
+        ask("what trades should I make and why?");
+
+        Map<String, Map<String, String>> evidence = evidence(RunKind.TRADE_IDEAS);
+        assertThat(evidence.get("usage-trend-" + BARKLEY)).containsEntry("carryShare",
+                "67% in week 3, up from 27% in weeks 1 to 2");
+        assertThat(evidence).doesNotContainKey("matchup-opponent-" + BARKLEY);
+        theUserReads(growing);
+    }
+
+    @Test
+    void offersStillGoOutWhenTheStoredStatsCannotBeRead() {
+        redraftLeague("sleeper/rosters-offers.json");
+        store.write("nflverse-weekly-stats", "not a stats document");
+
+        askForTrades("{}");
+
+        theUserReads(CHECKED);
+    }
+
+    @Test
     void rejectedModelWordingFallsBackToTheVerifiedOffers() {
         redraftLeague("sleeper/rosters-offers.json");
         OutboundStubs.llmCallsToolThenPhrases(llm, "suggest_trades", "{}", NARRATION);

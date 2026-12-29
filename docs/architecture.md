@@ -157,6 +157,8 @@ The tools fall into two kinds:
 
 Code makes every start and sit call. For a lineup swap or a comparison, the model reads what `PlayerAnalytics` holds about both players and writes a short reason, which code places under the call. If the stored facts can't be read or no reason passes the Advice Check, the call goes out without one.
 
+A trade offer carries the same facts about every player it moves, except this week's matchup, which a trade outlasts.
+
 `AskToolNamesTest` lists every tool name, so adding or renaming a tool is a deliberate change.
 
 ### Which league a question is about

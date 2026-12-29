@@ -25,6 +25,7 @@ import otto.advice.EvidenceBundle;
 import otto.advice.FriendVoice;
 import otto.advice.RankConvention;
 import otto.advice.ToolAnswer;
+import otto.analytics.PlayerAnalytics;
 import otto.ceiling.Ceiling;
 import otto.directory.DirectoryPlayer;
 import otto.directory.PlayerDirectory;
@@ -110,7 +111,8 @@ public class TeamWeaknesses {
             When "limits" is present, say each limit plainly in one sentence where it
             matters. Never write a confidence label such as High or Medium. Stay under
             "maxLength" characters.
-            """ + AdvicePrompt.answerShape(AdvicePrompt.Naming.LISTED_BY_FULL_NAME);
+            """ + TradeIdeaEvidence.PLAYER_FACTS_RULE
+            + AdvicePrompt.answerShape(AdvicePrompt.Naming.LISTED_BY_FULL_NAME);
 
     private static final CheckedAdvice.Fallbacks FALLBACKS = new CheckedAdvice.Fallbacks(
             "I cannot reach my language model to explain your team right now",
@@ -138,14 +140,15 @@ public class TeamWeaknesses {
     private final TradeOffers offers;
     private final HabitService habits;
     private final TradeWindows tradeWindows;
+    private final PlayerAnalytics analytics;
     private final CheckedAdvice advice;
     private final AdviceForm<AdviceAnswer> form;
 
     public TeamWeaknesses(UserWeekLoader loader, RestOfSeasonProjections restOfSeason,
             TeamProfiler profiler, LeagueShapes shapes, PlayerDirectoryStore directory,
             MarketValues market, TeamDirections directions, TradeOffers offers,
-            HabitService habits, TradeWindows tradeWindows, CheckedAdvice advice,
-            AdviceCheck check) {
+            HabitService habits, TradeWindows tradeWindows, PlayerAnalytics analytics,
+            CheckedAdvice advice, AdviceCheck check) {
         this.loader = loader;
         this.restOfSeason = restOfSeason;
         this.profiler = profiler;
@@ -156,6 +159,7 @@ public class TeamWeaknesses {
         this.offers = offers;
         this.habits = habits;
         this.tradeWindows = tradeWindows;
+        this.analytics = analytics;
         this.advice = advice;
         this.form = AdviceForm.of(INSTRUCTIONS, (bundle, reply) ->
                 QuietHabits.failHabitMentions(check.check(bundle, reply)));
@@ -238,8 +242,10 @@ public class TeamWeaknesses {
                         : List.of(),
                 market(league, now), sidelined(mine, user), season.weeks(),
                 tradesClosed, limits(mine, user), everyLeague, direction(league, now));
-        EvidenceBundle bundle = QuietHabits.add(TeamWeaknessEvidence.bundle(facts, MAX_LENGTH,
-                now), lean, now);
+        EvidenceBundle bundle = QuietHabits.add(TeamWeaknessEvidence.bundle(facts,
+                TradeIdeaEvidence.playerItems(facts.trades(), league,
+                        analytics.forWeek(league.week().weekNumber(), now)), MAX_LENGTH, now),
+                lean, now);
         CheckedAdvice.Checked checked = advice.write(bundle, form,
                 new CheckedAdvice.Run(RUN_ID_PREFIX, List.of(league.league().leagueId()),
                         RunKind.TEAM_WEAKNESSES, league.league(), List.of(), "explanation"),
