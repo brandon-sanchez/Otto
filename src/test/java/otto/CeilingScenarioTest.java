@@ -144,6 +144,29 @@ class CeilingScenarioTest extends WireSeamTest {
     }
 
     @Test
+    void aLittleUsedPlayerIsNotToldThatScorelessWeeksAreRare() {
+        aWeekOfDataOnDisk();
+        sleeper.stubFor(get(urlEqualTo(SleeperStubs.PROJECTIONS_PATH))
+                .willReturn(aResponse().withHeader("Content-Type", "application/json")
+                        .withBody("""
+                                {"6794": {"rec": 1, "rec_yd": 25}}
+                                """)));
+        checkRunner.runCheck();
+        OutboundStubs.llmCallsToolThenPhrases(llm, "get_player_ceiling",
+                "{\"player\":\"Justin Jefferson\"}", NARRATION);
+        OutboundStubs.llmAdvises(llm, "{\"message\": \"Justin Jefferson.\", "
+                + "\"players\": [\"6794\"], \"claims\": []}");
+
+        ask("what's Justin Jefferson's ceiling?");
+
+        llm.verify(1, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                .withRequestBody(containing("legalMoves"))
+                .withRequestBody(containing("3.5 points this week"))
+                .withRequestBody(containing("0 to 5 points in about three weeks in four"))
+                .withRequestBody(containing("0 points or fewer at least one week in ten")));
+    }
+
+    @Test
     void pastBoomWeeksAreLabelledAsHistory() {
         aWeekOfDataOnDisk();
         OutboundStubs.llmCallsToolThenPhrases(llm, "get_player_ceiling", JACOBS, NARRATION);
