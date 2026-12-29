@@ -71,16 +71,23 @@ class FingerprintPinTest {
 
     @Test
     void playByPlayContent() {
-        pin(Feeds.PLAY_BY_PLAY, 4, -3036200583563890729L,
+        pin(Feeds.PLAY_BY_PLAY, 5, -9093370060697889299L,
                 new PlayByPlay.Opportunity("2026_01_SF_LA", "40", 1, "SF", "LAR",
-                        PlayByPlay.Kind.TARGET, "00-0041021", 14, 9));
+                        PlayByPlay.Kind.TARGET, "00-0041021", 14, 9, 3, 95,
+                        12));
     }
 
     @Test
     void playByPlayDropbackContent() {
-        pin(Feeds.PLAY_BY_PLAY, 4, 5281079645388531200L,
+        pin(Feeds.PLAY_BY_PLAY, 5, 1437354174263192917L,
                 new PlayByPlay.Dropback("2026_01_SF_LA", "40", 1, "SF", "LAR", "00-0036389",
-                        false));
+                        false, 0.41, 12.5));
+    }
+
+    @Test
+    void playByPlayNeutralPlaysContent() {
+        pin(Feeds.PLAY_BY_PLAY, 5, -1888729765994194612L,
+                new PlayByPlay.NeutralPlays("2026_01_SF_LA", 1, "SF", 48, 27, 25.5));
     }
 
     @Test

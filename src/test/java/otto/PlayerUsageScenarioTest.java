@@ -13,6 +13,7 @@ import otto.harness.SleeperStubs;
 import otto.harness.WireSeamTest;
 import otto.nflverse.NflverseFeedService;
 import otto.nflverse.NflverseStore;
+import otto.nflverse.Passing;
 import otto.nflverse.PlayerUsage;
 import otto.nflverse.Players;
 
@@ -161,6 +162,20 @@ class PlayerUsageScenarioTest extends WireSeamTest {
 
         assertThat(week(SMITH_NJIGBA, 4).volume())
                 .as("the weekly stats do not hold Seattle's week 4")
+                .isNull();
+    }
+
+    @Test
+    void aQuarterbacksEpaAndCompletionsOverExpectedComeFromHisDropbacks() {
+        Passing herbert = week(HERBERT, 4).passing();
+
+        assertThat(herbert.dropbacks()).as("35 throws and sacks and 5 scrambles").isEqualTo(40);
+        assertThat(herbert.epaPerDropback().orElseThrow()).isCloseTo(-0.16604, within(0.00001));
+        assertThat(herbert.ratedThrows()).isEqualTo(30);
+        assertThat(herbert.completionPercentageOverExpected().orElseThrow())
+                .isCloseTo(-3.92745, within(0.00001));
+        assertThat(week(HAMPTON, 4).passing().epaPerDropback()).isEmpty();
+        assertThat(week(MITCHELL, 5).passing()).as("the play-by-play does not hold week 5")
                 .isNull();
     }
 }

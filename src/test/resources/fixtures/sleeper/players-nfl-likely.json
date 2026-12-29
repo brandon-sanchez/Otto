@@ -340,5 +340,20 @@
     "injury_status": null,
     "number": 13,
     "age": 26
+  },
+  "4881": {
+    "player_id": "4881",
+    "first_name": "Lamar",
+    "last_name": "Jackson",
+    "full_name": "Lamar Jackson",
+    "position": "QB",
+    "fantasy_positions": [
+      "QB"
+    ],
+    "team": "BAL",
+    "status": "Active",
+    "injury_status": null,
+    "number": 13,
+    "age": 26
   }
 }

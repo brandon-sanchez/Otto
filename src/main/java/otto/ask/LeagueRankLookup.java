@@ -228,7 +228,7 @@ public class LeagueRankLookup {
                         ? "%s is not ranked: %s is under the %s the ranking needs.".formatted(
                                 who, RankWords.count(unranked.sample(),
                                         ranking.stat().sampleUnit()),
-                                RankWords.count(ranking.stat().minimumSample(),
+                                RankWords.count(ranking.population().minimumSample(),
                                         ranking.stat().sampleUnit()))
                         : "%s is not ranked: no stored source holds the value.".formatted(who))
                 .orElse("%s is not in this ranking.".formatted(who));

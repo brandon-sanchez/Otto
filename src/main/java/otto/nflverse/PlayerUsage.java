@@ -3,6 +3,7 @@ package otto.nflverse;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,10 +52,11 @@ public final class PlayerUsage {
      * @param receiving null when the weekly stats have no line for him
      * @param opportunities null when the play-by-play does not hold his game
      * @param expected null when ffopportunity does not hold his team's week
+     * @param passing null when the play-by-play does not hold his game's EPA
      */
     public record Game(String gsisId, String player, String position, String team, int week,
             Snaps snaps, Volume volume, Receiving receiving, Opportunities opportunities,
-            Expected expected) {
+            Expected expected, Passing passing) {
     }
 
     /**
@@ -133,8 +135,11 @@ public final class PlayerUsage {
         Builder builder = new Builder(stats.get(), profiles,
                 store.players().map(Players::byPfrId).orElse(Map.of()));
         store.snapCounts().filter(feed -> feed.season().equals(season)).ifPresent(builder::snaps);
-        store.playByPlay().filter(feed -> feed.season().equals(season)).ifPresent(pbp -> builder
-                .opportunities(pbp, store.ftnCharting().filter(ftn -> ftn.season().equals(season))));
+        store.playByPlay().filter(feed -> feed.season().equals(season)).ifPresent(pbp -> {
+            builder.passing(pbp);
+            builder.opportunities(pbp,
+                    store.ftnCharting().filter(ftn -> ftn.season().equals(season)));
+        });
         store.expectedPoints().filter(feed -> feed.season().equals(season))
                 .ifPresent(builder::expected);
         return Optional.of(new PlayerUsage(season, stats.get().priorSeasonFinal(),
@@ -252,6 +257,27 @@ public final class PlayerUsage {
                 if (gameId != null) {
                     game.opportunities = tallies.getOrDefault(key, new Tally(game.team))
                             .opportunities(charted.contains(gameId));
+                }
+            });
+        }
+
+        void passing(PlayByPlay pbp) {
+            Set<TeamWeek> held = new HashSet<>();
+            Map<Key, Passing> passers = new HashMap<>();
+            for (PlayByPlay.Dropback play : pbp.dropbacks()) {
+                if (play.epa() == null) {
+                    continue;
+                }
+                held.add(new TeamWeek(play.offense(), play.week()));
+                if (play.passerId() != null) {
+                    passers.merge(new Key(play.passerId(), play.week()), Passing.of(play),
+                            Passing::plus);
+                    pending(play.passerId(), play.week(), play.offense());
+                }
+            }
+            games.forEach((key, game) -> {
+                if (held.contains(new TeamWeek(game.team, key.week()))) {
+                    game.passing = passers.getOrDefault(key, Passing.NONE);
                 }
             });
         }
@@ -398,6 +424,7 @@ public final class PlayerUsage {
         private Receiving receiving;
         private Opportunities opportunities;
         private Expected expected;
+        private Passing passing;
 
         Pending(String gsisId, int week, String team) {
             this.gsisId = gsisId;
@@ -407,7 +434,7 @@ public final class PlayerUsage {
 
         Game toGame() {
             return new Game(gsisId, player, position, team, week, snaps, volume, receiving,
-                    opportunities, expected);
+                    opportunities, expected, passing);
         }
     }
 }

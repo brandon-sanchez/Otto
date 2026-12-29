@@ -42,7 +42,7 @@ public enum ScheduleStat implements RankedStat {
     }
 
     @Override
-    public int minimumSample() {
+    public int minimumSample(int weeks) {
         return 1;
     }
 

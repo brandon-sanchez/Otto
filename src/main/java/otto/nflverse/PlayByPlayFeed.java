@@ -2,7 +2,10 @@ package otto.nflverse;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -11,7 +14,7 @@ import static otto.nflverse.FeedRows.blankOrNa;
 import static otto.nflverse.FeedRows.optionalNumber;
 import static otto.nflverse.FeedRows.requireColumns;
 
-final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Play, PlayByPlay> {
+final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Row, PlayByPlay> {
 
     /**
      * Scrambles are runs and count as the quarterback's carry, as they do
@@ -23,7 +26,9 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Play, PlayByPlay> {
     private static final Set<String> COLUMNS = Set.of(
             "game_id", "play_id", "week", "season_type", "posteam", "defteam", "play_type",
             "yardline_100", "air_yards", "rush_attempt", "two_point_attempt",
-            "receiver_player_id", "rusher_player_id", "passer_player_id", "qb_scramble");
+            "receiver_player_id", "rusher_player_id", "passer_player_id", "qb_scramble",
+            "down", "half_seconds_remaining", "wp", "xpass", "pass", "qb_epa", "cpoe",
+            "receiving_yards", "rushing_yards");
 
     private static final String PASS = "pass";
 
@@ -53,13 +58,14 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Play, PlayByPlay> {
     }
 
     @Override
-    public Grain<PlayByPlay.Play> grain() {
-        return new Grain.PerGame<>(PlayByPlay.Play::week, PlayByPlay.Play::gameId);
+    public Grain<PlayByPlay.Row> grain() {
+        return new Grain.PerGame<>(PlayByPlay.Row::week, PlayByPlay.Row::gameId);
     }
 
     @Override
-    public List<PlayByPlay.Play> read(Basis basis, Stream<Csv.Row> rows) {
-        List<PlayByPlay.Play> kept = new ArrayList<>();
+    public List<PlayByPlay.Row> read(Basis basis, Stream<Csv.Row> rows) {
+        List<PlayByPlay.Row> kept = new ArrayList<>();
+        Map<GameTeam, PlayByPlay.NeutralPlays> neutral = new LinkedHashMap<>();
         rows.forEach(row -> {
             requireColumns(row, COLUMNS);
             Double yardline = optionalNumber(row, "yardline_100");
@@ -69,6 +75,8 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Play, PlayByPlay> {
                     || yardline == null) {
                 return;
             }
+            neutralPlay(row).ifPresent(play -> neutral.merge(
+                    new GameTeam(play.gameId(), play.team()), play, PlayByPlayFeed::sum));
             Double scrambleFlag = optionalNumber(row, "qb_scramble");
             boolean scramble = scrambleFlag != null && scrambleFlag == 1;
             if (PASS.equals(row.text("play_type")) || scramble) {
@@ -76,53 +84,89 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Play, PlayByPlay> {
                 kept.add(new PlayByPlay.Dropback(row.text("game_id"), row.text("play_id"),
                         row.integer("week"), NflTeams.normalize(row.text("posteam")),
                         NflTeams.normalize(row.text("defteam")), blankOrNa(passer) ? null : passer,
-                        scramble));
+                        scramble, optionalNumber(row, "qb_epa"), optionalNumber(row, "cpoe")));
             }
             String receiver = row.text("receiver_player_id");
             if (!blankOrNa(receiver)) {
-                Double airYards = optionalNumber(row, "air_yards");
                 kept.add(opportunity(row, PlayByPlay.Kind.TARGET, receiver, yardline,
-                        airYards == null ? null : airYards.intValue()));
+                        optionalInteger(row, "air_yards"),
+                        optionalInteger(row, "receiving_yards")));
             }
             String rusher = row.text("rusher_player_id");
             if (!blankOrNa(rusher) && row.integer("rush_attempt") == 1) {
-                kept.add(opportunity(row, PlayByPlay.Kind.CARRY, rusher, yardline, null));
+                kept.add(opportunity(row, PlayByPlay.Kind.CARRY, rusher, yardline, null,
+                        optionalInteger(row, "rushing_yards")));
             }
         });
+        kept.addAll(neutral.values());
         return kept;
     }
 
+    private static Optional<PlayByPlay.NeutralPlays> neutralPlay(Csv.Row row) {
+        Double winProbability = optionalNumber(row, "wp");
+        Double secondsLeft = optionalNumber(row, "half_seconds_remaining");
+        Double expectedPass = optionalNumber(row, "xpass");
+        if (winProbability == null || secondsLeft == null || expectedPass == null
+                || winProbability < PlayByPlay.NEUTRAL_MIN_WIN_PROBABILITY
+                || winProbability > PlayByPlay.NEUTRAL_MAX_WIN_PROBABILITY
+                || secondsLeft <= PlayByPlay.TWO_MINUTE_DRILL_SECONDS) {
+            return Optional.empty();
+        }
+        return Optional.of(new PlayByPlay.NeutralPlays(row.text("game_id"), row.integer("week"),
+                NflTeams.normalize(row.text("posteam")), 1, row.integer("pass"), expectedPass));
+    }
+
+    private static PlayByPlay.NeutralPlays sum(PlayByPlay.NeutralPlays first,
+            PlayByPlay.NeutralPlays second) {
+        return new PlayByPlay.NeutralPlays(first.gameId(), first.week(), first.team(),
+                first.plays() + second.plays(), first.passes() + second.passes(),
+                first.expectedPasses() + second.expectedPasses());
+    }
+
+    private static Integer optionalInteger(Csv.Row row, String column) {
+        Double number = optionalNumber(row, column);
+        return number == null ? null : number.intValue();
+    }
+
+    private record GameTeam(String gameId, String team) {
+    }
+
     private static PlayByPlay.Opportunity opportunity(Csv.Row row, PlayByPlay.Kind kind,
-            String gsisId, double yardline, Integer airYards) {
+            String gsisId, double yardline, Integer airYards, Integer yards) {
         return new PlayByPlay.Opportunity(row.text("game_id"), row.text("play_id"),
                 row.integer("week"), NflTeams.normalize(row.text("posteam")),
-                NflTeams.normalize(row.text("defteam")), kind, gsisId, (int) yardline, airYards);
+                NflTeams.normalize(row.text("defteam")), kind, gsisId, (int) yardline, airYards,
+                optionalInteger(row, "down"), optionalInteger(row, "half_seconds_remaining"),
+                yards);
     }
 
     @Override
     public int contentVersion() {
-        return 4;
+        return 5;
     }
 
     @Override
     public PlayByPlay document(Basis basis, Instant assetUpdatedAt, Instant checkedAt,
-            List<PlayByPlay.Play> rows, Coverage coverage) {
+            List<PlayByPlay.Row> rows, Coverage coverage) {
         List<PlayByPlay.Opportunity> opportunities = new ArrayList<>();
         List<PlayByPlay.Dropback> dropbacks = new ArrayList<>();
-        for (PlayByPlay.Play play : rows) {
-            switch (play) {
+        List<PlayByPlay.NeutralPlays> neutralPlays = new ArrayList<>();
+        for (PlayByPlay.Row row : rows) {
+            switch (row) {
                 case PlayByPlay.Opportunity opportunity -> opportunities.add(opportunity);
                 case PlayByPlay.Dropback dropback -> dropbacks.add(dropback);
+                case PlayByPlay.NeutralPlays neutral -> neutralPlays.add(neutral);
             }
         }
         return new PlayByPlay(basis.season(), basis.priorSeasonFinal(), assetUpdatedAt, checkedAt,
-                coverage, opportunities, dropbacks);
+                coverage, opportunities, dropbacks, neutralPlays);
     }
 
     @Override
     public PlayByPlay recheck(PlayByPlay current, Basis basis, Instant checkedAt) {
         return new PlayByPlay(basis.season(), basis.priorSeasonFinal(), current.assetUpdatedAt(),
-                checkedAt, current.coverage(), current.rows(), current.dropbacks());
+                checkedAt, current.coverage(), current.rows(), current.dropbacks(),
+                current.neutralPlays());
     }
 
     @Override

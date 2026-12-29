@@ -77,7 +77,7 @@ public record Ranking(RankedStat stat, Position position, Weeks weeks, Populatio
     /** Why a measured entry has no rank. */
     public enum Reason {
 
-        /** Its sample is under {@link RankedStat#minimumSample()}. */
+        /** Its sample is under {@link RankedStat#minimumSample(int)}. */
         BELOW_MINIMUM,
 
         /** No stored source holds the value. */
@@ -97,6 +97,10 @@ public record Ranking(RankedStat stat, Position position, Weeks weeks, Populatio
      * @param lastWeek the latest week any value draws on
      */
     public record Weeks(String season, boolean priorSeasonFinal, int firstWeek, int lastWeek) {
+
+        int count() {
+            return lastWeek - firstWeek + 1;
+        }
     }
 
     /**
@@ -147,12 +151,13 @@ public record Ranking(RankedStat stat, Position position, Weeks weeks, Populatio
 
     private static Ranking rank(RankedStat stat, Position position, String group, Weeks weeks,
             List<Measurement> measurements) {
+        int minimumSample = stat.minimumSample(weeks.count());
         List<Measurement> eligible = new ArrayList<>();
         List<Unranked> unranked = new ArrayList<>();
         for (Measurement measurement : measurements) {
             if (measurement.value() == null || !Double.isFinite(measurement.value())) {
                 unranked.add(unranked(measurement, Reason.MISSING));
-            } else if (measurement.sample() < stat.minimumSample()) {
+            } else if (measurement.sample() < minimumSample) {
                 unranked.add(unranked(measurement, Reason.BELOW_MINIMUM));
             } else {
                 eligible.add(measurement);
@@ -163,8 +168,7 @@ public record Ranking(RankedStat stat, Position position, Weeks weeks, Populatio
                 .thenComparing(Measurement::id));
         unranked.sort(Comparator.comparing(Unranked::id));
         return new Ranking(stat, position, weeks,
-                new Population(group, eligible.size(), stat.minimumSample(),
-                        stat.sampleUnit()),
+                new Population(group, eligible.size(), minimumSample, stat.sampleUnit()),
                 placements(eligible), unranked, List.of());
     }
 

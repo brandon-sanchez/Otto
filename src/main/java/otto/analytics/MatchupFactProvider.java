@@ -150,7 +150,7 @@ final class MatchupFactProvider implements FactProvider {
         return gsisId(subject).isPresent() ? whenMatched : UNMATCHED;
     }
 
-    private static Optional<String> gsisId(Subject subject) {
+    static Optional<String> gsisId(Subject subject) {
         return subject.sources().store().playerIds()
                 .flatMap(ids -> ids.gsisFor(subject.playerId()));
     }

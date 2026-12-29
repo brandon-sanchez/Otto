@@ -264,7 +264,13 @@ per regular-season game, keyed by gsis id:
   carry. Two-point tries, kneels, spikes and plays a penalty erased are
   not opportunities. A red-zone play starts at or inside the opponent's
   20. An end-zone target is thrown at least as far as the goal line,
-  so `air_yards` is at least `yardline_100`.
+  so `air_yards` is at least `yardline_100`. Each target and carry also
+  keeps its down, the seconds left in the half and the yards gained, and
+  each dropback its EPA and completion percentage over expected. Passing in a
+  neutral script is summed to one row per offense and game while the
+  file is read, because win probability and expected pass rate on every
+  play would only be added up again. The 2025 season is 14.1 MB stored
+  and 17.4 MB in memory.
 - **FTN charting** keeps the `read_thrown` code of every play with a
   throw. FTN's data dictionary describes the codes differently from
   the data. The real file puts `1` on the first read, and the code
@@ -292,3 +298,18 @@ touches has zero targets, but a week the snap file has not reached
 has unknown snaps. A blank optional column, such as `racr` for a player
 with no air yards, is null and never zero. A source stored for a
 different season than the weekly stats is left out of the join.
+
+## Efficiency and roles from the play-by-play
+
+Each figure covers the season and the last four weeks the play-by-play
+holds. Start and sit advice reads both. The last four weeks are left out
+until a fifth week is played, because until then they are the season.
+
+- **Quarterback efficiency.** EPA per dropback averages nflverse's
+  `qb_epa` over pass attempts, sacks and scrambles. Completion percentage
+  over expected averages `cpoe` over the throws nflverse rates, which
+  leaves out throwaways. A quarterback is ranked once he averages 14
+  dropbacks, or 14 rated throws, a week, the NFL's own mark for passing
+  rates. Below that his figures are given without a rank. A pass
+  catcher's evidence gives the same EPA for the quarterback with the most
+  dropbacks in his team's latest game.

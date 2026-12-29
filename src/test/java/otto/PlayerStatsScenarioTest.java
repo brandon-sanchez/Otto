@@ -376,4 +376,18 @@ class PlayerStatsScenarioTest extends WireSeamTest {
                 .withRequestBody(containing(factStarting("snapShare", "unknown")))
                 .withRequestBody(containing("snap-count file does not hold BAL's week 5")));
     }
+
+    @Test
+    void aQuarterbacksStatsHoldHisEfficiencyForTheWeeksAsked() {
+        OutboundStubs.llmCallsToolThenPhrases(llm, TOOL,
+                "{\"player\":\"Lamar Jackson\",\"lastGames\":2,\"asked\":\"EPA per play\"}", NARRATION);
+        OutboundStubs.llmAdvises(llm, """
+                {"message": "Lamar Jackson.", "move": null, "players": ["4881"], "claims": []}
+                """);
+
+        ask("what's Lamar Jackson's EPA per play lately?");
+
+        theEvidenceHolds(fact("epaPerDropback", "0.35"), fact("dropbacks", "17"),
+                "his 28 dropbacks are under the 70 a rank needs");
+    }
 }
