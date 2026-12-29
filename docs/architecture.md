@@ -242,7 +242,7 @@ flowchart LR
 
 The tests run the real application. Each scenario test boots the full Spring context and calls the same entry points production uses: the Check, the webhook and the scheduled jobs. WireMock servers stand in for Sleeper, Telegram, nflverse, the team sites, FantasyCalc, Open-Meteo and the model, replaying recorded responses. Storage goes to a fresh temporary directory, and the clock is fixed, so a test of "30 minutes before kickoff" moves the clock instead of waiting.
 
-- `mvn test` runs about 1,050 tests in the app and makes no network calls.
+- `mvn test` runs about 1,700 tests in the app and makes no network calls.
 - `mvn -f infra/pom.xml test` synthesizes the CDK template and checks what it promises: the schedules, the alarms, the bucket rules and the things that must be absent.
 - `mvn test -Preal-model` runs about 30 scenario tests against the real model with your `OPENAI_API_KEY`. They judge the decisions and structured fields the model produced, never its wording. Each reply goes on a review sheet at `target/real-model-owner-review.md` so a person can check the voice.
 - The multi-league tests run a redraft league and a dynasty league side by side, and every single-league test still passes unchanged.
@@ -271,6 +271,7 @@ Packages under `src/main/java/otto` are grouped by feature.
 | `sleeper`, `nflverse`, `research`, `directory` | Data sources, the news cache and the player directory |
 | `followed`, `league` | Multiple leagues and each league's rules |
 | `model` | `ModelChain`, the provider fallback |
+| `report` | The command that prints how each prompt version has done ([guide](improving-prompts.md)) |
 | `traces` | How each model call went, what chat said, and where both are kept |
 | `telegram`, `aws`, `storage`, `account` | Telegram, the Lambda handlers, storage backends and account deletion |
 | `format` | Telegram HTML escaping and cleanup, and the colored dots |
