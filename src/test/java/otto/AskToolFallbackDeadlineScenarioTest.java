@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AskToolFallbackDeadlineScenarioTest extends WireSeamTest {
 
     private static final String CHECKED = "Josh Jacobs usually lands between 10 and 21 "
-            + "points, a bad week drops to about 7, and a big week reaches 28 or more. He has "
+            + "points, a bad week drops to about 6, and a big week reaches 28 or more. He has "
             + "about a 39% chance of an RB12 week, which is 17.4 points in your league. As "
             + "history, he cleared that line in 1 of his 1 games this season.";
 

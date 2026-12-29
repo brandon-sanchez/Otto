@@ -32,12 +32,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * A player's ceiling and floor by chat, checked before the user reads it.
  *
  * <p>The fixture week is 2026 week 2 in a full-PPR league that pays half
- * a point more per tight-end catch. Josh Jacobs projects 16.5 points, and
- * his weekly scores are modelled as a gamma distribution around that
- * projection. SciPy puts its 10th, 25th, 75th and 90th percentiles at
- * 7.1, 10.4, 21.1 and 27.7 points, and its chance of reaching the RB12
- * line of 17.4 points at 39%. His one 2026 game scored 18 points, a boom
- * week, which the answer may mention as history only.
+ * a point more per tight-end catch. Josh Jacobs projects 16.5 points. His
+ * one 2026 game scored 18 points, a boom week, which the answer may mention
+ * as history only.
  */
 class CeilingScenarioTest extends WireSeamTest {
 
@@ -47,7 +44,7 @@ class CeilingScenarioTest extends WireSeamTest {
     private static final String JACOBS = "{\"player\":\"Josh Jacobs\"}";
 
     private static final String CHECKED = "Josh Jacobs usually lands between 10 and 21 "
-            + "points, a bad week drops to about 7, and a big week reaches 28 or more. He has "
+            + "points, a bad week drops to about 6, and a big week reaches 28 or more. He has "
             + "about a 39% chance of an RB12 week, which is 17.4 points in your league. As "
             + "history, he cleared that line in 1 of his 1 games this season.";
 
@@ -139,6 +136,7 @@ class CeilingScenarioTest extends WireSeamTest {
                 .withRequestBody(containing("17.4"))
                 .withRequestBody(containing("39%"))
                 .withRequestBody(containing("10 to 21"))
+                .withRequestBody(containing("6 points or fewer"))
                 .withRequestBody(containing("28")));
         theUserReadsTheCheckedTextAndNoSecondReply();
         assertThat(ceilingRecords()).singleElement().satisfies(record ->
