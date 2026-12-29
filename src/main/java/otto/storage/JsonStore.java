@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 import com.fasterxml.jackson.databind.JavaType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,25 +70,57 @@ public class JsonStore {
                 && type.equals(last.type())) {
             return Optional.of((T) last.value());
         }
-        try {
-            T value = OttoJson.MAPPER.readValue(stored.get().bytes(), type);
-            if (version == null) {
-                parsed.remove(name);
-            } else {
-                parsed.put(name, new Parsed(version, type, value));
-            }
-            return Optional.of(value);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read stored document " + name, e);
+        T value = parse(name, stored.get().bytes(), type);
+        if (version == null) {
+            parsed.remove(name);
+        } else {
+            parsed.put(name, new Parsed(version, type, value));
         }
+        return Optional.of(value);
     }
 
     public void write(String given, Object value) {
         String name = naming.stored(given);
         parsed.remove(name);
+        backend.store(name, serialize(name, value));
+    }
+
+    /**
+     * Replaces the named document with {@code change} applied to it, in
+     * one step no other writer can split. When another writer changes
+     * the document first, {@code change} runs again on what it wrote.
+     *
+     * @param change given the stored value, or empty when there is none,
+     *        returns the value to store; may run more than once
+     * @return the value stored
+     * @throws UnsupportedOperationException if the document is kept in a
+     *         backend that cannot do this, see
+     *         {@link DocumentBackend#storeIfUnchanged}
+     */
+    public <T> T update(String given, Class<T> type, Function<Optional<T>, T> change) {
+        String name = naming.stored(given);
+        JavaType javaType = OttoJson.MAPPER.constructType(type);
+        parsed.remove(name);
+        while (true) {
+            Optional<byte[]> held = backend.load(name);
+            T next = change.apply(held.map(bytes -> parse(name, bytes, javaType)));
+            if (backend.storeIfUnchanged(name, held.orElse(null), serialize(name, next))) {
+                return next;
+            }
+        }
+    }
+
+    private static <T> T parse(String name, byte[] bytes, JavaType type) {
         try {
-            backend.store(name,
-                    OttoJson.MAPPER.writerWithDefaultPrettyPrinter().writeValueAsBytes(value));
+            return OttoJson.MAPPER.readValue(bytes, type);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read stored document " + name, e);
+        }
+    }
+
+    private static byte[] serialize(String name, Object value) {
+        try {
+            return OttoJson.MAPPER.writerWithDefaultPrettyPrinter().writeValueAsBytes(value);
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot write stored document " + name, e);
         }
@@ -177,6 +210,11 @@ public class JsonStore {
 
         @Override
         public void delete(String name) {
+            throw new UnsupportedOperationException("A snapshot is read-only: " + name);
+        }
+
+        @Override
+        public <T> T update(String name, Class<T> type, Function<Optional<T>, T> change) {
             throw new UnsupportedOperationException("A snapshot is read-only: " + name);
         }
 
