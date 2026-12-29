@@ -19,6 +19,7 @@ import otto.advice.CheckedAdvice;
 import otto.advice.EvidenceBundle;
 import otto.advice.EvidenceItem;
 import otto.advice.FriendVoice;
+import otto.advice.RecordedForms;
 import otto.advice.ToolAnswer;
 import otto.ceiling.BoomLine;
 import otto.ceiling.Ceiling;
@@ -29,6 +30,7 @@ import otto.lineup.LeagueScoring;
 import otto.nflverse.NflverseStore;
 import otto.nflverse.WeeklyStats;
 import otto.records.Candidate;
+import otto.records.DecisionRecord;
 import otto.records.RunKind;
 import otto.sleeper.SleeperAdapter;
 
@@ -40,7 +42,7 @@ import otto.sleeper.SleeperAdapter;
  * history and never feed it.
  */
 @Component
-public class PlayerCeiling {
+public class PlayerCeiling implements RecordedForms {
 
     private static final int MAX_LENGTH = 600;
 
@@ -80,6 +82,11 @@ public class PlayerCeiling {
         this.nflverse = nflverse;
         this.advice = advice;
         this.form = AdviceForm.of("player-ceiling", INSTRUCTIONS, check::check);
+    }
+
+    @Override
+    public Optional<AdviceForm<?>> formFor(DecisionRecord record) {
+        return record.kind() == RunKind.PLAYER_CEILING ? Optional.of(form) : Optional.empty();
     }
 
     /**

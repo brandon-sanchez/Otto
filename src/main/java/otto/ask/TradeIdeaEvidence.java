@@ -5,12 +5,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -42,6 +44,13 @@ final class TradeIdeaEvidence {
             """;
 
     private static final String SOURCE = "otto:trade-offers";
+
+    /** What {@link Prose#listed} puts between names. */
+    private static final Pattern LISTED = Pattern.compile(", | and ");
+
+    private static final String SEND_TO = "sendTo";
+    private static final String YOU_GIVE = "youGive";
+    private static final String YOU_GET = "youGet";
 
     private static final Set<PlayerFact.Kind> OUTLASTING_ONE_WEEK = EnumSet.complementOf(
             EnumSet.of(PlayerFact.Kind.MATCHUP, PlayerFact.Kind.GAME, PlayerFact.Kind.WEATHER));
@@ -84,6 +93,24 @@ final class TradeIdeaEvidence {
                 + "send it to, what the user gives and gets, how it helps the user and why "
                 + "the other manager would say yes.", evidence, players(facts.offers()), List.of(), true,
                 Optional.empty(), maxLength, Optional.empty(), List.of(), List.of());
+    }
+
+    /**
+     * Returns each manager's players among the bundle's, by the
+     * manager's name: the ones that manager's offers list by exact name.
+     */
+    static Map<String, Set<String>> playersByManager(EvidenceBundle bundle) {
+        Map<String, Set<String>> names = new LinkedHashMap<>();
+        for (EvidenceItem item : bundle.evidence()) {
+            Map<String, String> facts = item.facts();
+            if (facts.containsKey(SEND_TO)) {
+                Set<String> theirs = names.computeIfAbsent(facts.get(SEND_TO),
+                        _ -> new HashSet<>());
+                Stream.of(YOU_GIVE, YOU_GET).map(facts::get).map(LISTED::split)
+                        .flatMap(Stream::of).forEach(theirs::add);
+            }
+        }
+        return names;
     }
 
     /**
@@ -223,9 +250,9 @@ final class TradeIdeaEvidence {
     private static Map<String, String> offer(Offer offer) {
         PricedTrade priced = offer.priced();
         Map<String, String> facts = new LinkedHashMap<>();
-        facts.put("sendTo", offer.partner());
-        facts.put("youGive", names(offer.gives()));
-        facts.put("youGet", names(offer.gets()));
+        facts.put(SEND_TO, offer.partner());
+        facts.put(YOU_GIVE, names(offer.gives()));
+        facts.put(YOU_GET, names(offer.gets()));
         facts.put("shape", shape(offer));
         facts.put("yourEdge", edge(priced));
         facts.put("yourLineup", lineupChange(priced));

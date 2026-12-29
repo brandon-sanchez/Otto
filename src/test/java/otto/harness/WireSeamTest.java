@@ -30,8 +30,11 @@ import org.springframework.test.context.DynamicPropertySource;
 import otto.OttoProperties;
 import otto.advice.FriendVoice;
 import otto.advice.MatchupWording;
+import otto.advice.RecordedForms;
 import otto.followed.LeagueDocumentNaming;
 import otto.format.TelegramHtml;
+import otto.records.DecisionRecord;
+import otto.records.ModelExchange;
 import otto.storage.DocumentNaming;
 import otto.storage.OttoJson;
 import otto.traces.ChatText;
@@ -137,6 +140,9 @@ public abstract class WireSeamTest {
     private Traces traces;
 
     @Autowired
+    private List<RecordedForms> recordedForms;
+
+    @Autowired
     private otto.sleeper.SleeperCache sleeperCache;
 
     @Autowired
@@ -173,6 +179,31 @@ public abstract class WireSeamTest {
             }
         } finally {
             sentBodies.clear();
+        }
+    }
+
+    /**
+     * Holds every answer a scenario records to being checked again from
+     * its record alone, with the same result. A record that lacks what
+     * its checks need could not be replayed against a new prompt.
+     */
+    @AfterEach
+    void everyRecordedAnswerChecksTheSameAgain() {
+        for (DecisionRecord record : RecordedAdvice.recordsUnder(
+                storageDir.resolve("decision-records/records"))) {
+            List<ModelExchange> answered = record.exchanges().stream()
+                    .filter(exchange -> RecordedAdvice.reply(exchange).isPresent()).toList();
+            if (answered.isEmpty()) {
+                continue;
+            }
+            RecordedAdvice advice = RecordedAdvice.of(record, recordedForms).orElseThrow(() ->
+                    new AssertionError("No writer can check a recorded " + record.kind()));
+            for (ModelExchange exchange : answered) {
+                assertThat(advice.form().check(advice.bundle(),
+                        RecordedAdvice.reply(exchange).orElseThrow()).messages())
+                        .as("the checks of a recorded %s, run again", record.kind())
+                        .isEqualTo(exchange.checkFailures());
+            }
         }
     }
 
