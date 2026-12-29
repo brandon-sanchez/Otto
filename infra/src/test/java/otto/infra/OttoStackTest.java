@@ -158,7 +158,7 @@ class OttoStackTest {
 
     @Test
     void oneBucketHoldsTheBigDocumentsAndOneTableTheSmallRecords() {
-        template.resourceCountIs("AWS::S3::Bucket", 2);
+        template.resourceCountIs("AWS::S3::Bucket", 3);
         template.allResourcesProperties("AWS::S3::Bucket", Match.objectLike(Map.of(
                 "PublicAccessBlockConfiguration", Map.of(
                         "BlockPublicAcls", true,
@@ -185,7 +185,8 @@ class OttoStackTest {
     @Test
     void theStoresKeepTheirLogicalIdsSoADeployNeverSwapsThemForEmptyOnes() {
         assertThat(template.findResources("AWS::S3::Bucket").keySet())
-                .containsExactlyInAnyOrder("Documents7E5B2978", "DecisionRecords207DC032");
+                .containsExactlyInAnyOrder("Documents7E5B2978", "DecisionRecords207DC032",
+                        "TracesF050D86D");
         assertThat(template.findResources("AWS::DynamoDB::Table").keySet())
                 .containsExactly("Records091F6ECA");
     }
@@ -432,7 +433,7 @@ class OttoStackTest {
 
     @Test
     void onlyTheAccountDeletionRoleMayDeleteARecordOrBypassItsLock() {
-        Map<String, List<String>> grantedByRole = recordGrantsByRole(template);
+        Map<String, List<String>> grantedByRole = grantsByRole(template, "DecisionRecords");
 
         assertThat(grantedByRole.keySet()).anyMatch(role -> role.contains("Scheduled"))
                 .anyMatch(role -> role.contains("Webhook"));
@@ -456,6 +457,46 @@ class OttoStackTest {
                         "Variables", Match.objectLike(Map.of(
                                 "OTTO_RECORDS_BUCKET", Match.anyValue())))))));
         assertThat(template.findOutputs("DecisionRecordsBucket")).isNotEmpty();
+    }
+
+    @Test
+    void tracesExpireAfterASeasonAndKeepNoOldVersions() {
+        Map<?, ?> traces = (Map<?, ?>) template.findResources("AWS::S3::Bucket").entrySet().stream()
+                .filter(bucket -> bucket.getKey().startsWith("Traces"))
+                .findFirst().orElseThrow().getValue().get("Properties");
+
+        assertThat(traces.containsKey("VersioningConfiguration")).isFalse();
+        assertThat(traces.containsKey("ObjectLockConfiguration")).isFalse();
+        assertThat(traces.get("LifecycleConfiguration")).isEqualTo(Map.of("Rules", List.of(Map.of(
+                "Id", "expire-calls",
+                "Prefix", "calls/",
+                "Status", "Enabled",
+                "ExpirationInDays", 365))));
+    }
+
+    @Test
+    void theAppFunctionsAddTracesAndOnlyTheAccountDeletionRoleRemovesThem() {
+        Map<String, List<String>> grantedByRole = grantsByRole(template, "Traces");
+
+        assertThat(grantedByRole).hasSize(3);
+        grantedByRole.forEach((role, actions) -> {
+            if (role.contains("AccountDeletionServiceRole")) {
+                assertThat(actions).as(role)
+                        .containsExactlyInAnyOrder("s3:ListBucket", "s3:DeleteObject");
+            } else {
+                assertThat(actions).as(role).containsExactly("s3:PutObject");
+            }
+        });
+    }
+
+    /** A drift would show up only as a denied write in production. */
+    @Test
+    void theTracePrefixIsTheOneTheAppWritesUnder() throws IOException {
+        String app = Files.readString(Path.of("..", "src", "main", "java", "otto", "traces",
+                "TraceKeys.java"));
+
+        assertThat(app).contains("\"calls\"");
+        assertThat(template.toJSON().toString()).contains("/calls/*");
     }
 
     @Test
@@ -499,7 +540,7 @@ class OttoStackTest {
         assertThat(invokers).singleElement().asString().contains("WebhookServiceRole");
     }
 
-    /** The app's {@code AwsConfig} waits 40 seconds for the deletion, between these two. */
+    /** The app's {@code AwsConfig} waits 50 seconds for the deletion, between these two. */
     @Test
     void theDeletionEndsBeforeTheWebhookStopsWaitingForIt() {
         template.hasResourceProperties("AWS::Lambda::Function", Map.of(
@@ -507,12 +548,13 @@ class OttoStackTest {
                 "Timeout", 60));
         template.hasResourceProperties("AWS::Lambda::Function", Match.objectLike(Map.of(
                 "Handler", "otto.aws.AccountDeletionHandler",
-                "Timeout", 30,
+                "Timeout", 40,
                 "Environment", Map.of("Variables", Map.of(
-                        "OTTO_RECORDS_BUCKET", Match.anyValue())))));
+                        "OTTO_RECORDS_BUCKET", Match.anyValue(),
+                        "OTTO_TRACES_BUCKET", Match.anyValue())))));
     }
 
-    private static Map<String, List<String>> recordGrantsByRole(Template template) {
+    private static Map<String, List<String>> grantsByRole(Template template, String bucket) {
         Map<String, List<String>> grantedByRole = new java.util.TreeMap<>();
         for (Map<String, Object> policy : template.findResources("AWS::IAM::Policy").values()) {
             Map<?, ?> properties = (Map<?, ?>) policy.get("Properties");
@@ -520,7 +562,7 @@ class OttoStackTest {
             String roles = String.valueOf(properties.get("Roles"));
             for (Object entry : (List<?>) document.get("Statement")) {
                 Map<?, ?> statement = (Map<?, ?>) entry;
-                if (!String.valueOf(statement.get("Resource")).contains("DecisionRecords")) {
+                if (!String.valueOf(statement.get("Resource")).contains(bucket)) {
                     continue;
                 }
                 Object actions = statement.get("Action");

@@ -5,19 +5,24 @@ import org.springframework.stereotype.Component;
 
 import otto.records.RecordObjects;
 import otto.records.RecordsPurge;
+import otto.traces.TraceObjects;
+import otto.traces.TracesPurge;
 
 @Component
 @Profile("!aws")
 class LocalRecordsEraser implements RecordsEraser {
 
-    private final RecordsPurge purge;
+    private final RecordsPurge records;
+    private final TracesPurge traces;
 
-    LocalRecordsEraser(RecordObjects objects) {
-        this.purge = new RecordsPurge(objects);
+    LocalRecordsEraser(RecordObjects records, TraceObjects traces) {
+        this.records = new RecordsPurge(records);
+        this.traces = new TracesPurge(traces);
     }
 
     @Override
     public void eraseUser(String userId) {
-        purge.deleteUser(userId);
+        records.deleteUser(userId);
+        traces.deleteUser(userId);
     }
 }

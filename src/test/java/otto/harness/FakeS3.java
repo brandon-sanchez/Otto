@@ -22,6 +22,8 @@ import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.ListObjectVersionsRequest;
 import software.amazon.awssdk.services.s3.model.ListObjectVersionsResponse;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.ObjectIdentifier;
 import software.amazon.awssdk.services.s3.model.ObjectVersion;
@@ -29,6 +31,7 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectResponse;
 import software.amazon.awssdk.services.s3.model.S3Error;
 import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.model.S3Object;
 
 /**
  * An S3 that lives in memory and keeps the three answers the stored
@@ -131,6 +134,22 @@ public class FakeS3 implements S3Client {
             }
         }
         return DeleteObjectsResponse.builder().errors(errors).build();
+    }
+
+    /** The keys that read as an object, a page at a time, resuming after the token's key. */
+    @Override
+    public ListObjectsV2Response listObjectsV2(ListObjectsV2Request request) {
+        List<S3Object> left = keys().stream()
+                .filter(key -> key.startsWith(request.prefix()))
+                .filter(key -> request.continuationToken() == null
+                        || key.compareTo(request.continuationToken()) > 0)
+                .map(key -> S3Object.builder().key(key).build())
+                .toList();
+        List<S3Object> page = left.stream().limit(VERSIONS_PER_PAGE).toList();
+        return ListObjectsV2Response.builder()
+                .contents(page)
+                .nextContinuationToken(left.size() > page.size() ? page.getLast().key() : null)
+                .build();
     }
 
     /**

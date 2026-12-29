@@ -47,18 +47,18 @@ public record OttoProperties(
     }
 
     /**
-     * Where the deployed assistant keeps its documents and its Decision
-     * Records. The stack names the buckets and the table and hands them
+     * Where the deployed assistant keeps its documents, its Decision
+     * Records and its traces. The stack names the buckets and the table and hands them
      * to the function as environment variables, so nothing here is
      * checked in. Every field is null on a laptop, where the local file
      * storage is used instead.
      *
      * @param accountDeletionFunction the function that deletes a user's
-     *        Decision Records, which only the webhook's role may invoke
+     *        Decision Records and traces, which only the webhook's role may invoke
      * @param alarmTopic the ARN of the SNS topic that emails the
      *        operator, where data-source outages are reported
      */
-    public record Aws(String bucket, String table, String recordsBucket,
+    public record Aws(String bucket, String table, String recordsBucket, String tracesBucket,
             String accountDeletionFunction, String alarmTopic) {
     }
 }

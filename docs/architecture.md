@@ -202,11 +202,12 @@ One CDK stack in Java, [`OttoStack`](../infra/src/main/java/otto/infra/OttoStack
 | --- | --- |
 | Scheduled function | Runs the Check and the data jobs. Java 25 on arm64, 1024 MB with Java's heap capped at 512 MB, 300-second timeout, one run at a time. |
 | Webhook function | Answers Telegram through a Lambda function URL. 60-second timeout. |
-| Account deletion function | Deletes a user's Decision Records when `/deleteaccount` is confirmed. It is the only role that can. |
+| Account deletion function | Deletes a user's Decision Records and traces when `/deleteaccount` is confirmed. It is the only role that can. |
 | EventBridge Scheduler | The Check every minute, nflverse feeds every hour, defense-versus-position rankings every night at 3:30 a.m. Pacific, news every 10 minutes, team injury reports every 5 minutes, and market values and game-day weather every hour. |
 | S3 documents bucket | Documents that grow with the season, such as snapshots, the player directory and the event log, plus the nflverse feeds. Versioned, with old versions kept for 7 days. |
 | DynamoDB table | Small records, one item each, such as settings, the watchlist, the conversation, alert deliveries, the news cache, market values and game-day forecasts. Pay per request, with point-in-time recovery. |
 | S3 Decision Records bucket | One record per recommendation run. Object Lock in governance mode, and writes that can only create, never replace. Copied article text expires after 3 seasons by default. |
+| S3 traces bucket | How each model call went ([ADR-0015](adr/0015-model-call-traces.md)). No lock and no old versions, so an expired or deleted trace is gone. |
 | Parameter Store | The bot token, chat id, webhook secret and model keys, as SecureStrings read once at startup. |
 | CloudWatch alarms | An error alarm on `ERROR` log lines, and a heartbeat alarm that fires if the Check stops logging for 15 minutes. Both email the owner. Logs are kept for 14 days. |
 | Alarm topic | The SNS topic the alarms publish to, which emails the owner. The two main functions also publish to it when a data source goes down and when it comes back, once each per outage. They may publish to this topic and no other. A broken feed never reaches the Telegram chat. |
@@ -269,5 +270,6 @@ Packages under `src/main/java/otto` are grouped by feature.
 | `sleeper`, `nflverse`, `research`, `directory` | Data sources, the news cache and the player directory |
 | `followed`, `league` | Multiple leagues and each league's rules |
 | `model` | `ModelChain`, the provider fallback |
+| `traces` | Where traces of model calls are kept, and their deletion |
 | `telegram`, `aws`, `storage`, `account` | Telegram, the Lambda handlers, storage backends and account deletion |
 | `format` | Telegram HTML escaping and cleanup, and the colored dots |
