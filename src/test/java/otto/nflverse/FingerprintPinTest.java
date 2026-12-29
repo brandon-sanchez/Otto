@@ -39,7 +39,7 @@ class FingerprintPinTest {
 
     @Test
     void snapCountsContent() {
-        pin(Feeds.SNAP_COUNTS, 2, 6830604234731868491L,
+        pin(Feeds.SNAP_COUNTS, 3, 6830604234731868491L,
                 new SnapCounts.SnapLine("RbSF00", "RB", "SF", 1, 41, 0.62, "2026_01_SF_LA"));
     }
 

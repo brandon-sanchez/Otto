@@ -148,6 +148,17 @@ class PlayerUsageScenarioTest extends WireSeamTest {
     }
 
     @Test
+    void aFullbacksSnapsAreKeptUnderHisOwnPosition() {
+        assertThat(store.snapCounts().orElseThrow().rows())
+                .filteredOn(line -> line.pfrId().equals("IngoAl01") && line.week() == 4)
+                .singleElement()
+                .satisfies(line -> {
+                    assertThat(line.position()).isEqualTo("FB");
+                    assertThat(line.offenseSnaps()).isEqualTo(25);
+                });
+    }
+
+    @Test
     void aPlayerOnTheFieldWithNoTouchesHasZerosNotUnknowns() {
         PlayerUsage.Game rucci = week(RUCCI, 4);
 

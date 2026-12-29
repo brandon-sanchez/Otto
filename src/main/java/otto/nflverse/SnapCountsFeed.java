@@ -3,10 +3,10 @@ package otto.nflverse;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import static otto.nflverse.FeedRows.KEPT_POSITIONS;
 import static otto.nflverse.FeedRows.REGULAR_SEASON;
 import static otto.nflverse.FeedRows.blankOrNa;
 import static otto.nflverse.FeedRows.requireColumns;
@@ -16,6 +16,9 @@ final class SnapCountsFeed implements FeedSpec<SnapCounts.SnapLine, SnapCounts> 
     private static final Set<String> COLUMNS = Set.of(
             "game_id", "pfr_player_id", "week", "game_type", "position", "team", "offense_snaps",
             "offense_pct");
+
+    private static final Map<String, String> STORED_AS = Map.of("QB", "QB", "RB", "RB",
+            "HB", "RB", "FB", "FB", "WR", "WR", "TE", "TE");
 
     @Override
     public FeedId id() {
@@ -53,14 +56,15 @@ final class SnapCountsFeed implements FeedSpec<SnapCounts.SnapLine, SnapCounts> 
         rows.forEach(row -> {
             requireColumns(row, COLUMNS);
             String pfrId = row.text("pfr_player_id");
+            String position = STORED_AS.get(row.text("position"));
             if (blankOrNa(pfrId) || !REGULAR_SEASON.equals(row.text("game_type"))
-                    || !KEPT_POSITIONS.contains(row.text("position"))) {
+                    || position == null) {
                 return;
             }
             try {
                 double share = Double.parseDouble(row.text("offense_pct"));
                 if (share >= 0.0 && share <= 1.0) {
-                    lines.add(new SnapCounts.SnapLine(pfrId, row.text("position"),
+                    lines.add(new SnapCounts.SnapLine(pfrId, position,
                             NflTeams.normalize(row.text("team")), row.integer("week"),
                             row.integer("offense_snaps"), share, row.text("game_id")));
                 }
@@ -72,7 +76,7 @@ final class SnapCountsFeed implements FeedSpec<SnapCounts.SnapLine, SnapCounts> 
 
     @Override
     public int contentVersion() {
-        return 2;
+        return 3;
     }
 
     @Override
