@@ -3,9 +3,11 @@ package otto.analytics;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import org.slf4j.Logger;
@@ -108,14 +110,21 @@ public class PlayerAnalytics {
          */
         public List<EvidenceItem> evidenceAbout(String playerId, String name, String position,
                 String team) {
+            return evidenceAbout(playerId, name, position, team,
+                    EnumSet.allOf(PlayerFact.Kind.class));
+        }
+
+        /** As {@link #evidenceAbout(String, String, String, String)}, for some kinds of fact. */
+        public List<EvidenceItem> evidenceAbout(String playerId, String name, String position,
+                String team, Set<PlayerFact.Kind> kinds) {
             return orUnreadable(playerId, name,
-                    () -> about(playerId, name, position, team).evidence());
+                    () -> about(playerId, name, position, team).only(kinds).evidence());
         }
 
         /**
-         * As {@link #evidenceAbout}, for one option among many: only his
-         * opponent, how that defense ranks against his position and his rank
-         * on his position's lead usage stat.
+         * As {@link #evidenceAbout(String, String, String, String)}, for one
+         * option among many: only his opponent, how that defense ranks against
+         * his position and his rank on his position's lead usage stat.
          */
         public List<EvidenceItem> briefEvidenceAbout(String playerId, String name,
                 String position, String team) {
