@@ -6,14 +6,21 @@ import java.util.regex.Pattern;
 
 /**
  * Holds a message that states a figure Otto can only estimate, such as a
- * player's routes, to calling it an estimate. A figure the evidence
- * reports from a source, such as a news story, needs no label.
+ * player's routes, to calling it an estimate. A figure the evidence reports
+ * from a source, such as a news story, needs no label.
  */
 final class EstimateWording {
 
     private static final String ESTIMATED = "(estimated)";
 
-    private static final Pattern FIGURE = Pattern.compile("(?i)\\broutes?\\b|\\b[TY]PRR\\b");
+    private static final Pattern FIGURE = Pattern.compile("(?i)\\broutes?\\b|\\b[TY]PRR\\b"
+            + "|\\bpersonnel\\b|\\bgroupings?\\b"
+            + "|\\b(?:two|three|more)[- ](?:tight[- ]ends?|(?:wide )?receivers?"
+            + "|(?:running )?backs?)\\b"
+            + "|\\b(?:six|sixth|extra) linem[ae]n\\b");
+
+    /** The number in "12 personnel" names a grouping, so it is no estimate. */
+    private static final Pattern GROUPING_NAME = Pattern.compile("\\b\\d\\d personnel\\b");
 
     private static final Pattern LABEL = Pattern.compile("(?i)\\bestimat");
 
@@ -26,13 +33,14 @@ final class EstimateWording {
     static List<String> failures(EvidenceBundle bundle, String message) {
         Set<Quantity> estimates = Quantity.amountsOf(bundle.evidence().stream()
                 .flatMap(item -> item.facts().values().stream())
-                .filter(value -> value.contains(ESTIMATED)));
+                .filter(value -> value.contains(ESTIMATED))
+                .map(value -> GROUPING_NAME.matcher(value).replaceAll("personnel")));
         boolean unlabelled = SENTENCE.splitAsStream(message)
                 .filter(sentence -> FIGURE.matcher(sentence).find()
                         && !LABEL.matcher(sentence).find())
                 .flatMap(sentence -> Quantity.in(sentence).stream())
                 .anyMatch(stated -> estimates.contains(stated.quantity()));
-        return unlabelled ? List.of("Routes and per-route figures are Otto's estimates; say "
-                + "\"estimated\" beside them.") : List.of();
+        return unlabelled ? List.of("Routes, per-route figures and personnel groupings are "
+                + "Otto's estimates; say \"estimated\" beside them.") : List.of();
     }
 }

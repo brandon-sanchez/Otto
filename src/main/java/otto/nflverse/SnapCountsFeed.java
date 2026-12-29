@@ -13,6 +13,9 @@ import static otto.nflverse.FeedRows.requireColumns;
 
 final class SnapCountsFeed implements FeedSpec<SnapCounts.SnapLine, SnapCounts> {
 
+    /** The first content version whose rows include fullbacks. */
+    static final int WITH_FULLBACKS = 3;
+
     private static final Set<String> COLUMNS = Set.of(
             "game_id", "pfr_player_id", "week", "game_type", "position", "team", "offense_snaps",
             "offense_pct");
@@ -76,7 +79,7 @@ final class SnapCountsFeed implements FeedSpec<SnapCounts.SnapLine, SnapCounts> 
 
     @Override
     public int contentVersion() {
-        return 3;
+        return WITH_FULLBACKS;
     }
 
     @Override

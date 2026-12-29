@@ -18,7 +18,8 @@ import otto.directory.DirectoryPlayer;
 class AnalyticsLane implements EvidenceLane {
 
     private static final Set<PlayerFact.Kind> NOT_IN_ANOTHER_LANE = EnumSet.of(
-            PlayerFact.Kind.TREND, PlayerFact.Kind.EFFICIENCY, PlayerFact.Kind.EXPECTED_POINTS);
+            PlayerFact.Kind.TREND, PlayerFact.Kind.ESTIMATE, PlayerFact.Kind.EFFICIENCY,
+            PlayerFact.Kind.EXPECTED_POINTS);
 
     private final PlayerAnalytics analytics;
 

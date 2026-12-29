@@ -28,6 +28,14 @@ public record SnapCounts(String season, boolean priorSeasonFinal, Instant assetU
             double offensePct, String gameId) {
     }
 
+    /**
+     * Returns true when fullbacks are among the rows. An older stored copy
+     * left them out, so its backs' snaps don't add up.
+     */
+    public boolean listsEveryBack() {
+        return coverage != null && coverage.contentVersion() >= SnapCountsFeed.WITH_FULLBACKS;
+    }
+
     public int newestWeek() {
         return rows.stream().mapToInt(SnapLine::week).max().orElse(0);
     }

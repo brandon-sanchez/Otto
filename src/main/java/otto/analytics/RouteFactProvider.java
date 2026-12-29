@@ -48,7 +48,7 @@ final class RouteFactProvider implements FactProvider {
                     facts.put("routesInHisLastThreeGames", RouteWords.perGame(lately));
                 }
                 facts.put("subject", subject.name());
-                yield new PlayerFact.Known(PlayerFact.Kind.USAGE, new EvidenceItem(
+                yield new PlayerFact.Known(PlayerFact.Kind.ESTIMATE, new EvidenceItem(
                         "estimated-routes-" + subject.playerId(), NflverseStore.source(FEEDS),
                         subject.sources().store().newestPublished(FEEDS), subject.now(),
                         "Otto's estimate of the routes he runs this season", facts));
@@ -57,6 +57,6 @@ final class RouteFactProvider implements FactProvider {
     }
 
     private static PlayerFact unknown(String reason) {
-        return new PlayerFact.Unknown(PlayerFact.Kind.USAGE, "estimatedRoutes", reason);
+        return new PlayerFact.Unknown(PlayerFact.Kind.ESTIMATE, "estimatedRoutes", reason);
     }
 }
