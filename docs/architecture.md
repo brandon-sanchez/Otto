@@ -245,6 +245,7 @@ The tests run the real application. Each scenario test boots the full Spring con
 - `mvn test` runs about 1,700 tests in the app and makes no network calls.
 - `mvn -f infra/pom.xml test` synthesizes the CDK template and checks what it promises: the schedules, the alarms, the bucket rules and the things that must be absent.
 - `mvn test -Preal-model` runs about 30 scenario tests against the real model with your `OPENAI_API_KEY`. They judge the decisions and structured fields the model produced, never its wording. Each reply goes on a review sheet at `target/real-model-owner-review.md` so a person can check the voice.
+- `RealModelReplayTest`, in the same suite, asks for saved answers again to compare two prompts ([guide](improving-prompts.md)). It runs only when given cases.
 - The multi-league tests run a redraft league and a dynasty league side by side, and every single-league test still passes unchanged.
 
 ## What it costs

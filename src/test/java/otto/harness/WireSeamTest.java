@@ -189,8 +189,7 @@ public abstract class WireSeamTest {
      */
     @AfterEach
     void everyRecordedAnswerChecksTheSameAgain() {
-        for (DecisionRecord record : RecordedAdvice.recordsUnder(
-                storageDir.resolve("decision-records/records"))) {
+        for (DecisionRecord record : storedRecords()) {
             List<ModelExchange> answered = record.exchanges().stream()
                     .filter(exchange -> RecordedAdvice.reply(exchange).isPresent()).toList();
             if (answered.isEmpty()) {
@@ -235,7 +234,7 @@ public abstract class WireSeamTest {
      * prompt speaks as someone else and the opening stays cacheable.
      */
     @AfterEach
-    void everySystemMessageOpensWithTheSharedPersona() throws IOException {
+    protected void everySystemMessageOpensWithTheSharedPersona() throws IOException {
         try {
             for (String body : modelRequests) {
                 for (JsonNode message : OttoJson.MAPPER.readTree(body).path("messages")) {
@@ -254,6 +253,10 @@ public abstract class WireSeamTest {
     /** Returns how every model call so far in this test went, once each is saved. */
     protected List<ModelCall> modelCalls() {
         return savedTraces().calls();
+    }
+
+    protected static List<DecisionRecord> storedRecords() {
+        return RecordedAdvice.recordsUnder(storageDir.resolve("decision-records/records"));
     }
 
     /** Waits for the saves to finish, then returns what they saved. */

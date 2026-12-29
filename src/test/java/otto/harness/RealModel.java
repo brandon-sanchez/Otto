@@ -115,6 +115,22 @@ public final class RealModel {
         upstream.proxy(llm, TOOLS_FIELD);
     }
 
+    /**
+     * Sends every request {@code llm} receives from here on to the real
+     * model.
+     *
+     * @param rehearsalAnswer what a rehearsal server answers every
+     *        request. Unused against a real model.
+     * @throws IllegalStateException when {@value #API_KEY} is not set
+     */
+    public static void answersEverything(WireMockServer llm, String rehearsalAnswer) {
+        Upstream upstream = Upstream.fromEnvironment();
+        upstream.rehearse(rehearsal -> rehearsal.register(
+                post(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                        .willReturn(okJson(OutboundStubs.contentBody(rehearsalAnswer)))));
+        upstream.proxy(llm, "\"messages\"");
+    }
+
     private static MappingBuilder advice(String answer) {
         return post(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
                 .atPriority(OutboundStubs.ADVICE_PRIORITY)
