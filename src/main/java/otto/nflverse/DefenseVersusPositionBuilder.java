@@ -21,6 +21,8 @@ import otto.lineup.LeagueScoring;
 import otto.sleeper.SleeperAdapter;
 import otto.sleeper.SourceResult;
 
+import static otto.nflverse.FeedRows.KEPT_POSITIONS;
+
 /**
  * The nightly build of the defense-versus-position table: every
  * regular-season stat line so far, grouped by the defense that allowed
@@ -97,10 +99,12 @@ public class DefenseVersusPositionBuilder {
             }
             latestWeek = Math.max(latestWeek, line.week());
             weeksFaced.computeIfAbsent(defense, team -> new HashSet<>()).add(line.week());
-            pointsAllowed
-                    .computeIfAbsent(defense, team -> new HashMap<>())
-                    .merge(line.position(),
-                            scoring.price(line.stats(), line.position()).orElse(0.0), Double::sum);
+            Map<String, Double> allowed = pointsAllowed
+                    .computeIfAbsent(defense, team -> new HashMap<>());
+            if (KEPT_POSITIONS.contains(line.position())) {
+                allowed.merge(line.position(),
+                        scoring.price(line.stats(), line.position()).orElse(0.0), Double::sum);
+            }
             rushingAllowed.merge(defense, line.stats().getOrDefault(RUSHING_YARDS, 0.0),
                     Double::sum);
         }

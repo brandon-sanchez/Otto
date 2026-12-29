@@ -152,6 +152,27 @@ schedule correction, so it is left out of the feed's fingerprint. The
 line columns are optional, because the schedule must still load if
 nflverse drops them.
 
+## One rule decides whether a role is growing
+
+`ShareTrend` judges every share Otto calls rising or falling, so the
+chat's trend lines and the start/sit evidence can't disagree. It
+compares a player's latest games, up to three and never more than half
+of them, with the ones before. A share rose or fell when it moved at
+least 8 points and a two-proportion z-score is at least 2. A smaller
+move is steady. A move of 8 points that luck could explain is "too
+early to call".
+
+The z-score needs independent chances. A team's targets are close to
+that, but its snaps are not: a player stays on or off the field for
+whole drives. On the 2024 and 2025 seasons with each player's weeks
+shuffled, so that no trend was left to find, counting every snap called
+a change for 39.5% of players. Counting a game as eight chances called
+one for 3% to 6%, against 5% to 8% for target share. Snap share
+therefore uses eight chances a game.
+
+Fantasy points get the weekly lines and no direction. Routes run have no
+free source during the season, so Otto offers snap share instead.
+
 ## nflverse rows arrive in Sleeper's stat vocabulary
 
 Stat columns are translated to Sleeper's stat keys (`rushing_yards` to

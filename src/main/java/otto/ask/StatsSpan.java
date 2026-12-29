@@ -63,6 +63,19 @@ sealed interface StatsSpan {
         public Window {
             weeks = List.copyOf(weeks);
         }
+
+        /**
+         * Returns the window with the weeks he played inside it added. A
+         * player traded in midseason can have played for his old team in his
+         * new team's bye week.
+         */
+        Window including(Stream<Integer> played) {
+            List<Integer> both = reach == Reach.WEEK ? weeks
+                    : Stream.concat(weeks.stream(), played.filter(week ->
+                            week > weeks.getFirst() && week < weeks.getLast()))
+                            .distinct().sorted().toList();
+            return new Window(both, reach, label);
+        }
     }
 
     /**

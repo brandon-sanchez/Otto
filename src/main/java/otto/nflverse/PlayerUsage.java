@@ -161,6 +161,16 @@ public final class PlayerUsage {
         return gamesByPlayer.getOrDefault(gsisId, List.of());
     }
 
+    /**
+     * Returns false when nflverse lists the player at a position other than
+     * QB, RB, WR or TE, as it does a two-way cornerback. His games without a
+     * target or carry are then missing here, so a missing week says nothing
+     * about whether he played.
+     */
+    public boolean listsEveryGameOf(String gsisId) {
+        return profiles.isEmpty() || profiles.containsKey(gsisId);
+    }
+
     /** Returns every player one team used in one week, in gsis-id order. */
     public List<Game> team(String team, int week) {
         return gamesByPlayer.values().stream()

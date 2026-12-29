@@ -82,7 +82,9 @@ public class PlayerTools {
             none for the season so far. Call it for "what was his snap %
             last week", "how many targets did he get", "how many points
             did he score last week", "what about the week before" and
-            "what advanced stats can you see". Use it for player stats
+            "what advanced stats can you see". Set trend for "how has his
+            snap share trended?" and any question about a stat week by
+            week or a growing or shrinking role. Use it for player stats
             among one position, multiple positions or all skill players.""")
     public ToolAnswer<PlayerStatsAnswers.Answer> getPlayerStats(
             @ToolParam(description = "The player, by name or Sleeper player id")
@@ -114,13 +116,28 @@ public class PlayerTools {
                     Usage rank comparison group explicitly requested by the user.
                     Use an array of QB, RB, WR and/or TE. For all skill positions
                     give all four. Omit when no group is named.""")
-            List<String> rankPositions, ToolContext context) {
+            List<String> rankPositions,
+            @ToolParam(required = false, description = """
+                    The one stat to list week by week with its direction:
+                    snap_share, target_share, carry_share or fantasy_points.
+                    Routes run aren't published during the season, so use
+                    snap_share for them and say so. Give lastGames to change
+                    how many weeks it lists. Omit unless the user asks how a
+                    stat has trended.""")
+            String trend, ToolContext context) {
         CheckedAnswers checked = CheckedAnswers.of(context);
         return switch (StatsSpan.parse(week, weeksAgo, lastGames)) {
             case StatsSpan.Parsed.Rejected rejected -> ToolAnswer.unavailable(rejected.reason());
-            case StatsSpan.Parsed.Ok parsed -> checked.offer(playerStats.answer(player,
-                    parsed.span(), asked, Boolean.TRUE.equals(fantasyPoints), rankPositions,
-                    clock.instant(), checked.delivery()), PlayerStatsAnswers.Answer::message);
+            case StatsSpan.Parsed.Ok parsed -> checked.offer(trend == null || trend.isBlank()
+                    ? playerStats.answer(player, parsed.span(), asked,
+                            Boolean.TRUE.equals(fantasyPoints), rankPositions, clock.instant(),
+                            checked.delivery())
+                    : StatTrend.Stat.parse(trend)
+                            .map(stat -> playerStats.trend(player, parsed.span(), stat))
+                            .orElseGet(() -> ToolAnswer.unavailable("I can show snap share, "
+                                    + "target share, carry share or fantasy points by week, not "
+                                    + trend)),
+                    PlayerStatsAnswers.Answer::message);
         };
     }
 
