@@ -6,6 +6,7 @@ import java.util.List;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -196,11 +197,73 @@ class LineupReasonsScenarioTest extends WireSeamTest {
     @ValueSource(strings = {
         "Josh Jacobs should sit this week, so start James Cook instead.",
         "James Cook gets more work than Josh Jacobs, so I'd be starting Cook.",
-        "⬆️ Start <b>James Cook</b> over Josh Jacobs, +3.5 points"})
+        "⬆️ Start <b>James Cook</b> over Josh Jacobs, +3.5 points",
+        "Sit Josh Jacobs this week.",
+        "Don't start Josh Jacobs this week.",
+        "I'd bench Josh Jacobs for James Cook.",
+        "Josh Jacobs is fine, but play James Cook over him.",
+        "Josh Jacobs is fine, but James Cook should start.",
+        "Josh Jacobs loses out, so start RB James Cook."})
     void aReasonThatTellsTheUserToStartTheOtherPlayerIsLeftOut(String reversed) {
         cooksCarriesFallAway();
 
         askForTheLineup(reasons(reversed));
+
+        theUserReads(SWAP + "\\nProjected <b>145.0 → 148.5</b>");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "James Cook Jr. | Josh Jacobs should sit, so start James Cook Jr. instead.",
+        "James Cook III | Josh Jacobs is behind James Cook III, so start Cook instead.",
+        "Amon-Ra St. Brown | Josh Jacobs is behind Amon-Ra St. Brown, so start St. Brown."})
+    void aNameWithASuffixOrTwoWordSurnameIsStillCaughtInAReversedReason(String sits,
+            String reversed) throws IOException {
+        cooksCarriesFallAway();
+        ObjectNode players = (ObjectNode) OttoJson.MAPPER.readTree(getClass()
+                .getResourceAsStream("/fixtures/sleeper/players-nfl.json"));
+        ((ObjectNode) players.get("8138")).put("full_name", sits);
+        sleeper.stubFor(get(urlEqualTo(SleeperStubs.PLAYERS_PATH))
+                .willReturn(okJson(players.toString())));
+
+        askForTheLineup(reasons(reversed));
+
+        theUserReads(SWAP.replace("James Cook", sits)
+                + "\\nProjected <b>145.0 → 148.5</b>");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "Josh Jacobs is the safer start, so don't start James Cook.",
+        "Josh Jacobs is safer, though the best reason to start James Cook is his bigger share "
+                + "of the carries before week 3."})
+    void aReasonThatAgreesWithTheSwapIsKept(String agrees) {
+        cooksCarriesFallAway();
+
+        askForTheLineup(reasons(agrees));
+
+        theUserReads(SWAP + "\\n" + agrees);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "Dallas Goedert has the better projection, so also start Cook over Jacobs.",
+        "Dallas Goedert has the better projection, unlike Jacobs."})
+    void aReasonThatNamesAnotherSwapsPlayerBySurnameIsLeftOut(String second) throws IOException {
+        cooksCarriesFallAway();
+        goedertAlsoProjectsAboveKelce();
+
+        askForTheLineup(reasons(CARRIES_FELL + "\n" + second));
+
+        theUserReads(SWAP + "\\n" + GOEDERT_SWAP);
+    }
+
+    @Test
+    void aNumberBesideTheWrongPlayerIsLeftOut() {
+        cooksCarriesFallAway();
+
+        askForTheLineup(reasons("James Cook is steady, while Josh Jacobs' share of the carries "
+                + "fell to 33% in week 3 from 73% before that."));
 
         theUserReads(SWAP + "\\nProjected <b>145.0 → 148.5</b>");
     }

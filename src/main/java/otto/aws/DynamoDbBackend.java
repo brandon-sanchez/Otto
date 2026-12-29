@@ -119,6 +119,30 @@ public class DynamoDbBackend implements DocumentBackend {
     }
 
     @Override
+    public boolean storeIfUnchanged(String name, byte[] expected, byte[] json) {
+        PutItemRequest.Builder write = PutItemRequest.builder()
+                .tableName(table)
+                .item(Map.of(
+                        NAME, AttributeValue.fromS(name),
+                        DOCUMENT, AttributeValue.fromB(SdkBytes.fromByteArray(json))));
+        if (expected == null) {
+            write.conditionExpression("attribute_not_exists(#name)")
+                    .expressionAttributeNames(Map.of("#name", NAME));
+        } else {
+            write.conditionExpression("#document = :expected")
+                    .expressionAttributeNames(Map.of("#document", DOCUMENT))
+                    .expressionAttributeValues(Map.of(
+                            ":expected", AttributeValue.fromB(SdkBytes.fromByteArray(expected))));
+        }
+        try {
+            dynamo.putItem(write.build());
+            return true;
+        } catch (ConditionalCheckFailedException e) {
+            return false;
+        }
+    }
+
+    @Override
     public void delete(String name) {
         dynamo.deleteItem(DeleteItemRequest.builder()
                 .tableName(table)
