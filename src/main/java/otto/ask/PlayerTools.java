@@ -23,16 +23,18 @@ public class PlayerTools {
     private final PlayerCeiling ceilings;
     private final PlayerStatsAnswers playerStats;
     private final TeamUsage teamUsage;
+    private final TeamTendencies teamTendencies;
     private final LeagueRankLookup leagueRanks;
     private final Clock clock;
 
     public PlayerTools(PlayerAnalysis players, PlayerCeiling ceilings,
-            PlayerStatsAnswers playerStats, TeamUsage teamUsage, LeagueRankLookup leagueRanks,
-            Clock clock) {
+            PlayerStatsAnswers playerStats, TeamUsage teamUsage,
+            TeamTendencies teamTendencies, LeagueRankLookup leagueRanks, Clock clock) {
         this.players = players;
         this.ceilings = ceilings;
         this.playerStats = playerStats;
         this.teamUsage = teamUsage;
+        this.teamTendencies = teamTendencies;
         this.leagueRanks = leagueRanks;
         this.clock = clock;
     }
@@ -73,9 +75,11 @@ public class PlayerTools {
             air-yards share and WOPR, red-zone, end-zone and first-read
             targets, average depth of target (aDOT), explosive plays,
             his share of third-down, two-minute and goal-line work,
-            expected fantasy points against actual, his Next Gen
-            Stats, a quarterback's EPA per dropback and completion percentage
-            over expected and, for a running back, PFR's contact figures, his
+            play-action targets, under-center carries, yards a carry
+            against loaded boxes, expected fantasy points against actual,
+            his Next Gen Stats, a quarterback's EPA per dropback and
+            completion percentage over expected and, for a running back,
+            PFR's contact figures, his
             fantasy points in the user's league scoring with his rank at
             his position when fantasyPoints is set, each with
             its sample and his season rank at his position, already written
@@ -151,10 +155,13 @@ public class PlayerTools {
             snaps and snap share, targets and target share, carries and
             carry share, the group's share of the team's targets and
             carries, and the team's pass rate over expected (PROE) with its
-            league rank. Its table is written to fit one message; show it as
-            it is. Call this for "Chargers RB usage", "Lions targets by
-            position", backfield splits, target shares and "how pass-heavy
-            are the Bills?". For "that week",
+            league rank. With a topic, how the team plays instead: its play
+            calling, or how its defense blitzes and loads the box, for the
+            season and the last four weeks. Its table is written to fit one
+            message; show it as it is. Call this for "Chargers RB usage",
+            "Lions targets by position", backfield splits, target shares,
+            "how pass-heavy are the Bills?", "how often do the Vikings
+            blitz?" and "do the Lions use much play action?". For "that week",
             use the exact NFL week established in the conversation. For a snap
             share comparison, request snapShareOnly.""")
     public ToolAnswer<TeamUsage.Report> getTeamUsage(
@@ -178,7 +185,17 @@ public class PlayerTools {
             Integer weeksAgo,
             @ToolParam(required = false, description = """
                     True for a snap share comparison. Omit targets and carries.""")
-            Boolean snapShareOnly, ToolContext context) {
+            Boolean snapShareOnly,
+            @ToolParam(required = false, description = """
+                    Leave it out for usage. play_calling for an offense's motion,
+                    play action, run-pass options, screens and formations.
+                    defensive_front for a defense's blitzes, pass rushers and
+                    loaded boxes. A topic takes only the team.""")
+            String topic, ToolContext context) {
+        if (topic != null && !topic.isBlank() && !topic.trim().equalsIgnoreCase("usage")) {
+            return CheckedAnswers.of(context).offer(teamTendencies.answer(team, topic),
+                    TeamUsage.Report::table);
+        }
         return CheckedAnswers.of(context).offer(teamUsage.forTeam(team, position, week, weeksAgo,
                 Boolean.TRUE.equals(snapShareOnly)), TeamUsage.Report::table);
     }
@@ -205,10 +222,10 @@ public class PlayerTools {
                     The stat: for a player, any stat get_stat_leaders
                     lists, such as target_share, air_yards or
                     yards_before_contact_per_carry; points_allowed, rushing_yards_allowed,
-                    yards_before_contact_allowed, pressure_rate or
-                    blitz_rate for a defense; remaining_schedule for a
-                    team's rest of season; pass_rate_over_expected
-                    (PROE) for a team's offense.""")
+                    yards_before_contact_allowed, pressure_rate,
+                    blitz_rate or loaded_box_rate for a defense;
+                    remaining_schedule for a team's rest of season;
+                    pass_rate_over_expected (PROE) for a team's offense.""")
             String stat,
             @ToolParam(description = """
                     QB, RB, WR or TE: the players' position, or the

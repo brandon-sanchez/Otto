@@ -168,8 +168,9 @@ class PlayerStatsScenarioTest extends WireSeamTest {
                 "{\"player\":\"Isaiah Likely\",\"asked\":\"advanced stats\"}", ADVANCED);
 
         theEvidenceHolds("weeks 1 to 5 of 2026", fact("firstReadTargets", "10"),
-                fact("redZoneTargets", "5"), fact("endZoneTargets", "3"), 
+                fact("redZoneTargets", "5"), fact("endZoneTargets", "3"),
                 fact("airYards", "191"),
+                fact("playActionTargets", "5 of his team's 5 (100%)"),
                 fact("averageSeparationYards", "3.1"), "22 targets", "46.9", "37.8",
                 "route participation");
         theUserReadsOnly(ADVANCED);

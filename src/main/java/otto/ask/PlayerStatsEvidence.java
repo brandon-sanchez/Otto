@@ -17,6 +17,7 @@ import otto.advice.EvidenceBundle;
 import otto.advice.EvidenceItem;
 import otto.advice.Ordinal;
 import otto.directory.DirectoryPlayer;
+import otto.matchup.FormationFacts;
 import otto.matchup.MatchupSources;
 import otto.matchup.NextGenMetric;
 import otto.matchup.PlayerStat;
@@ -36,9 +37,9 @@ import otto.nflverse.UsageTotals;
 /**
  * Writes one player's stats over a span as the evidence bundle the
  * model explains them from: his snaps, targets, carries, air yards,
- * red-zone, end-zone and first-read looks, expected points, the Next Gen
- * and PFR figures his position has, and his season rank among his
- * position on each ranked stat. A stat no stored source holds is written
+ * red-zone, end-zone and first-read looks, his work by formation,
+ * expected points, the Next Gen and PFR figures his position has, and his
+ * season rank among his position on each ranked stat. A stat no stored source holds is written
  * as "unknown" with the reason, never as zero.
  */
 final class PlayerStatsEvidence {
@@ -59,7 +60,7 @@ final class PlayerStatsEvidence {
             + "share, carries and carry share, air yards, air-yards share and WOPR from "
             + "nflverse; red-zone and end-zone looks, average depth of target, plays "
             + "of 10 and 20 or more yards, and third-down, two-minute, inside-10 and inside-5 "
-            + "work from the play-by-play; first-read targets "
+            + "work from the play-by-play; first-read targets and work by formation "
             + "from FTN charting; for quarterbacks, EPA per dropback and completion percentage "
             + "over expected; expected fantasy points from ffopportunity; Next Gen Stats "
             + "tracking figures; and, for running backs, PFR's yards before and after contact "
@@ -124,6 +125,9 @@ final class PlayerStatsEvidence {
         items.add(looks(subject, totals, now));
         items.add(situations(subject, totals, now));
         items.add(bigPlays(subject, totals, now));
+        if (subject.position() != Position.QB) {
+            items.add(formations(subject, totals, now));
+        }
         items.add(expected(subject, totals, leaguePoints.isEmpty(), now));
         items.addAll(nextGen(subject, sources, season, now));
         if (subject.position() == Position.QB) {
@@ -315,6 +319,18 @@ final class PlayerStatsEvidence {
         facts.put("meaning", "an explosive play is a catch of 20 or more yards or a run of 10 "
                 + "or more");
         return item("big-plays", subject, "his long gains", now, facts);
+    }
+
+    private static EvidenceItem formations(Subject subject, UsageTotals totals, Instant now) {
+        UsageTotals.Part<PlayerUsage.Formations> part = totals.formations();
+        if (part.value() == null) {
+            return item("formations", subject, "his work by how the play looked", now,
+                    Map.of("formations", unknown("FTN's charting", subject, part)));
+        }
+        Map<String, String> facts = FormationFacts.of(part.value(), subject.position());
+        missingWeeks(facts, part);
+        return item("formations", subject, "his work by how the play looked, from FTN's charting",
+                now, facts);
     }
 
     private static EvidenceItem expected(Subject subject, UsageTotals totals, boolean withFullPprPoints,
