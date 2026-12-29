@@ -171,10 +171,11 @@ public class MatchupFacts {
         }
 
         /**
-         * Returns the rank of one stat for the player: his own for a player
-         * stat, this week's opposing defense's for a defense stat, or his
-         * team's for a schedule or team stat. Empty when the stat does not apply to
-         * him or no stored source ranks it.
+         * team's for a schedule or offense stat. Empty when no stored source
+         * ranks it or the stat does not apply to him, as a team stat never
+         * does.
+         * apply to him, as a team stat never does, or no stored source ranks
+         * it.
          */
         public Optional<EvidenceItem> rank(String playerId, String fullName,
                 String sleeperPosition, String team, RankedStat stat) {
@@ -185,6 +186,7 @@ public class MatchupFacts {
                             defenseRanks(subject, List.of(defenses)).findFirst();
                         case ScheduleStat ignored -> restOfSeason(subject);
                         case OffenseStat offense -> teamRank(subject, offense);
+                        case TeamStat _ -> Optional.empty();
                     });
         }
 
