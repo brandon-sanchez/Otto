@@ -38,6 +38,7 @@ public final class MatchupSources {
     private final Map<WeekSpan, Optional<LeaguePlays>> plays = new HashMap<>();
     private RushingContact rushingContact;
     private Optional<ScheduleStrength> scheduleStrength;
+    private Optional<RouteEstimates> routes;
 
     MatchupSources(JsonStore snapshot) {
         this.store = new NflverseStore(snapshot);
@@ -145,5 +146,13 @@ public final class MatchupSources {
                     .map(defenses -> ScheduleStrength.rate(schedule, defenses)));
         }
         return scheduleStrength;
+    }
+
+    /** Returns this season's estimated routes; empty when no weekly stats are stored. */
+    public Optional<RouteEstimates> routes() {
+        if (routes == null) {
+            routes = usage().map(usage -> RouteEstimates.from(store, usage));
+        }
+        return routes;
     }
 }

@@ -25,6 +25,7 @@ import otto.matchup.Position;
 import otto.matchup.RankWords;
 import otto.matchup.Ranking;
 import otto.nflverse.BigPlays;
+import otto.matchup.RouteWords;
 import otto.nflverse.FeedId;
 import otto.nflverse.NextGenColumn;
 import otto.nflverse.NextGenStats;
@@ -38,8 +39,9 @@ import otto.nflverse.UsageTotals;
  * Writes one player's stats over a span as the evidence bundle the
  * model explains them from: his snaps, targets, carries, air yards,
  * red-zone, end-zone and first-read looks, his work by formation,
- * expected points, the Next Gen and PFR figures his position has, and his
- * season rank among his position on each ranked stat. A stat no stored source holds is written
+ * expected points, estimated routes and per-route rates, the Next Gen and
+ * PFR figures his position has, and his season rank among his position on
+ * each ranked stat. A stat no stored source holds is written
  * as "unknown" with the reason, never as zero.
  */
 final class PlayerStatsEvidence {
@@ -62,12 +64,13 @@ final class PlayerStatsEvidence {
             + "of 10 and 20 or more yards, and third-down, two-minute, inside-10 and inside-5 "
             + "work from the play-by-play; first-read targets and work by formation "
             + "from FTN charting; for quarterbacks, EPA per dropback and completion percentage "
-            + "over expected; expected fantasy points from ffopportunity; Next Gen Stats "
+            + "over expected; expected fantasy points from ffopportunity; Otto's own "
+            + "estimates of routes, targets per route and yards per route; Next Gen Stats "
             + "tracking figures; and, for running backs, PFR's yards before and after contact "
             + "and broken tackles";
 
-    private static final String NOT_IN_FREE_DATA = "route participation, routes run and "
-            + "yards per route run, which no free source Otto reads publishes";
+    private static final String NOT_IN_FREE_DATA = "exact route participation, routes run "
+            + "and yards per route run, which no free source Otto reads publishes this season";
 
     private PlayerStatsEvidence() {
     }
@@ -129,6 +132,9 @@ final class PlayerStatsEvidence {
             items.add(formations(subject, totals, now));
         }
         items.add(expected(subject, totals, leaguePoints.isEmpty(), now));
+        if (subject.position() != Position.QB) {
+            items.add(routes(subject, sources, now));
+        }
         items.addAll(nextGen(subject, sources, season, now));
         if (subject.position() == Position.QB) {
             items.add(passing(subject, totals, now));
@@ -331,6 +337,15 @@ final class PlayerStatsEvidence {
         missingWeeks(facts, part);
         return item("formations", subject, "his work by how the play looked, from FTN's charting",
                 now, facts);
+    }
+
+    private static EvidenceItem routes(Subject subject, MatchupSources sources, Instant now) {
+        return item("routes", subject, "Otto's estimate of the routes he ran", now,
+                sources.routes()
+                        .map(routes -> RouteWords.facts(routes.over(subject.gsisId(),
+                                subject.position(), subject.games())))
+                        .orElse(Map.of("estimatedRoutes",
+                                UNKNOWN + "nflverse's weekly stats are not stored")));
     }
 
     private static EvidenceItem expected(Subject subject, UsageTotals totals, boolean withFullPprPoints,

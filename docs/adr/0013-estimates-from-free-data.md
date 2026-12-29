@@ -1,0 +1,38 @@
+# ADR-0013: Estimates of what free data leaves out
+
+Status: accepted (2026-12-29, issue #355)
+
+No free source publishes a player's routes during the season. nflverse's `pbp_participation` lists who was on the field for each play, but each season's file arrives after the Super Bowl. Otto estimates the missing figures from data it already downloads every week.
+
+## What an estimate has to pass
+
+Each estimate is fitted on the 2023 and 2024 seasons and scored on 2025, a season it was not fitted on. The error it may have is fixed before the 2025 score is known, and doesn't move afterwards:
+
+- A figure is shown when nine in ten players land within 10% of the participation file.
+- A range is shown when nine in ten land within 15%.
+- Anything worse is left out, and Otto says why.
+
+Finished seasons supply only the weights and those limits. No player's or team's past usage is given as this season's.
+
+## Routes
+
+The estimate is how many pass plays a player was on the field for. It starts from his snaps times his team's share of dropbacks, then uses two facts that bound the answer. A carry is never on a dropback, so his pass plays can't exceed his snaps minus his carries. He also can't be on the field for more runs than his team ran. His targets, and how often he is targeted, close most of the remaining gap for tight ends and backs.
+
+The participation file can't tell a route from a block. Its `route` column names only the targeted receiver's route. So every estimate is an upper bound on routes, a lower bound on targets and yards per route, and says so.
+
+Over a season of at least four games:
+
+| Position | Estimated routes a game | Shown as | Players in 2025 | 90% within | Without the correction |
+| --- | --- | --- | --- | --- | --- |
+| WR | 18 or more | figure | 109 | 8.3% | 13.9% |
+| WR | 12 to 18 | range | 34 | 13.1% | 17.3% |
+| TE | 25 or more | figure | 25 | 8.0% | 12.0% |
+| TE | 18 to 25 | range | 11 | 10.2% | 27.0% |
+| RB | 20 or more | figure | 23 | 9.1% | 12.1% |
+| RB | 15 to 20 | range | 20 | 14.5% | 22.3% |
+
+For the players shown as a figure, that is within 0.02 targets per route and 0.13 yards per route.
+
+Those errors are for the season so far. Over his last four games, receivers missed the 10% limit (10.8%) and so did backs (11.3%), so any shorter span is shown as a range for every position. Part-time players missed the 15% limit over three games (17% to 19%), so they need four. A single game is a range of five routes either way, which held for nine in ten games, and has too few routes for a per-route rate.
+
+The snap counts come from nflverse's `snap_counts_new` file, not from Pro Football Reference.
