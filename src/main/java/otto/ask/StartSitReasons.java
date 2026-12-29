@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -57,7 +58,8 @@ class StartSitReasons {
 
             Code has already made each call in the "call-" items, and the user reads the
             call and its projected points right above your reason. Never change a call,
-            add one, repeat it or argue against it.
+            add one, repeat it or argue against it. Give the reason and never an order such
+            as "start", "play", "sit" or "bench" with a player's name.
 
             Explain each call with the one fact that best separates the two players, such
             as a growing role, a bigger share of his team's work or a much easier matchup,
@@ -95,7 +97,9 @@ class StartSitReasons {
             AdviceCheck.Verdict<AdviceAnswer> verdict = check.check(bundle, reply);
             return verdict instanceof AdviceCheck.Verdict.Passed<AdviceAnswer> passed
                     ? AdviceCheck.Verdict.checked(passed.answer(),
-                            misplacedLines(bundle, passed.answer().message()))
+                            Stream.concat(misplacedLines(bundle, passed.answer().message()).stream(),
+                                    AdviceCheck.misattributed(bundle, passed.answer()).stream())
+                                    .toList())
                     : verdict;
         });
     }
@@ -204,22 +208,45 @@ class StartSitReasons {
         Stream<String> starterMissing = line.contains(call.get(START)) ? Stream.of()
                 : Stream.of("Line %d must name %s, the player that call starts, by full name."
                         .formatted(index + 1, call.get(START)));
-        Stream<String> callReversed = !tellsUserToStart(line, call.get(SIT)) ? Stream.of()
-                : Stream.of("Line %d must not tell the user to start %s, the player that call sits."
-                        .formatted(index + 1, call.get(SIT)));
+        Stream<String> callReversed = !reverses(line, call.get(START), call.get(SIT)) ? Stream.of()
+                : Stream.of("Line %d must not tell the user to start %s or to sit %s."
+                        .formatted(index + 1, call.get(SIT), call.get(START)));
+        Set<String> ownSurnames = Set.of(BundlePlayer.surname(call.get(START)),
+                BundlePlayer.surname(call.get(SIT)));
         Stream<String> fromOtherCalls = calls.stream()
                 .filter(other -> other != call)
                 .flatMap(other -> Stream.of(other.get(START), other.get(SIT)))
-                .filter(line::contains)
+                .filter(name -> line.contains(name)
+                        || !ownSurnames.contains(BundlePlayer.surname(name))
+                                && Pattern.compile("\\b%s\\b".formatted(
+                                        Pattern.quote(BundlePlayer.surname(name))))
+                                        .matcher(line).find())
                 .map(name -> "Line %d must not name %s, who is in another call."
                         .formatted(index + 1, name));
         return Stream.of(starterMissing, callReversed, fromOtherCalls).flatMap(part -> part);
     }
 
-    private static boolean tellsUserToStart(String line, String player) {
-        String surname = player.substring(player.lastIndexOf(' ') + 1);
-        return Pattern.compile("(?i)\\bstart(?:ing)? (?:%s|%s)\\b"
-                .formatted(Pattern.quote(player), Pattern.quote(surname))).matcher(line).find();
+    private static boolean reverses(String line, String start, String sit) {
+        return ordered(line, "(?<!n[’']t |not |never |reason to )", "start|starting|play", sit)
+                || ordered(line, "(?<!n[’']t |not |never )", "sit|sitting|bench|benching", start)
+                || ordered(line, "(?<=n[’']t |not |never )", "start|play", start)
+                || told(line, sit, "start|starts|play")
+                || told(line, start, "sit|be benched");
+    }
+
+    private static boolean ordered(String line, String before, String verbs, String player) {
+        return Pattern.compile("(?iU)%s\\b(?:%s)\\b:?\\s+(?:(?:QB|RB|WR|TE|K|your|the|guy)\\s+){0,3}%s"
+                .formatted(before, verbs, named(player))).matcher(line).find();
+    }
+
+    private static boolean told(String line, String player, String verbs) {
+        return Pattern.compile("(?iU)%s\\s+(?:(?:should|must|has to|needs to|ought to)\\s+)?(?:%s)\\b"
+                .formatted(named(player), verbs)).matcher(line).find();
+    }
+
+    private static String named(String player) {
+        return "(?:%s|(?:St\\.\\s+)?\\b%s\\b)".formatted(Pattern.quote(player),
+                Pattern.quote(BundlePlayer.surname(player)));
     }
 
     private static List<String> lines(String message) {
