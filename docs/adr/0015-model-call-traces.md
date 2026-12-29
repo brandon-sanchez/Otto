@@ -14,7 +14,7 @@ Decision Records are locked for years and never expire. A trace is the opposite:
 | `chat-text/` | What was said in each chat answer | 30 days |
 | `unhelpful/` | Which chat answers the user marked as not helpful | 365 days |
 
-The scheduled function and the webhook may add objects and may not read, list or delete them. Only the account deletion function may list and delete them. The owner reads them with their own AWS sign-in.
+The scheduled function and the webhook may add objects and may not read, list or delete them. Only the account deletion function may list and delete them. The owner reads them with their own AWS sign-in, and a command prints how each prompt version has done ([guide](../improving-prompts.md)).
 
 On a laptop, traces are files under `<storageDir>/traces`. Each write, of any kind, deletes every day that is past its time.
 
