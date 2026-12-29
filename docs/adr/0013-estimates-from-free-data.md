@@ -66,8 +66,10 @@ Everyone else gets "unknown". A fourth statement, that a tight end under 40% is 
 
 ### When the games counted start over
 
-A game counts half as much as one four games later. The games counted start over at a new head coach's first game. They also start over when the average rate of 11, or of two or three tight ends, moves by 20 points or more between two stretches of at least three games and the move is three times the noise between games.
+A game counts half as much as one four games later. The games counted start over when the average rate of 11, or of two or three tight ends, moves by 20 points or more between two stretches of at least three games and the move is three times the noise between games.
 
 Starting over keeps a team's old habits out of its present mix, but it doesn't predict better. In 2025 the full season came closer to a team's next three games than the restarted window did in six of ten cases. So the answer also gives the mix before the change, and says that changes this sharp have often faded.
 
-Two limits are known. nflverse's schedule didn't record a head coach replaced during the 2024 or 2025 seasons, so the sharp-change rule is what catches those in practice. The estimate also runs up to 24 points low on 11 in a game built on three tight ends, as the Rams played late in 2025.
+A new head coach doesn't start them over. An interim coach often keeps the same scheme, and dropping the earlier games would leave no estimate for his first two. If the groupings do change under him, the sharp-change rule finds it once he has coached three games.
+
+One limit is known. The estimate runs up to 24 points low on 11 in a game built on three tight ends, as the Rams played late in 2025.
