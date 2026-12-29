@@ -79,6 +79,14 @@ class OttoStackTest {
     }
 
     @Test
+    void theScheduledFunctionsHeapIsCappedAtHalfItsMemory() {
+        template.hasResourceProperties("AWS::Lambda::Function", Match.objectLike(Map.of(
+                "Handler", "otto.aws.ScheduledHandler",
+                "Environment", Map.of("Variables", Match.objectLike(Map.of(
+                        "AWS_LAMBDA_JAVA_TOOL_OPTIONS", "-Xmx512m -XX:+UseSerialGC"))))));
+    }
+
+    @Test
     void theCheckLoopRunsOneAtATime() {
         template.hasResourceProperties("AWS::Lambda::Function", Map.of(
                 "Handler", "otto.aws.ScheduledHandler",

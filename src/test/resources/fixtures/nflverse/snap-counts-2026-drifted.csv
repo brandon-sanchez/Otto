@@ -1,0 +1,6 @@
+game_id,snap_id,pfr_game_id,season,game_type,week,player,pfr_player_id,gsis_id,position,team,opponent,offense_snaps,offense_share,defense_snaps,defense_pct,st_snaps,st_pct
+2026_01_KC_LAC,4638f376ba,202609060sdg,2026,REG,1,Patrick Mahomes,MahoPa00,00-0033873,QB,KC,LAC,62,1.0,0,0,0,0
+2026_01_MIN_GB,4638f376bb,202609060gnb,2026,REG,1,Justin Jefferson,JeffJu00,00-0036322,WR,MIN,GB,48,0.78,0,0,0,0
+2023_01_LA_SEA,4638f376bc,202309100sea,2026,REG,1,Puka Nacua,NacuPu00,00-0039075,WR,LA,SEA,60,0.78,0,0,0,0
+2023_01_LA_SEA,4638f376bd,202309100sea,2026,REG,1,Kyren Williams,WillKy02,00-0037840,RB,LA,SEA,50,0.65,0,0,0,0
+2023_01_LA_SEA,4638f376be,202309100sea,2026,REG,1,Cam Akers,AkerCa00,00-0036414,RB,LA,SEA,27,0.35,0,0,0,0

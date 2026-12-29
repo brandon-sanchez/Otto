@@ -20,6 +20,7 @@ import otto.storage.DocumentBackend.Versioned;
 final class BundledFeedMigration {
 
     private static final int PRECONDITION_FAILED = 412;
+    private static final int CONFLICT = 409;
 
     private final S3Client s3;
     private final String bucket;
@@ -36,11 +37,12 @@ final class BundledFeedMigration {
      * and drops it from the bundle.
      *
      * <p>Side effects: one conditional S3 put, and the bundle forgets
-     * the feed.
+     * the feed unless S3 answered with a conflict.
      *
      * @return the feed's bytes with the ETag of the object written, or
-     *         a null version when a concurrent run moved it first; empty
-     *         when the bundle does not hold it either
+     *         a null version when a concurrent run moved it first or S3
+     *         answered with a conflict; empty when the bundle does not
+     *         hold it either
      */
     Optional<Versioned> moveOut(String name) {
         return bundle.load(name).map(bytes -> moveOut(name, bytes));
@@ -54,18 +56,23 @@ final class BundledFeedMigration {
     /**
      * A concurrent run that moved the feed first wins, and its copy is
      * the same bytes, so a refused create is not an error here.
+     *
+     * <p>S3 answers 409 when a conflicting operation ran during the put,
+     * which does not say that the key holds an object.
      */
     private Versioned moveOut(String name, byte[] bytes) {
         String etag = null;
         try {
             etag = s3.putObject(S3FeedObjects.request(bucket, name).ifNoneMatch("*").build(),
                     RequestBody.fromBytes(bytes)).eTag();
+            bundle.forget(name);
         } catch (AwsServiceException e) {
-            if (e.statusCode() != PRECONDITION_FAILED) {
-                throw e;
+            switch (e.statusCode()) {
+                case PRECONDITION_FAILED -> bundle.forget(name);
+                case CONFLICT -> { }
+                default -> throw e;
             }
         }
-        bundle.forget(name);
         return new Versioned(bytes, etag);
     }
 }

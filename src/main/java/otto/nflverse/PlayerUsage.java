@@ -14,8 +14,8 @@ import java.util.stream.Collectors;
  * Each skill player's role in each regular-season game, joined from every
  * stored usage source: weekly stats, snap counts, play-by-play, FTN
  * charting and ffopportunity, plus the player register for age and
- * draft capital. Players are keyed by gsis id, the id every nflverse
- * file but the snap counts carries; the register joins those in.
+ * draft capital. Players are keyed by gsis id, and the register
+ * joins in the snap counts, which are kept by PFR id.
  *
  * <p>Each part of a {@link Game} is null when its source does not hold
  * the player's team in that week, and a zero only when the source holds

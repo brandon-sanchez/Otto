@@ -17,7 +17,8 @@ public record SnapCounts(String season, boolean priorSeasonFinal, Instant assetU
     /**
      * One player's offensive snaps in one game.
      *
-     * @param pfrId his Pro Football Reference id, the only id the file carries
+     * @param pfrId his Pro Football Reference id, which the player register and
+     *        the Player-ID Map also carry
      * @param team his team, in Sleeper's codes
      * @param offenseSnaps the offensive snaps he played
      * @param offensePct his share of his team's offensive snaps, from 0 to 1

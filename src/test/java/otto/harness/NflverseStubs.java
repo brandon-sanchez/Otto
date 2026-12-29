@@ -53,8 +53,12 @@ public final class NflverseStubs {
     public static final String DEPTH_2026_PATH = DOWNLOAD + "depth_charts/depth_charts_2026.csv";
     public static final String ROSTERS_2026_PATH =
             DOWNLOAD + "weekly_rosters/roster_weekly_2026.csv";
-    public static final String SNAPS_2026_PATH = DOWNLOAD + "snap_counts/snap_counts_2026.csv";
-    public static final String SNAPS_2025_PATH = DOWNLOAD + "snap_counts/snap_counts_2025.csv";
+    public static final String SNAPS_2026_PATH =
+            DOWNLOAD + "snap_counts/snap_counts_new_2026.csv";
+    public static final String PFR_SNAPS_2026_PATH =
+            DOWNLOAD + "snap_counts/snap_counts_2026.csv";
+    public static final String SNAPS_2025_PATH =
+            DOWNLOAD + "snap_counts/snap_counts_new_2025.csv";
     public static final String SCHEDULE_PATH = DOWNLOAD + "schedules/games.csv";
     public static final String ADVSTATS_RUSH_2026_PATH =
             DOWNLOAD + "pfr_advstats/advstats_week_rush_2026.csv";
@@ -503,6 +507,12 @@ public final class NflverseStubs {
         stubCsv(nflverse, PLAYER_IDS_PATH, "nflverse/db-playerids-likely.csv");
         stubGzippedCsv(nflverse, NGS_RECEIVING_PATH, "nflverse/ngs-receiving-likely.csv");
         stubCsv(nflverse, ADVSTATS_RUSH_2026_PATH, "nflverse/advstats-week-rush-likely.csv");
+    }
+
+    /** The snap release holds only the file built from Pro Football Reference. */
+    public static void newSnapCountsUnpublished(WireMockServer nflverse) {
+        stubJson(nflverse, SNAPS_RELEASE_PATH, "nflverse/release-snap-counts-without-new.json");
+        stubCsv(nflverse, PFR_SNAPS_2026_PATH, "nflverse/snap-counts-2026.csv");
     }
 
     /** The schedule's release index is down, and no schedule has ever been read. */

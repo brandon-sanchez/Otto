@@ -169,6 +169,24 @@ class AwsStorageScenarioTest {
     }
 
     @Test
+    void aFeedWhoseMoveCollidesWithAnotherRunsIsReadAndKeptInTheBundleUntilItsNextWrite() {
+        s3.writeBehindTheCaller(KEY, """
+                {"nflverse-play-by-play":{"season":"2026","rows":["pass"]}}""".getBytes());
+        s3.loseNextPutToAnIdenticalWriter();
+
+        assertThat(store.read(PLAY_BY_PLAY, Feed.class))
+                .contains(new Feed("2026", List.of("pass")));
+        store.flush();
+        assertThat(s3.storedAsText(KEY)).contains(PLAY_BY_PLAY);
+
+        store.write(PLAY_BY_PLAY, new Feed("2026", List.of("pass", "sack")));
+        store.flush();
+
+        assertThat(s3.storedAsText(PLAY_BY_PLAY_KEY)).contains("sack");
+        assertThat(s3.storedAsText(KEY)).doesNotContain(PLAY_BY_PLAY);
+    }
+
+    @Test
     void aDocumentWithNoStoredValueReadsEmpty() {
         assertThat(store.read("snapshot-current", Snapshot.class)).isEmpty();
         assertThat(store.read("settings", Settings.class)).isEmpty();

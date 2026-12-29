@@ -2,6 +2,7 @@ package otto;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +21,8 @@ import otto.nflverse.NflverseFeedService;
 import otto.nflverse.NflverseStore;
 import otto.nflverse.PlayerIdMap;
 import otto.nflverse.Schedule;
+import otto.nflverse.SnapCounts;
+import otto.storage.JsonStore;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -42,6 +45,9 @@ class NflverseScenarioTest extends WireSeamTest {
 
     @Autowired
     private NflverseStore store;
+
+    @Autowired
+    private JsonStore documents;
 
     private void healthyFeeds() {
         SleeperStubs.healthyInSeason(sleeper);
@@ -303,5 +309,47 @@ class NflverseScenarioTest extends WireSeamTest {
         assertThat(store.weeklyStats()).isPresent();
         assertThat(store.depthCharts()).isPresent();
         assertThat(store.playerIds()).isPresent();
+    }
+
+    @Test
+    void snapCountsComeFromTheNewFileThoughTheOldOneSitsBesideIt() {
+        healthyFeeds();
+
+        feeds.updateIfDue();
+
+        nflverse.verify(1, getRequestedFor(urlEqualTo(NflverseStubs.SNAPS_2026_PATH)));
+        nflverse.verify(0, getRequestedFor(urlEqualTo(NflverseStubs.PFR_SNAPS_2026_PATH)));
+        assertThat(store.snapCounts().orElseThrow().rows())
+                .extracting(row -> row.pfrId() + " " + row.offenseSnaps() + " " + row.offensePct())
+                .containsExactlyInAnyOrder("MahoPa00 62 1.0", "JeffJu00 48 0.78",
+                        "NacuPu00 60 0.78", "WillKy02 50 0.65", "AkerCa00 27 0.35");
+    }
+
+    @Test
+    void anUnpublishedSnapFileReachesTheOperatorAndIsNotReplacedByTheOldOne() {
+        healthyFeeds();
+        NflverseStubs.newSnapCountsUnpublished(nflverse);
+        Instant yesterday = clock.instant().minus(Duration.ofDays(1));
+        documents.write("nflverse-snap-counts", new SnapCounts("2026", false, yesterday,
+                yesterday, null, List.of(new SnapCounts.SnapLine("NacuPu00", "WR", "LAR",
+                        1, 60, 0.78, "2026_01_SF_LA"))));
+
+        feeds.updateIfDue();
+
+        assertOperatorToldOfOutage("nflverse snap counts", "snap_counts_new_2026.csv");
+        nflverse.verify(0, getRequestedFor(urlEqualTo(NflverseStubs.PFR_SNAPS_2026_PATH)));
+        assertThat(store.snapCounts()).isEmpty();
+    }
+
+    @Test
+    void aSnapFileWithoutItsShareColumnReachesTheOperatorAndIsNotStored() {
+        healthyFeeds();
+        NflverseStubs.stubCsv(nflverse, NflverseStubs.SNAPS_2026_PATH,
+                "nflverse/snap-counts-2026-drifted.csv");
+
+        feeds.updateIfDue();
+
+        assertOperatorToldOfOutage("nflverse snap counts", "schema drift", "offense_pct");
+        assertThat(store.snapCounts()).isEmpty();
     }
 }

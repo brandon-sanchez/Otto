@@ -154,7 +154,7 @@ The tools fall into two kinds:
 - **Fact tools** return computed data, such as the roster, the standings, a player's news or a league's scoring settings. The chat model reads the data and writes a short reply, which doesn't go through the Advice Check.
 - **Advice tools** build an evidence bundle and have the model write the advice inside the tool, held by the Advice Check. Lineup advice, player comparisons, team weaknesses, trade offers, market values, buy-low and sell-high, player ceilings, stat answers and habits work this way. When the advice tool is the only tool the model called, Otto sends the checked text unchanged.
 
-Code makes every start and sit call. For a lineup swap or a comparison, the model reads what `PlayerAnalytics` holds about both players and writes a short reason, which code places under the call. If no reason passes the Advice Check, the call goes out without one.
+Code makes every start and sit call. For a lineup swap or a comparison, the model reads what `PlayerAnalytics` holds about both players and writes a short reason, which code places under the call. If the stored facts can't be read or no reason passes the Advice Check, the call goes out without one.
 
 `AskToolNamesTest` lists every tool name, so adding or renaming a tool is a deliberate change.
 
@@ -194,7 +194,7 @@ One CDK stack in Java, [`OttoStack`](../infra/src/main/java/otto/infra/OttoStack
 
 | Piece | What it does |
 | --- | --- |
-| Scheduled function | Runs the Check and the data jobs. Java 25 on arm64, 1024 MB, 300-second timeout, one run at a time. |
+| Scheduled function | Runs the Check and the data jobs. Java 25 on arm64, 1024 MB with Java's heap capped at 512 MB, 300-second timeout, one run at a time. |
 | Webhook function | Answers Telegram through a Lambda function URL. 60-second timeout. |
 | Account deletion function | Deletes a user's Decision Records when `/deleteaccount` is confirmed. It is the only role that can. |
 | EventBridge Scheduler | The Check every minute, nflverse feeds every hour, defense-versus-position rankings every night at 3:30 a.m. Pacific, news every 10 minutes, team injury reports every 5 minutes, and market values every hour. |

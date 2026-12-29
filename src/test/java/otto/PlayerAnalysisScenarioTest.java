@@ -222,7 +222,7 @@ class PlayerAnalysisScenarioTest extends WireSeamTest {
         llm.verify(1, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
                 .withRequestBody(containing("16.5"))
                 .withRequestBody(containing("unknown: "))
-                .withRequestBody(containing("no defense-versus-position table stored")));
+                .withRequestBody(containing("can't rank NYJ's fantasy points allowed per game")));
         theUserReads(JACOBS_OVER_COOK + "\n\n" + reason);
     }
 

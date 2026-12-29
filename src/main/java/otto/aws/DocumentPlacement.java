@@ -8,7 +8,8 @@ import otto.storage.DocumentNaming;
  * Which store a document belongs in: an S3 object of its own, the S3
  * bundle, or DynamoDB.
  *
- * <p>{@link #FEED} is the nflverse feeds and the team-reports state.
+ * <p>{@link #FEED} is the nflverse feeds, the expected-points files
+ * ffverse publishes beside them, and the team-reports state.
  * Play-by-play and FTN charting run to megabytes a season, so keeping
  * the feeds out of the bundle every Check reads means a feed is fetched
  * only by the code that reads it. The team-reports state is rewritten
@@ -48,7 +49,7 @@ public enum DocumentPlacement {
     /** A DynamoDB item, {@link DynamoDbBackend}. */
     SMALL;
 
-    private static final String FEED_NAME_PREFIX = "nflverse-";
+    private static final Set<String> FEED_NAME_PREFIXES = Set.of("nflverse-", "ffopportunity-");
 
     private static final String TEAM_REPORTS = "team-reports";
 
@@ -79,7 +80,7 @@ public enum DocumentPlacement {
      */
     public static DocumentPlacement of(String stored) {
         String name = DocumentNaming.withoutLeague(stored);
-        if (name.startsWith(FEED_NAME_PREFIX) || name.equals(TEAM_REPORTS)) {
+        if (name.equals(TEAM_REPORTS) || FEED_NAME_PREFIXES.stream().anyMatch(name::startsWith)) {
             return FEED;
         }
         if (SMALL_NAMES.contains(name) || SMALL_PREFIXES.stream().anyMatch(name::startsWith)) {

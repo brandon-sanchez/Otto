@@ -86,12 +86,11 @@ public class LineupAnswers {
                 target.finishedWeek()));
     }
 
-    /** A swap for a starter who can't play needs no reason: the message already says why. */
     private LineupPlanner.LineupPlan explained(Target.Week target, LineupPlanner.LineupPlan plan,
             Instant now, AnswerDelivery delivery) {
         UserWeek team = target.team();
         List<StartSitReasons.Call> calls = plan.swaps().stream()
-                .filter(swap -> team.canPlay(swap.sitId()))
+                .filter(swap -> !messageSaysWhyHeSits(team, swap.sitId()))
                 .map(swap -> new StartSitReasons.Call(player(team, swap.startId()),
                         player(team, swap.sitId()), swap.gain()))
                 .toList();
@@ -100,6 +99,10 @@ public class LineupAnswers {
         return plan.withSwaps(plan.swaps().stream()
                 .map(swap -> swap.withReason(byStarter.get(swap.startId())))
                 .toList());
+    }
+
+    private static boolean messageSaysWhyHeSits(UserWeek team, String sitId) {
+        return !team.canPlay(sitId);
     }
 
     private static StartSitReasons.Player player(UserWeek team, String playerId) {

@@ -20,8 +20,9 @@ import otto.storage.DocumentBackend;
 
 /**
  * The documents {@link DocumentPlacement#FEED} places in S3 objects of
- * their own: the nflverse feeds, each under {@value #PREFIX}, and the
- * team-reports state under {@value #TEAM_REPORTS_PREFIX}.
+ * their own: the nflverse and expected-points feeds, each under
+ * {@value #PREFIX}, and the team-reports state under
+ * {@value #TEAM_REPORTS_PREFIX}.
  *
  * <p>Each feed's bytes are held in memory with the ETag they were read
  * at, and every read asks S3 again with {@code If-None-Match}. An

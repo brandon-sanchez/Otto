@@ -1,5 +1,6 @@
 package otto;
 
+import java.time.Duration;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +18,7 @@ import otto.records.DecisionRecord;
 import otto.records.DecisionRecords;
 import otto.records.Outcome;
 import otto.records.RunKind;
+import otto.storage.JsonStore;
 import otto.webhook.TelegramWebhook;
 import otto.webhook.WebhookResult;
 
@@ -66,6 +68,9 @@ class PlayerStatsScenarioTest extends WireSeamTest {
 
     @Autowired
     private DecisionRecords decisionRecords;
+
+    @Autowired
+    private JsonStore documents;
 
     @Autowired
     private OttoProperties properties;
@@ -353,5 +358,22 @@ class PlayerStatsScenarioTest extends WireSeamTest {
                 .withRequestBody(containing("52 snaps in week 5")));
         assertThat(statsRecords()).singleElement().satisfies(record ->
                 assertThat(record.outcome()).isEqualTo(new Outcome.HandedToChat(LAST_WEEK)));
+    }
+
+    @Test
+    void aSnapShareOttoCannotReadIsSaidToBeUnknown() {
+        documents.delete("nflverse-snap-counts-new");
+        NflverseStubs.newSnapCountsUnpublished(nflverse);
+        clock.advance(Duration.ofHours(2));
+        feeds.updateIfDue();
+        OutboundStubs.llmCallsToolThenPhrases(llm, TOOL,
+                "{\"player\":\"Isaiah Likely\",\"weeksAgo\":1,\"asked\":\"snap share\"}",
+                NARRATION);
+
+        ask("Likely's snap share last week?");
+
+        llm.verify(postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                .withRequestBody(containing(factStarting("snapShare", "unknown")))
+                .withRequestBody(containing("snap-count file does not hold BAL's week 5")));
     }
 }

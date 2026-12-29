@@ -24,7 +24,7 @@ final class SnapCountsFeed implements FeedSpec<SnapCounts.SnapLine, SnapCounts> 
 
     @Override
     public String documentName() {
-        return "nflverse-snap-counts";
+        return "nflverse-snap-counts-new";
     }
 
     @Override
@@ -34,7 +34,7 @@ final class SnapCountsFeed implements FeedSpec<SnapCounts.SnapLine, SnapCounts> 
 
     @Override
     public String asset(String season) {
-        return "snap_counts_%s.csv".formatted(season);
+        return "snap_counts_new_%s.csv".formatted(season);
     }
 
     @Override

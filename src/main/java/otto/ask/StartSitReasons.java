@@ -7,10 +7,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import otto.advice.AdviceAnswer;
@@ -25,6 +28,7 @@ import otto.advice.EvidenceItem;
 import otto.advice.FriendVoice;
 import otto.advice.RankConvention;
 import otto.analytics.PlayerAnalytics;
+import otto.format.TelegramHtml;
 import otto.lineup.ProjectionTable;
 import otto.records.Candidate;
 import otto.records.Outcome;
@@ -44,20 +48,40 @@ class StartSitReasons {
 
     private static final String START = "start";
 
+    private static final String SIT = "sit";
+
+    private static final Logger log = LoggerFactory.getLogger(StartSitReasons.class);
+
     private static final String INSTRUCTIONS = AdvicePrompt.preamble("about whom to start",
             AdvicePrompt.Naming.LISTED_BY_FULL_NAME) + """
 
             Code has already made each call in the "call-" items, and the user reads the
             call and its projected points right above your reason. Never change a call,
-            add one or repeat it.
-            """ + PlayerAnalytics.WEIGH_FACTS + """
-            When a deciding fact favors the player who sits, say so instead of hiding it.
-            When every other fact is unknown, say the projection is all there is to go on.
+            add one, repeat it or argue against it.
+
+            Explain each call with the one fact that best separates the two players, such
+            as a growing role, a bigger share of his team's work or a much easier matchup,
+            and say what it means for this week. Add a second fact only when it changes
+            how safe the call is, such as a strong reason to start the player who sits.
+            When nothing beyond the projection stands out, say so. A value that starts
+            with "unknown" is missing, such as a game the schedule doesn't list, so never
+            use it as a reason or mention it.
+            These examples show how to choose; never use them as facts.
+            A clear reason: "Player A is the better start because his share of the carries
+            keeps growing."
+            A reason with a catch: "Player A is the safer start, even though Player B has
+            the easier matchup."
+            Nothing stands out: "The projection is the only thing separating Player A and
+            Player B."
+
             """ + RankConvention.ADVICE_RULES + FriendVoice.RULE + """
             Lay the message out as one line for each call, in the order of the calls, with
             no blank line, bullet or heading. Each line is one or two short sentences that
-            name the "start" player by full name. Never write a confidence label such as
-            High or Medium. Stay under "maxLength" characters.
+            name the "start" player by full name and nobody from another call. Never write a
+            confidence label such as High or Medium. Stay under "maxLength" characters.
+            The call is already the answer the user asked for, so open each line with the
+            reason, never with "Start", and bold nothing. Leave projected points out unless
+            the projection is the only thing separating the two players.
             """ + AdvicePrompt.answerShape(AdvicePrompt.Naming.LISTED_BY_FULL_NAME);
 
     private final PlayerAnalytics analytics;
@@ -86,16 +110,24 @@ class StartSitReasons {
     /**
      * Has the model explain the calls.
      *
-     * <p>Side effects: with at least one call, one or two model calls and
-     * one Decision Record of the given kind whatever the outcome.
+     * <p>Side effects: with at least one call and readable facts, one or
+     * two model calls and one Decision Record of the given kind whatever
+     * the outcome.
      *
      * @return each reason as Telegram HTML by the id of the player it
-     *         starts; empty when no model answered or the reasons failed
-     *         their checks
+     *         starts; empty when the stored facts can't be read, no model
+     *         answered or the reasons failed their checks
      */
     Map<String, String> explain(List<Call> calls, RunKind kind, SleeperAdapter.League league,
             OptionalInt week, Instant now, AnswerDelivery delivery) {
         if (calls.isEmpty()) {
+            return Map.of();
+        }
+        EvidenceBundle bundle;
+        try {
+            bundle = bundle(calls, week, now);
+        } catch (RuntimeException e) {
+            log.error("Cannot read the facts behind the start and sit calls; sending them without reasons", e);
             return Map.of();
         }
         List<Candidate> candidates = calls.stream()
@@ -105,7 +137,7 @@ class StartSitReasons {
                         new Candidate(call.sit().playerId(), call.sit().name(), false,
                                 "the player to sit")))
                 .toList();
-        CheckedAdvice.Checked checked = advice.write(bundle(calls, week, now), form,
+        CheckedAdvice.Checked checked = advice.write(bundle, form,
                 new CheckedAdvice.Run("start-sit-", List.of(league.leagueId()), kind, league,
                         candidates, "start and sit reasons"), now, delivery);
         return switch (checked.outcome()) {
@@ -128,7 +160,7 @@ class StartSitReasons {
         for (Call call : calls) {
             evidence.add(new EvidenceItem(CALL_PREFIX + (evidence.size() + 1), "otto:lineup",
                     Optional.empty(), now, "projected points in league scoring",
-                    Map.of(START, call.start().name(), "sit", call.sit().name(),
+                    Map.of(START, call.start().name(), SIT, call.sit().name(),
                             "projectedGain", call.signedGain())));
             for (Player player : List.of(call.start(), call.sit())) {
                 players.add(new BundlePlayer(player.playerId(), player.name(),
@@ -152,26 +184,49 @@ class StartSitReasons {
     }
 
     private static List<String> misplacedLines(EvidenceBundle bundle, String message) {
-        List<String> starters = bundle.evidence().stream()
+        List<Map<String, String>> calls = bundle.evidence().stream()
                 .filter(item -> item.id().startsWith(CALL_PREFIX))
-                .map(item -> item.facts().get(START))
+                .map(EvidenceItem::facts)
                 .toList();
         List<String> lines = lines(message);
-        if (lines.size() != starters.size()) {
+        if (lines.size() != calls.size()) {
             return List.of("Write exactly %d line%s, one for each call; the message has %d."
-                    .formatted(starters.size(), starters.size() == 1 ? "" : "s", lines.size()));
+                    .formatted(calls.size(), calls.size() == 1 ? "" : "s", lines.size()));
         }
-        List<String> failures = new ArrayList<>();
-        for (int index = 0; index < lines.size(); index++) {
-            if (!lines.get(index).contains(starters.get(index))) {
-                failures.add("Line %d must name %s, the player that call starts, by full name."
-                        .formatted(index + 1, starters.get(index)));
-            }
-        }
-        return failures;
+        return IntStream.range(0, lines.size()).boxed()
+                .flatMap(index -> misplaced(index, TelegramHtml.words(lines.get(index)), calls))
+                .toList();
+    }
+
+    private static Stream<String> misplaced(int index, String line,
+            List<Map<String, String>> calls) {
+        Map<String, String> call = calls.get(index);
+        Stream<String> starterMissing = line.contains(call.get(START)) ? Stream.of()
+                : Stream.of("Line %d must name %s, the player that call starts, by full name."
+                        .formatted(index + 1, call.get(START)));
+        Stream<String> callReversed = !tellsUserToStart(line, call.get(SIT)) ? Stream.of()
+                : Stream.of("Line %d must not tell the user to start %s, the player that call sits."
+                        .formatted(index + 1, call.get(SIT)));
+        Stream<String> fromOtherCalls = calls.stream()
+                .filter(other -> other != call)
+                .flatMap(other -> Stream.of(other.get(START), other.get(SIT)))
+                .filter(line::contains)
+                .map(name -> "Line %d must not name %s, who is in another call."
+                        .formatted(index + 1, name));
+        return Stream.of(starterMissing, callReversed, fromOtherCalls).flatMap(part -> part);
+    }
+
+    private static boolean tellsUserToStart(String line, String player) {
+        String surname = player.substring(player.lastIndexOf(' ') + 1);
+        return Pattern.compile("(?i)\\bstart(?:ing)? (?:%s|%s)\\b"
+                .formatted(Pattern.quote(player), Pattern.quote(surname))).matcher(line).find();
     }
 
     private static List<String> lines(String message) {
-        return message.lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
+        return TelegramHtml.normalize(message).lines()
+                .map(String::strip)
+                .filter(line -> !line.isEmpty())
+                .map(TelegramHtml::normalize)
+                .toList();
     }
 }
