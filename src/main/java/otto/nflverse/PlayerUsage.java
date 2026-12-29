@@ -54,10 +54,12 @@ public final class PlayerUsage {
      * @param expected null when ffopportunity does not hold his team's week
      * @param passing null when the play-by-play does not hold his game's EPA
      * @param bigPlays null when the play-by-play does not hold his game's detail
+     * @param situations null when the play-by-play does not hold his game's detail
      */
     public record Game(String gsisId, String player, String position, String team, int week,
             Snaps snaps, Volume volume, Receiving receiving, Opportunities opportunities,
-            Expected expected, Passing passing, BigPlays bigPlays) {
+            Expected expected, Passing passing, BigPlays bigPlays,
+            Situations situations) {
     }
 
     /**
@@ -285,20 +287,25 @@ public final class PlayerUsage {
         }
 
         void playDetail(PlayByPlay pbp) {
-            Set<TeamWeek> held = new HashSet<>();
             Map<Key, BigPlays> bigPlays = new HashMap<>();
+            Map<Key, Situations> situations = new HashMap<>();
+            Map<TeamWeek, Situations> teams = new HashMap<>();
             for (PlayByPlay.Opportunity play : pbp.rows()) {
                 if (play.down() == null) {
                     continue;
                 }
                 Key key = new Key(play.gsisId(), play.week());
-                held.add(new TeamWeek(play.team(), play.week()));
                 pending(play.gsisId(), play.week(), play.team());
                 bigPlays.merge(key, BigPlays.of(play), BigPlays::plus);
+                situations.merge(key, Situations.of(play), Situations::plus);
+                teams.merge(new TeamWeek(play.team(), play.week()), Situations.of(play),
+                        Situations::plus);
             }
             games.forEach((key, game) -> {
-                if (held.contains(new TeamWeek(game.team, key.week()))) {
+                Situations team = teams.get(new TeamWeek(game.team, key.week()));
+                if (team != null) {
                     game.bigPlays = bigPlays.getOrDefault(key, BigPlays.NONE);
+                    game.situations = situations.getOrDefault(key, Situations.NONE).outOf(team);
                 }
             });
         }
@@ -447,6 +454,7 @@ public final class PlayerUsage {
         private Expected expected;
         private Passing passing;
         private BigPlays bigPlays;
+        private Situations situations;
 
         Pending(String gsisId, int week, String team) {
             this.gsisId = gsisId;
@@ -456,7 +464,7 @@ public final class PlayerUsage {
 
         Game toGame() {
             return new Game(gsisId, player, position, team, week, snaps, volume, receiving,
-                    opportunities, expected, passing, bigPlays);
+                    opportunities, expected, passing, bigPlays, situations);
         }
     }
 }

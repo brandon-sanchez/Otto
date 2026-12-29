@@ -49,10 +49,15 @@ public final class RankWords {
 
     /** Returns a count with its unit, singular for one: "1 game", "41 dropbacks". */
     public static String count(int sample, String pluralUnit) {
-        String unit = sample == 1 && pluralUnit.endsWith("s")
-                ? pluralUnit.substring(0, pluralUnit.length() - 1)
-                : pluralUnit;
-        return "%d %s".formatted(sample, unit);
+        return "%d %s".formatted(sample, sample == 1 ? singular(pluralUnit) : pluralUnit);
+    }
+
+    /** Returns a plural unit or label for one of it: "carry" for "carries", "game" for "games". */
+    public static String singular(String plural) {
+        if (plural.endsWith("ies")) {
+            return plural.substring(0, plural.length() - 3) + "y";
+        }
+        return plural.endsWith("s") ? plural.substring(0, plural.length() - 1) : plural;
     }
 
     /** Returns the weeks a ranking covers, such as "weeks 1 to 4 of 2026". */

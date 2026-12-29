@@ -210,10 +210,10 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
         assertThat(evidence(LIKELY, "Isaiah Likely", "TE")).singleElement()
                 .satisfies(item -> {
                     assertThat(item.facts()).containsOnlyKeys("subject", "usage", "usageRanks",
-                            "usageTrend", "targetsWhenBlitzed", "lastSeasonDropbackShare",
-                            "efficiency", "quarterbackEfficiency", "bigPlays", "expectedPoints",
-                            "nextGenStats", "ftnCharting", "matchup", "bettingLine",
-                            "restOfSeasonSchedule");
+                            "usageTrend", "situations", "targetsWhenBlitzed",
+                            "lastSeasonDropbackShare", "efficiency", "quarterbackEfficiency",
+                            "bigPlays", "expectedPoints", "nextGenStats", "ftnCharting", "matchup",
+                            "bettingLine", "restOfSeasonSchedule");
                     assertThat(item.facts()).allSatisfy((fact, value) -> assertThat(value)
                             .startsWith(fact.equals("subject") ? "Isaiah Likely" : "unknown: "));
                 });
@@ -768,5 +768,36 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
         assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "big-plays-8150"))
                 .containsEntry("averageDepthOfTargetRank",
                         "none: nflverse doesn't list him among the tight ends it ranks");
+    }
+
+    @Test
+    void aReceiversThirdDownTwoMinuteAndGoalLineRoleIsGivenAsAShareOfHisTeams() {
+        ravensSeasonPublished();
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "situations-8150"))
+                .containsEntry("thirdDownTargets", "3 of his team's 7 (43%)")
+                .containsEntry("thirdDownTargetsLastFourWeeks", "2 of his team's 5 (40%)")
+                .containsEntry("thirdDownTargetShareRank",
+                        "1st of 1 tight ends with at least 3 third-down targets")
+                .containsEntry("twoMinuteTargets", "3 of his team's 4 (75%)")
+                .containsEntry("twoMinuteTargetsLastFourWeeks", "2 of his team's 3 (67%)")
+                .containsEntry("inside10Targets", "2 of his team's 3 (67%)")
+                .containsEntry("goalLineTargets", "none: his team had none")
+                .doesNotContainKey("goalLineCarries");
+    }
+
+    @Test
+    void aBacksGoalLineCarriesAreGivenAsAShareOfHisTeams() {
+        ravensSeasonPublished();
+        download();
+
+        assertThat(facts(evidence("3198", "Derrick Henry", "RB"), "situations-3198"))
+                .containsEntry("inside10Carries", "3 of his team's 5 (60%)")
+                .containsEntry("goalLineCarries", "2 of his team's 4 (50%)")
+                .containsEntry("goalLineCarriesLastFourWeeks", "1 of his team's 2 (50%)");
+        assertThat(facts(evidence("4881", "Lamar Jackson", "QB"), "situations-4881"))
+                .containsEntry("goalLineCarries", "2 of his team's 4 (50%)")
+                .doesNotContainKey("thirdDownTargets");
     }
 }

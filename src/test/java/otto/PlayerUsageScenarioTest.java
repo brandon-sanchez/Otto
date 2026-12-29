@@ -17,6 +17,7 @@ import otto.nflverse.NflverseStore;
 import otto.nflverse.Passing;
 import otto.nflverse.PlayerUsage;
 import otto.nflverse.Players;
+import otto.nflverse.Situations;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -189,6 +190,21 @@ class PlayerUsageScenarioTest extends WireSeamTest {
                 .isEqualTo(new BigPlays(0, 0, 0, 0, 0));
         assertThat(week(RUCCI, 4).bigPlays().averageDepthOfTarget()).isEmpty();
         assertThat(week(MITCHELL, 5).bigPlays()).as("the play-by-play does not hold week 5")
+                .isNull();
+    }
+
+    @Test
+    void thirdDownTwoMinuteAndGoalLineWorkIsCountedAgainstTheWholeTeams() {
+        Situations hampton = week(HAMPTON, 4).situations();
+
+        assertThat(hampton.thirdDownTargets()).isEqualTo(new Situations.Part(1, 10));
+        assertThat(hampton.twoMinuteTargets()).isEqualTo(new Situations.Part(0, 4));
+        assertThat(hampton.insideTenTargets()).isEqualTo(new Situations.Part(0, 2));
+        assertThat(hampton.insideTenCarries()).isEqualTo(new Situations.Part(2, 3));
+        assertThat(hampton.insideFiveCarries()).isEqualTo(new Situations.Part(1, 2));
+        assertThat(week(RUCCI, 4).situations().thirdDownTargets())
+                .as("on the field with no touches").isEqualTo(new Situations.Part(0, 10));
+        assertThat(week(MITCHELL, 5).situations()).as("the play-by-play does not hold week 5")
                 .isNull();
     }
 }

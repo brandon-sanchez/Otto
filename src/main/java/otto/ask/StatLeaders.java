@@ -170,8 +170,8 @@ public final class StatLeaders {
                 ? "in " + entry.sample()
                 : "on " + entry.sample();
         String label = stat.figure() == PlayerStat.Figure.TOTAL
-                && entry.value().equals("1") && stat.label().endsWith("s")
-                ? stat.label().substring(0, stat.label().length() - 1)
+                && entry.value().equals("1")
+                ? RankWords.singular(stat.label())
                 : stat.label();
         return "%s %d. %s · <b>%s</b> %s %s".formatted(dot, rank, who, entry.value(), label, sample);
     }

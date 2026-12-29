@@ -318,3 +318,11 @@ until a fifth week is played, because until then they are the season.
   targets a week, so a single deep shot cannot lead the list. An
   explosive play is a catch of 20 or more yards or a run of 10 or more.
   Runs of 20 or more are also counted on their own.
+- **Situational roles.** A player's share of his team's targets on third
+  down and in the two-minute drill, and his part of its targets and
+  carries inside the 10 and inside the 5, over the games he played. The
+  two-minute drill is the last 120 seconds of either half or of overtime.
+  Goal-line work is a snap at or inside the 5. A third-down or two-minute
+  share is ranked once he averages one such target every two weeks. The
+  inside-10 and inside-5 stats rank by count, because so few of them
+  happen that a share would put a player with one of one on top.
