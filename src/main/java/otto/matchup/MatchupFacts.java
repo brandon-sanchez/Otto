@@ -26,28 +26,23 @@ import otto.nflverse.RushingAdvancedStats;
 import otto.nflverse.Schedule;
 
 /**
- * Turns the stored matchup sources into evidence items the model may
- * quote: a player's opponent this week from the stored schedule, the
- * betting line on that game, how
- * that defense ranks against his position, which of its starters
- * cannot play, how it covered last season, how the player himself
- * ranks, his targets when his team is blitzed, a runner's yards after
- * contact and broken tackles, his share of his team's dropbacks last
- * season, his Next Gen Stats, and how hard the rest of his team's
- * schedule is.
+ * Turns the stored matchup sources into evidence items the model may quote: a
+ * player's opponent this week and the betting line on that game, how that
+ * defense ranks against his position, which of its starters cannot play, how
+ * its front and his own line play, how it covered last season, how the player
+ * himself ranks, his targets when his team is blitzed, a runner's yards after
+ * contact and broken tackles, his share of his team's dropbacks last season,
+ * his Next Gen Stats, and how hard the rest of his team's schedule is.
  *
- * <p>Code computes every value and rank here; the model only combines
- * and explains them, and {@code AdviceCheck} holds every number and
- * rank it writes to these items. Each ranked item carries its value,
- * its rank written as an ordinal such as "3rd", the rank from the
- * bottom, who the rank runs over, which way rank 1 runs, its
- * meaning for the player in words as a "matchup" fact, a defense's or
- * schedule's rank with its matchup dot as a "line", its sample and the
- * weeks it covers. Ranks follow the analyst's convention: 1st is the
- * toughest defense and the hardest remaining schedule, and the most of
- * a player stat. A source Otto has not stored, or a player
- * a source does not rank, yields no item, so a missing value never
- * reads as zero.
+ * <p>Code computes every value and rank here; the model only combines and
+ * explains them, and {@code AdviceCheck} holds every number and rank it writes
+ * to these items. Each ranked item carries its value, its rank written as an
+ * ordinal such as "3rd", the rank from the bottom, who the rank runs over,
+ * which way rank 1 runs, its meaning for the player in words as a "matchup"
+ * fact, a defense's or schedule's rank with its matchup dot as a "line", its
+ * sample and the weeks it covers. {@link Ranking} says which way ranks run. A
+ * source Otto has not stored, or a player a source does not rank, yields no
+ * item, so a missing value never reads as zero.
  */
 @Component
 public class MatchupFacts {
@@ -96,8 +91,18 @@ public class MatchupFacts {
         DEFENSE_RANKS,
         /** Which of that defense's starters are out or doubtful. */
         DEFENSIVE_STARTERS,
+        /**
+         * How that defense rushes the passer, for a quarterback, or stops
+         * the run, for a running back; never for a receiver or tight end.
+         */
+        DEFENSIVE_FRONT,
         /** How that defense covered last season; never for a running back. */
         LAST_SEASON_COVERAGE,
+        /**
+         * How his team's line protects a quarterback or blocks for a
+         * running back; never for a receiver or tight end.
+         */
+        OFFENSIVE_LINE,
         /** How he ranks on the stats his position is ranked on. */
         PLAYER_RANKS,
         /** His targets when his team is blitzed; never for a quarterback. */
@@ -171,11 +176,11 @@ public class MatchupFacts {
         }
 
         /**
+         * Returns the rank of one stat for the player: his own for a player
+         * stat, this week's opposing defense's for a defense stat, or his
          * team's for a schedule or offense stat. Empty when no stored source
          * ranks it or the stat does not apply to him, as a team stat never
          * does.
-         * apply to him, as a team stat never does, or no stored source ranks
-         * it.
          */
         public Optional<EvidenceItem> rank(String playerId, String fullName,
                 String sleeperPosition, String team, RankedStat stat) {
@@ -222,6 +227,8 @@ public class MatchupFacts {
                         each.team().orElse(null)));
                 case DEFENSE_RANKS -> each -> defenseRanks(each, List.of(DefenseStat.values()));
                 case DEFENSIVE_STARTERS -> MatchupFact.single(this::defensiveStarters);
+                case DEFENSIVE_FRONT -> MatchupFact.single(this::defensiveFront);
+                case OFFENSIVE_LINE -> MatchupFact.single(this::offensiveLine);
                 case LAST_SEASON_COVERAGE -> MatchupFact.single(this::lastSeasonCoverage);
                 case PLAYER_RANKS -> each -> playerRanks(each, each.position().playerStats());
                 case TARGETS_AGAINST_THE_BLITZ ->
@@ -388,6 +395,28 @@ public class MatchupFacts {
             return Optional.of(new EvidenceItem(PREFIX + "defensive-starters-" + playerId,
                     "nflverse:depth_charts+sleeper:players", Optional.of(chart.chartedAt()), now,
                     "which of his opponent's defensive starters cannot play", facts));
+        }
+
+        private Optional<EvidenceItem> defensiveFront(Subject subject) {
+            return subject.opponent().flatMap(defense -> line("defensive-front", subject,
+                    "how his opponent's defensive front plays; a hit or sack is contact with "
+                            + "the quarterback, so hurries are not counted",
+                    new LineFacts(sources, subject.position()).defensiveFront(defense)));
+        }
+
+        private Optional<EvidenceItem> offensiveLine(Subject subject) {
+            return subject.team().flatMap(team -> line("offensive-line", subject,
+                    "how his own team's offensive line plays; sacks leave out the ones charted "
+                            + "as the quarterback's fault",
+                    new LineFacts(sources, subject.position()).offensiveLine(team)));
+        }
+
+        private Optional<EvidenceItem> line(String fact, Subject subject, String basis,
+                Map<String, String> facts) {
+            return facts.isEmpty() ? Optional.empty()
+                    : Optional.of(new EvidenceItem(itemId(fact, subject),
+                            NflverseStore.source(LineFacts.FEEDS),
+                            store.newestPublished(LineFacts.FEEDS), now, basis, facts));
         }
 
         private Optional<EvidenceItem> lastSeasonCoverage(Subject subject) {

@@ -317,6 +317,57 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
     }
 
     @Test
+    void aQuarterbackAndABackAreToldHowTheirLineAndTheFrontTheyFacePlay() {
+        ravensSeasonPublished();
+        download();
+        PlayerAnalytics.Week weekFour = analytics.forWeek(OptionalInt.of(4), clock.instant());
+
+        List<EvidenceItem> jackson = weekFour.about("4881", "Lamar Jackson", "QB", "BAL")
+                .evidence();
+        List<EvidenceItem> henry = weekFour.about(HENRY, "Derrick Henry", "RB", "BAL")
+                .evidence();
+
+        assertThat(facts(jackson, "matchup-offensive-line-4881")).isEqualTo(Map.of(
+                "team", "BAL",
+                "sacked", "4% on 28 dropbacks, 1st of 1 (weeks 2 to 5: 4%)",
+                "hitOrSacked", "11% on 28 dropbacks, 1st of 1 (weeks 2 to 5: 9%)",
+                "hitOrSackedByFourRushersOrFewer", "9% of 22 dropbacks, league 9%",
+                "rankMeaning", "1st is the best line, the last the worst",
+                "weeks", "weeks 1 to 5 of 2026"));
+        assertThat(facts(jackson, "matchup-defensive-front-4881"))
+                .containsEntry("defense", "PIT")
+                .containsEntry("hitsOrSacks",
+                        "13% on 8 dropbacks, 🔴 2nd of 4 (weeks 2 to 5: 13%)")
+                .containsEntry("passRushersPerDropback", "4.0, league 4.0")
+                .containsEntry("recentBlitzRate", "weeks 2 to 5: 0% of 6 dropbacks");
+        assertThat(facts(henry, "matchup-offensive-line-3198"))
+                .containsEntry("runsStuffed", "0% on 10 carries, 1st of 1 (weeks 2 to 5: 0%)")
+                .containsEntry("lineYardsPerCarry",
+                        "4.3 on 10 carries, 1st of 1 (weeks 2 to 5: 4.4)");
+        assertThat(facts(henry, "matchup-defensive-front-3198"))
+                .containsEntry("lineYardsAllowedPerCarry",
+                        "7.0 on 2 carries, 🔴 4th of 4 (weeks 2 to 5: 7.0)")
+                .containsEntry("runsWith8OrMoreInTheBox",
+                        "0% on 1 carry, 🔴 3rd of 4 (weeks 2 to 5: 0%)");
+        assertThat(weekFour.about(LIKELY, "Isaiah Likely", "TE", "BAL").evidence())
+                .extracting(EvidenceItem::id)
+                .doesNotContain("matchup-offensive-line-8150", "matchup-defensive-front-8150");
+    }
+
+    @Test
+    void aFrontOrLineNoStoredPlayShowsIsAGap() {
+        ravensSeasonPublished();
+        feedDown(NflverseStubs.PBP_RELEASE_PATH);
+        download();
+
+        assertThat(facts(evidence(HENRY, "Derrick Henry", "RB"), "unknown-3198"))
+                .containsEntry("offensiveLine",
+                        "unknown: Otto has no plays stored that show how BAL's line plays")
+                .containsEntry("defensiveFront",
+                        "unknown: Otto has no plays stored that show how DEN's front plays");
+    }
+
+    @Test
     void withoutFtnsChartingHisTeamsPlayCallingIsUnknown() {
         ravensSeasonPublished();
         feedDown(NflverseStubs.FTN_RELEASE_PATH);
