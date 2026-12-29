@@ -293,7 +293,7 @@ class PlayerStatsScenarioTest extends WireSeamTest {
                 + "🟡 Snap share: <b>2nd</b> of 3 (66%)\n"
                 + "🟡 Target share: <b>2nd</b> of 3 (18%)\n"
                 + "🟡 Targets per game: <b>2nd</b> of 3 (5.5)\n"
-                + "🟢 Average depth of target: <b>1st</b> of 1 (8.7, on 22 targets)");
+                + "🟢 Third-down target share: <b>1st</b> of 1 (43%)");
     }
 
     @Test
@@ -402,5 +402,21 @@ class PlayerStatsScenarioTest extends WireSeamTest {
 
         theEvidenceHolds(fact("averageDepthOfTarget", "8.7"), fact("explosivePlays", "4 in 4 games"),
                 fact("explosivePlaysPerGame", "1.00"), fact("catchesOf20OrMoreYards", "4"));
+    }
+
+    @Test
+    void aBacksGoalLineRoleIsAnswered() {
+        OutboundStubs.llmCallsToolThenPhrases(llm, TOOL,
+                "{\"player\":\"Derrick Henry\",\"asked\":\"goal-line carries\"}", NARRATION);
+        OutboundStubs.llmAdvises(llm, """
+                {"message": "Derrick Henry.", "move": null, "players": ["3198"], "claims": []}
+                """);
+
+        ask("does Derrick Henry get the goal-line carries?");
+
+        theEvidenceHolds(fact("goalLineCarries", "2 of BAL's 4 (50%)"),
+                fact("inside10Carries", "3 of BAL's 5 (60%)"),
+                fact("thirdDownTargets", "0 of BAL's 7 (0%)"),
+                "inside-5 carries, season to date");
     }
 }

@@ -27,6 +27,7 @@ import otto.nflverse.PfrPassing;
 import otto.nflverse.PlayerUsage;
 import otto.nflverse.Players;
 import otto.nflverse.RushingAdvancedStats;
+import otto.nflverse.Situations;
 import otto.nflverse.UsageTotals;
 import otto.nflverse.WeeklyStats;
 
@@ -160,6 +161,12 @@ final class PlayerMeasures {
             case LONG_RECEPTIONS -> bigPlays(BigPlays::longReceptions);
             case EXPLOSIVE_RUNS -> bigPlays(BigPlays::explosiveRuns);
             case LONG_RUNS -> bigPlays(BigPlays::longRuns);
+            case THIRD_DOWN_TARGET_SHARE -> situationShare(Situations::thirdDownTargets);
+            case TWO_MINUTE_TARGET_SHARE -> situationShare(Situations::twoMinuteTargets);
+            case INSIDE_TEN_TARGETS -> situationTotal(Situations::insideTenTargets);
+            case INSIDE_FIVE_TARGETS -> situationTotal(Situations::insideFiveTargets);
+            case INSIDE_TEN_CARRIES -> situationTotal(Situations::insideTenCarries);
+            case INSIDE_FIVE_CARRIES -> situationTotal(Situations::insideFiveCarries);
             case TARGETS -> boxTotal("rec_tgt");
             case CARRIES -> boxTotal("rush_att");
             case RECEPTIONS -> boxTotal("rec");
@@ -225,6 +232,21 @@ final class PlayerMeasures {
             return part.value() == null ? new Figure(OptionalDouble.empty(), 0)
                     : figure.apply(part.value(), part.counted().size());
         });
+    }
+
+    private static Recipe situationShare(Function<Situations, Situations.Part> part) {
+        return new Recipe.FromGames(game -> game.situations() != null, totals -> {
+            Situations.Part counted = totals.situations().value() == null ? null
+                    : part.apply(totals.situations().value());
+            return counted == null ? new Figure(OptionalDouble.empty(), 0)
+                    : new Figure(Ratio.of(counted.his(), counted.team()), counted.his());
+        });
+    }
+
+    private static Recipe situationTotal(Function<Situations, Situations.Part> part) {
+        return new Recipe.FromGames(game -> game.situations() != null,
+                totals -> total(totals.situations(),
+                        situations -> part.apply(situations).his()));
     }
 
     /** A summed part as a figure over the games it counts; empty when no game holds it. */

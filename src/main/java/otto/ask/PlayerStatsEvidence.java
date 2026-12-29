@@ -30,6 +30,7 @@ import otto.nflverse.NextGenStats;
 import otto.nflverse.Passing;
 import otto.nflverse.PlayerUsage;
 import otto.nflverse.RushingAdvancedStats;
+import otto.nflverse.Situations;
 import otto.nflverse.UsageTotals;
 
 /**
@@ -56,8 +57,9 @@ final class PlayerStatsEvidence {
 
     private static final String WHAT_OTTO_READS = "snaps and snap share, targets and target "
             + "share, carries and carry share, air yards, air-yards share and WOPR from "
-            + "nflverse; red-zone and end-zone looks, average depth of target and plays "
-            + "of 10 and 20 or more yards from the play-by-play; first-read targets "
+            + "nflverse; red-zone and end-zone looks, average depth of target, plays "
+            + "of 10 and 20 or more yards, and third-down, two-minute, inside-10 and inside-5 "
+            + "work from the play-by-play; first-read targets "
             + "from FTN charting; for quarterbacks, EPA per dropback and completion percentage "
             + "over expected; expected fantasy points from ffopportunity; Next Gen Stats "
             + "tracking figures; and, for running backs, PFR's yards before and after contact "
@@ -120,6 +122,7 @@ final class PlayerStatsEvidence {
         items.add(volume(subject, totals, now));
         items.add(airYards(subject, totals, now));
         items.add(looks(subject, totals, now));
+        items.add(situations(subject, totals, now));
         items.add(bigPlays(subject, totals, now));
         items.add(expected(subject, totals, leaguePoints.isEmpty(), now));
         items.addAll(nextGen(subject, sources, season, now));
@@ -259,6 +262,35 @@ final class PlayerStatsEvidence {
                 + "target is thrown at least as far as the goal line; a first-read target is "
                 + "one FTN charted as the quarterback's first read");
         return item("looks", subject, "where his work comes", now, facts);
+    }
+
+    private static EvidenceItem situations(Subject subject, UsageTotals totals, Instant now) {
+        Map<String, String> facts = new LinkedHashMap<>();
+        UsageTotals.Part<Situations> part = totals.situations();
+        if (part.value() == null) {
+            facts.put("situations", unknown("the play-by-play", subject, part));
+        } else {
+            Situations work = part.value();
+            facts.put("thirdDownTargets", ofTeam(subject, work.thirdDownTargets()));
+            facts.put("twoMinuteTargets", ofTeam(subject, work.twoMinuteTargets()));
+            facts.put("inside10Targets", ofTeam(subject, work.insideTenTargets()));
+            facts.put("goalLineTargets", ofTeam(subject, work.insideFiveTargets()));
+            if (runs(subject) || work.insideTenCarries().his() > 0) {
+                facts.put("inside10Carries", ofTeam(subject, work.insideTenCarries()));
+                facts.put("goalLineCarries", ofTeam(subject, work.insideFiveCarries()));
+            }
+            missingWeeks(facts, part);
+        }
+        facts.put("meaning", "goal-line work is snapped at or inside the opponent's 5; the "
+                + "two-minute drill is the last 2 minutes of either half or of overtime");
+        return item("situations", subject, "his part of his team's work on third down, in the "
+                + "two-minute drill and near the goal", now, facts);
+    }
+
+    private static String ofTeam(Subject subject, Situations.Part part) {
+        return part.team() == 0 ? "none: %s had none".formatted(subject.team())
+                : "%d of %s's %d (%s)".formatted(part.his(), subject.team(), part.team(),
+                        share(part.his(), part.team()));
     }
 
     private static EvidenceItem bigPlays(Subject subject, UsageTotals totals, Instant now) {
@@ -447,8 +479,10 @@ final class PlayerStatsEvidence {
         stats.addAll(subject.position().playerStats());
         stats.addAll(switch (subject.position()) {
             case QB -> List.of(PlayerStat.EPA_PER_DROPBACK, PlayerStat.COMPLETION_OVER_EXPECTED);
-            case RB -> List.of(PlayerStat.EXPLOSIVE_PLAYS_PER_GAME);
-            case WR, TE -> List.of(PlayerStat.AVERAGE_DEPTH_OF_TARGET,
+            case RB -> List.of(PlayerStat.INSIDE_FIVE_CARRIES,
+                    PlayerStat.THIRD_DOWN_TARGET_SHARE, PlayerStat.EXPLOSIVE_PLAYS_PER_GAME);
+            case WR, TE -> List.of(PlayerStat.THIRD_DOWN_TARGET_SHARE,
+                    PlayerStat.AVERAGE_DEPTH_OF_TARGET,
                     PlayerStat.EXPLOSIVE_PLAYS_PER_GAME);
         });
         return stats.stream()

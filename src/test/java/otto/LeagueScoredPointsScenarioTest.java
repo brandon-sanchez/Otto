@@ -202,7 +202,7 @@ class LeagueScoredPointsScenarioTest extends WireSeamTest {
                 + "🟡 Snap share: <b>2nd</b> of 3 (66%)\n"
                 + "🟡 Target share: <b>2nd</b> of 3 (18%)\n"
                 + "🟡 Targets per game: <b>2nd</b> of 3 (5.5)\n"
-                + "🟢 Average depth of target: <b>1st</b> of 1 (8.7, on 22 targets)\n"
+                + "🟢 Third-down target share: <b>1st</b> of 1 (43%)\n"
                 + "🟢 Fantasy points: <b>TE2</b> of 4 (38.0)");
     }
 }

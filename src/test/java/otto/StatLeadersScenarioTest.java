@@ -150,4 +150,19 @@ class StatLeadersScenarioTest extends WireSeamTest {
                 .contains("Isaiah Likely")
                 .contains("<b>8.7</b> average depth of target on 22 targets");
     }
+
+    @Test
+    void goalLineAndThirdDownLeadersAreCountedFromThePlayByPlay() {
+        SleeperStubs.healthyInSeason(sleeper);
+        NflverseStubs.isaiahLikelysSeason(nflverse);
+        feeds.updateIfDue();
+
+        assertThat(ranks.leaders("inside_ten_carries", "RB", 5, null, null).facts().message())
+                .contains("Derrick Henry").contains("<b>3</b> inside-10 carries in 4 games");
+        assertThat(ranks.leaders("inside_five_carries", "RB", 5, 1, 1).facts().message())
+                .contains("<b>1</b> inside-5 carry in 1 game");
+        assertThat(ranks.leaders("third_down_target_share", "all", 5, 1, 1).facts().message())
+                .contains("Isaiah Likely")
+                .contains("<b>50%</b> third-down target share on 1 third-down target");
+    }
 }

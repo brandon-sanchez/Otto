@@ -72,6 +72,7 @@ public class PlayerTools {
             targets and target share, carries and carry share, air yards,
             air-yards share and WOPR, red-zone, end-zone and first-read
             targets, average depth of target (aDOT), explosive plays,
+            his share of third-down, two-minute and goal-line work,
             expected fantasy points against actual, his Next Gen
             Stats, a quarterback's EPA per dropback and completion percentage
             over expected and, for a running back, PFR's contact figures, his
@@ -234,8 +235,11 @@ public class PlayerTools {
                     first_read_targets, epa_per_dropback,
                     completion_over_expected, average_depth_of_target
                     for aDOT, explosive_plays_per_game, long_receptions
-                    for catches of 20+ yards, or explosive_runs and
-                    long_runs for runs of 10+ and 20+ yards.""")
+                    for catches of 20+ yards, explosive_runs and
+                    long_runs for runs of 10+ and 20+ yards,
+                    third_down_target_share, two_minute_target_share, or
+                    inside_ten_ and inside_five_ (goal line) carries and
+                    targets.""")
             String stat,
             @ToolParam(required = false, description = """
                     QB, RB, WR or TE, or all for every position. Leave

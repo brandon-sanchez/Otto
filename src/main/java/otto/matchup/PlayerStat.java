@@ -132,6 +132,33 @@ public enum PlayerStat implements RankedStat {
     END_ZONE_TARGETS("end-zone targets", Figure.TOTAL, "games", false,
             List.of(FeedId.PLAY_BY_PLAY)),
 
+    /** His share of his team's third-down targets over the games he played. */
+    THIRD_DOWN_TARGET_SHARE("third-down target share", Figure.SHARE, "third-down targets", false,
+            List.of(FeedId.PLAY_BY_PLAY)),
+
+    /**
+     * His share of his team's targets in the last two minutes of a half
+     * or overtime, over the games he played.
+     */
+    TWO_MINUTE_TARGET_SHARE("two-minute target share", Figure.SHARE, "two-minute targets", false,
+            List.of(FeedId.PLAY_BY_PLAY)),
+
+    /** Targets on plays snapped at or inside the opponent's 10. */
+    INSIDE_TEN_TARGETS("inside-10 targets", Figure.TOTAL, "games", false,
+            List.of(FeedId.PLAY_BY_PLAY)),
+
+    /** Targets on plays snapped at or inside the opponent's 5. */
+    INSIDE_FIVE_TARGETS("inside-5 targets", Figure.TOTAL, "games", false,
+            List.of(FeedId.PLAY_BY_PLAY)),
+
+    /** Carries on plays snapped at or inside the opponent's 10. */
+    INSIDE_TEN_CARRIES("inside-10 carries", Figure.TOTAL, "games", false,
+            List.of(FeedId.PLAY_BY_PLAY)),
+
+    /** Carries on plays snapped at or inside the opponent's 5: his goal-line carries. */
+    INSIDE_FIVE_CARRIES("inside-5 carries", Figure.TOTAL, "games", false,
+            List.of(FeedId.PLAY_BY_PLAY)),
+
     /** Targets FTN charted him as the quarterback's first read on. */
     FIRST_READ_TARGETS("first-read targets", Figure.TOTAL, "games", false,
             List.of(FeedId.FTN_CHARTING, FeedId.PLAY_BY_PLAY)),
@@ -201,9 +228,8 @@ public enum PlayerStat implements RankedStat {
     }
 
     /**
-     * Returns 14 a week for a quarterback's EPA and completions over
-     * expected, 2 a week for average depth of target, and 0 for every
-     * other stat: a player with any measured value is ranked.
+     * Returns 0, which ranks every player with a measured value, for every stat
+     * but passing rates, average depth of target and situational target shares.
      */
     @Override
     public int minimumSample(int weeks) {
@@ -211,6 +237,7 @@ public enum PlayerStat implements RankedStat {
             case EPA_PER_DROPBACK, COMPLETION_OVER_EXPECTED ->
                     QUALIFYING_THROWS_PER_WEEK * weeks;
             case AVERAGE_DEPTH_OF_TARGET -> QUALIFYING_TARGETS_PER_WEEK * weeks;
+            case THIRD_DOWN_TARGET_SHARE, TWO_MINUTE_TARGET_SHARE -> Math.ceilDiv(weeks, 2);
             default -> 0;
         };
     }
