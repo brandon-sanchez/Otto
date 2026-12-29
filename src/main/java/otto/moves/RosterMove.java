@@ -13,4 +13,7 @@ package otto.moves;
  */
 public record RosterMove(String key, String playerId, String player, String team,
         String pickupId, String message, String why) {
+
+    /** The fact an Alert's Event records {@link #why} under. */
+    public static final String WHY_FACT = "why";
 }

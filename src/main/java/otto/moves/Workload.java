@@ -2,6 +2,7 @@ package otto.moves;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.function.ToDoubleFunction;
 
 import otto.lineup.LeagueScoring;
@@ -16,6 +17,9 @@ record Workload(String position, List<Game> games) {
     private static final String TARGETS = "rec_tgt";
     private static final String CARRIES = "rush_att";
     private static final String RUNNING_BACK = "RB";
+
+    /** The positions whose work is their targets and carries. */
+    static final Set<String> COUNTED = Set.of(RUNNING_BACK, "WR", "TE");
 
     record Game(int week, Line line) {
     }
@@ -56,6 +60,10 @@ record Workload(String position, List<Game> games) {
 
     private double average(ToDoubleFunction<Line> stat) {
         return games.stream().map(Game::line).mapToDouble(stat).average().orElse(0);
+    }
+
+    boolean counted() {
+        return COUNTED.contains(position);
     }
 
     boolean runningBack() {

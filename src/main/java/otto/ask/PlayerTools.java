@@ -13,8 +13,8 @@ import otto.advice.ToolAnswer;
 
 /**
  * The chat tools for questions about players and NFL teams rather than
- * the user's lineup: news, ceilings, stats, team usage, league ranks and
- * stat leaders.
+ * the user's lineup: news, NFL trades and injuries, ceilings, stats, team
+ * usage, league ranks and stat leaders.
  */
 @Component
 public class PlayerTools {
@@ -25,17 +25,20 @@ public class PlayerTools {
     private final TeamUsage teamUsage;
     private final TeamTendencies teamTendencies;
     private final LeagueRankLookup leagueRanks;
+    private final RosterMoveAnswers rosterMoves;
     private final Clock clock;
 
     public PlayerTools(PlayerAnalysis players, PlayerCeiling ceilings,
             PlayerStatsAnswers playerStats, TeamUsage teamUsage,
-            TeamTendencies teamTendencies, LeagueRankLookup leagueRanks, Clock clock) {
+            TeamTendencies teamTendencies, LeagueRankLookup leagueRanks,
+            RosterMoveAnswers rosterMoves, Clock clock) {
         this.players = players;
         this.ceilings = ceilings;
         this.playerStats = playerStats;
         this.teamUsage = teamUsage;
         this.teamTendencies = teamTendencies;
         this.leagueRanks = leagueRanks;
+        this.rosterMoves = rosterMoves;
         this.clock = clock;
     }
 
@@ -49,6 +52,29 @@ public class PlayerTools {
             @ToolParam(description = "The player, by name or Sleeper player id")
             String player) {
         return players.news(player, clock.instant());
+    }
+
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
+    @Tool(name = "get_roster_move", description = """
+            What an NFL trade did to a player: his targets, carries and
+            fantasy points a game before and after it. Also the numbers
+            behind a message Otto sent about an NFL trade or injury, which
+            opens with 🔁 or ➕. Already written: send its message word for
+            word. Call this for "how has he done since the trade?", "did
+            the trade hurt him?", and for "why?" right after such a
+            message. This is about trades between NFL teams, never trades
+            in the user's league.""")
+    public ToolAnswer<RosterMoveAnswers.Answer> getRosterMove(
+            @ToolParam(description = """
+                    The player, by name or Sleeper player id. For "why?", the
+                    player who was traded or hurt, not the one to pick up.""")
+            String player,
+            @ToolParam(required = false, description = """
+                    true when the user asks why Otto sent its message.""")
+            Boolean why, ToolContext context) {
+        return CheckedAnswers.of(context).offer(
+                rosterMoves.answer(player, Boolean.TRUE.equals(why), clock.instant()),
+                RosterMoveAnswers.Answer::message);
     }
 
     @LeagueNeed(LeagueNeed.When.ALWAYS)

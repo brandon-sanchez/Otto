@@ -14,9 +14,6 @@ import otto.snapshot.RosterSnapshot;
 @Component
 class RosterMoveDetector {
 
-    /** The fact an Alert records its numbers under, for a user who asks why. */
-    static final String WHY = "why";
-
     private final RosterMoves moves;
 
     RosterMoveDetector(RosterMoves moves) {
@@ -37,6 +34,6 @@ class RosterMoveDetector {
         return new AlertCandidate(AlertCandidate.Source.ROSTER_MOVE, move.key(), move.playerId(),
                 move.team(), new Recommendation(move.playerId(), move.player(),
                         move.message(), Confidence.MEDIUM, List.of(), List.of()),
-                Map.of(WHY, move.why()));
+                Map.of(RosterMove.WHY_FACT, move.why()));
     }
 }

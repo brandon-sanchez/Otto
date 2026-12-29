@@ -193,11 +193,13 @@ public class AskService {
     private final ToolLeagueNeed leagueNeed;
     private final ToolCallingManager toolCalling;
     private final ConversationStore conversation;
+    private final RosterMoveAnswers rosterMoves;
     private final Clock clock;
 
     public AskService(ModelChain chain, LineupTools lineupTools, PlayerTools playerTools,
             TradeTools tradeTools, TeamTools teamTools, SettingsTools settingsTools,
-            ToolCallingManager toolCalling, ConversationStore conversation, Clock clock) {
+            ToolCallingManager toolCalling, ConversationStore conversation,
+            RosterMoveAnswers rosterMoves, Clock clock) {
         this.chain = chain;
         Object[] tools = {lineupTools, playerTools, tradeTools, teamTools, settingsTools};
         this.toolCallbacks = List.of(ToolCallbacks.from(tools));
@@ -206,6 +208,7 @@ public class AskService {
                 .toArray(Class<?>[]::new));
         this.toolCalling = toolCalling;
         this.conversation = conversation;
+        this.rosterMoves = rosterMoves;
         this.clock = clock;
     }
 
@@ -330,7 +333,7 @@ public class AskService {
     private Reply ask(String question, Mode mode) {
         Instant now = clock.instant();
         List<ConversationStore.Turn> window = mode.window(conversation, now);
-        return switch (run(prompt(question, window, mode), mode)) {
+        return switch (run(prompt(question, window, mode, now), mode)) {
             case ModelChain.Result.Exhausted<Loop> exhausted -> {
                 log.warn("Ask loop failed: {}", exhausted.reason());
                 yield new Reply.Answered(exhausted.anyReached() ? EMPTY_ANSWER : UNREACHABLE,
@@ -439,7 +442,7 @@ public class AskService {
     }
 
     private List<Message> prompt(String question, List<ConversationStore.Turn> window,
-            Mode mode) {
+            Mode mode, Instant now) {
         List<Message> messages = new ArrayList<>();
         messages.add(new SystemMessage(SYSTEM + (wantsDepth(question) ? DEEP : BRIEF)
                 + mode.instructions()));
@@ -448,6 +451,10 @@ public class AskService {
                 case USER -> new UserMessage(turn.text());
                 case ASSISTANT -> new AssistantMessage(turn.text());
             });
+        }
+        if (mode instanceof Mode.LeagueInScope) {
+            rosterMoves.sentSince(window.isEmpty() ? Instant.MIN : window.getLast().at(), now)
+                    .ifPresent(sent -> messages.add(new AssistantMessage(sent)));
         }
         messages.add(new UserMessage(question));
         return messages;

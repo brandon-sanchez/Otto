@@ -54,7 +54,6 @@ public class RosterMoves {
 
     private static final String DOCUMENT = "roster-moves";
     private static final ZoneId EASTERN = ZoneId.of("America/New_York");
-    private static final Set<String> POSITIONS = Set.of("RB", "WR", "TE");
     private static final String RUNNING_BACK = "RB";
 
     private static final int TRADE_NEWS_DAYS = 14;
@@ -111,6 +110,21 @@ public class RosterMoves {
                 .toList();
     }
 
+    /**
+     * Describes what the latest NFL trade of a player this season did to
+     * his work and points, as Telegram HTML. Reads the stored nflverse files.
+     *
+     * @param week says how the user's league scores his games
+     * @return empty when he hasn't been traded this season, or the stored
+     *         files are missing
+     */
+    public Optional<String> tradeEffect(DirectoryPlayer player, WeekFacts week) {
+        return sources().flatMap(sources -> sources.ids().gsisFor(player.playerId())
+                .flatMap(gsisId -> latest(sources, gsisId, Kind.TRADED))
+                .map(move -> MoveWording.tradeEffect(effect(player.fullName(),
+                        player.position(), move, sources, week))));
+    }
+
     private List<RosterMove> scanned(LeagueWeek league, RosterSnapshot roster, Instant now) {
         try {
             Optional<Scan> held = store.read(DOCUMENT, Scan.class);
@@ -155,7 +169,7 @@ public class RosterMoves {
         for (String playerId : roster.players()) {
             String position = roster.playerPositions().getOrDefault(playerId, "");
             Optional<String> gsisId = sources.ids().gsisFor(playerId);
-            if (gsisId.isEmpty() || !POSITIONS.contains(position)) {
+            if (gsisId.isEmpty() || !Workload.COUNTED.contains(position)) {
                 continue;
             }
             String name = roster.playerNames().getOrDefault(playerId, playerId);

@@ -52,8 +52,15 @@ record TradeEffect(String player, String from, String to, Workload before, Workl
         }
         double workBefore = before.perGame().work();
         double workAfter = after.perGame().work();
-        return pointsAfterOverBefore() >= CLEARLY_MORE && workAfter >= workBefore
-                || pointsAfterOverBefore() <= CLEARLY_LESS && workAfter <= workBefore;
+        return helped() && workAfter >= workBefore || hurt() && workAfter <= workBefore;
+    }
+
+    boolean helped() {
+        return pointsAfterOverBefore() >= CLEARLY_MORE;
+    }
+
+    boolean hurt() {
+        return pointsAfterOverBefore() <= CLEARLY_LESS;
     }
 
     double pointsAfterOverBefore() {

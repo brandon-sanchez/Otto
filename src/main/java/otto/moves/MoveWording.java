@@ -41,8 +41,9 @@ final class MoveWording {
                 : "");
         return new Text(TRADE + action + " %s just traded for him, and I can't tell yet how much "
                 .formatted(subject(trade.to())) + "they'll use him." + PARAGRAPH + next,
-                "Players traded mid-season usually get less work at first. Since 2017 they've gone "
-                        + "from about 10 targets and carries a game to 7 in their first two games.");
+                "Players traded mid-season usually get less work at first. Since 2017 they've "
+                        + "gone from about 10 targets and carries a game to 7 in their first "
+                        + "two games.");
     }
 
     static Text firstGame(TradeEffect trade, boolean starting, TradeEffect.FirstGame verdict) {
@@ -101,25 +102,69 @@ final class MoveWording {
         return ratio <= ABOUT_HALF ? "about half as much" : "less";
     }
 
-    static String beforeAndAfter(TradeEffect trade) {
+    static String tradeEffect(TradeEffect trade) {
+        String player = trade.player();
+        String to = object(trade.to());
+        int games = trade.after().count();
+        if (games == 0) {
+            return bold("%s hasn't played for " + to + " yet.", player)
+                    + (trade.before().count() == 0 ? "" : PARAGRAPH + averaged(trade.before(),
+                            "He averaged", trade.from()));
+        }
+        if (trade.before().count() == 0) {
+            return bold("%s didn't play for " + object(trade.from())
+                    + " this season, so there's nothing to compare.", player)
+                    + PARAGRAPH + averaged(trade.after(), "He's averaging", trade.to());
+        }
+        String verdict;
+        if (!trade.comparable() || games < TradeEffect.FEWEST_COMPARABLE_GAMES) {
+            verdict = bold("It's too soon to say what the trade did for %s.", player);
+        } else if (trade.helped()) {
+            verdict = bold("The trade to " + to + " has helped %s.", player);
+        } else if (trade.hurt()) {
+            verdict = bold("The trade to " + to + " has hurt %s.", player);
+        } else {
+            verdict = bold("The trade to " + to + " hasn't changed much for %s.", player);
+        }
+        return verdict + PARAGRAPH + beforeAndAfter(trade);
+    }
+
+    private static String averaged(Workload games, String averages, String team) {
+        Workload.Line line = games.perGame();
+        return "%s %s%s a game %s.".formatted(averages,
+                games.counted() ? work(line, games.runningBack()) + " and " : "",
+                points(line.points()), at(team));
+    }
+
+    private static String beforeAndAfter(TradeEffect trade) {
+        List<Workload.Game> games = trade.after().games();
+        return games.size() < 2 ? change(trade)
+                : change(trade) + PARAGRAPH + "He's had %s and %s in his last two.".formatted(
+                        number(games.get(games.size() - 2).line().points()),
+                        number(games.getLast().line().points()));
+    }
+
+    private static String change(TradeEffect trade) {
         Workload.Line before = trade.before().perGame();
         Workload.Line after = trade.after().perGame();
+        String from = at(trade.from());
+        String to = at(trade.to());
+        String pointsBefore = number(before.points());
+        String pointsAfter = number(after.points());
+        if (!trade.before().counted()) {
+            return "He went from %s points a game %s to %s %s.".formatted(pointsBefore, from,
+                    pointsAfter, to);
+        }
         boolean back = trade.before().runningBack();
         String workBefore = work(before, back);
         String workAfter = work(after, back);
-        String from = at(trade.from());
-        String to = at(trade.to());
-        String change = workBefore.equals(workAfter)
-                ? "He gets about %s a game, the same as %s. He went from %s points a game to %s."
-                        .formatted(workAfter, from, number(before.points()), number(after.points()))
-                : "He went from %s a game %s to %s %s, and from %s points a game to %s.".formatted(
-                        workBefore, from, back ? workAfter : Math.round(after.targets()), to,
-                        number(before.points()),
-                        number(after.points()));
-        List<Workload.Game> games = trade.after().games();
-        return games.size() < 2 ? change : change + PARAGRAPH + "He's had %s and %s in his last two."
-                .formatted(number(games.get(games.size() - 2).line().points()),
-                        number(games.getLast().line().points()));
+        if (workBefore.equals(workAfter)) {
+            return "He gets about %s a game, the same as %s. He went from %s points a game to %s."
+                    .formatted(workAfter, from, pointsBefore, pointsAfter);
+        }
+        return "He went from %s a game %s to %s %s, and from %s points a game to %s.".formatted(
+                workBefore, from, back ? workAfter : Math.round(after.targets()), to,
+                pointsBefore, pointsAfter);
     }
 
     static Text pickup(Backfill backfill, Room room) {
@@ -165,7 +210,8 @@ final class MoveWording {
                         number(his.points())))
                 .orElseGet(() -> "%s %s had %s for %s.".formatted(when, pickup, work(his, back),
                         points(his.points())));
-        return games + PARAGRAPH + "That's only one game, so the split could change.";
+        return games + PARAGRAPH + "That's only one game, so %s could change.".formatted(
+                backfill.other().isPresent() ? "the split" : "his role");
     }
 
     private static String work(Workload.Line line, boolean back) {
