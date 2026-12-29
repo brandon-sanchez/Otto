@@ -46,6 +46,11 @@ public class AwsDocumentBackend implements DocumentBackend {
     }
 
     @Override
+    public boolean storeIfUnchanged(String name, byte[] expected, byte[] json) {
+        return backendFor(name).storeIfUnchanged(name, expected, json);
+    }
+
+    @Override
     public void delete(String name) {
         backendFor(name).delete(name);
     }

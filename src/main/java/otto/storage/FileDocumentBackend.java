@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Optional;
 
@@ -62,6 +63,16 @@ public class FileDocumentBackend implements DocumentBackend {
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot write stored document " + name, e);
         }
+    }
+
+    /** Atomic within this process, the only one a laptop's directory has. */
+    @Override
+    public synchronized boolean storeIfUnchanged(String name, byte[] expected, byte[] json) {
+        if (!Arrays.equals(load(name).orElse(null), expected)) {
+            return false;
+        }
+        store(name, json);
+        return true;
     }
 
     @Override

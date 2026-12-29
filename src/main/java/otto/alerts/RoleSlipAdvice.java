@@ -1,7 +1,6 @@
 package otto.alerts;
 
 import java.time.Instant;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -21,8 +20,6 @@ import otto.claims.RoleSlipLedger;
 import otto.decisions.DropRanking;
 import otto.decisions.DropRankings;
 import otto.decisions.RosterPlans;
-import otto.directory.DirectoryPlayer;
-import otto.directory.PlayerDirectoryStore;
 import otto.league.LeagueWeek;
 import otto.records.Outcome;
 import otto.records.RunKind;
@@ -46,18 +43,16 @@ public class RoleSlipAdvice {
 
     private final LineupAdvice lineupAdvice;
     private final RoleSlipLedger ledger;
-    private final PlayerDirectoryStore directory;
     private final SettingsStore settings;
     private final MuteStore muteStore;
     private final BoardDelivery boards;
     private final DropRankings dropRankings;
 
     public RoleSlipAdvice(LineupAdvice lineupAdvice, RoleSlipLedger ledger,
-            PlayerDirectoryStore directory, SettingsStore settings, MuteStore muteStore,
+            SettingsStore settings, MuteStore muteStore,
             BoardDelivery boards, DropRankings dropRankings) {
         this.lineupAdvice = lineupAdvice;
         this.ledger = ledger;
-        this.directory = directory;
         this.settings = settings;
         this.muteStore = muteStore;
         this.boards = boards;
@@ -93,12 +88,8 @@ public class RoleSlipAdvice {
         if (ledger.settled(slip.key()) || !roster.players().contains(slip.playerId())) {
             return Optional.empty();
         }
-        Collection<DirectoryPlayer> players = directory.read()
-                .map(stored -> stored.players().values())
-                .orElse(List.of());
-        Optional<LineupEvidence.Draft> draft = DecisionEvidence.roleSlip(slip, leagueWeek, roster,
-                players, lineupAdvice::profile, lineupAdvice.matchups(leagueWeek, now),
-                dropRankings.rank(leagueWeek, roster, now), now);
+        Optional<LineupEvidence.Draft> draft = DecisionEvidence.roleSlip(slip,
+                lineupAdvice.context(leagueWeek, roster, now));
         if (draft.isEmpty()) {
             ledger.settle(slip.key());
             return Optional.empty();
