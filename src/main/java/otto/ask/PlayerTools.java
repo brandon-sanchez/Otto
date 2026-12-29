@@ -155,13 +155,15 @@ public class PlayerTools {
             snaps and snap share, targets and target share, carries and
             carry share, the group's share of the team's targets and
             carries, and the team's pass rate over expected (PROE) with its
-            league rank. With a topic, how the team plays instead: its play
-            calling, or how its defense blitzes and loads the box, for the
-            season and the last four weeks. Its table is written to fit one
+            league rank. With a topic, how the team plays instead, for the
+            season and the last four weeks: its play calling, how good its
+            offensive line is, or how its defense blitzes, gets to the
+            quarterback and stops the run. Its table is written to fit one
             message; show it as it is. Call this for "Chargers RB usage",
             "Lions targets by position", backfield splits, target shares,
-            "how pass-heavy are the Bills?", "how often do the Vikings
-            blitz?" and "do the Lions use much play action?". For "that week",
+            "how pass-heavy are the Bills?", "how good is the Bears'
+            offensive line?", "how often do the Vikings blitz?" and "do the
+            Lions use much play action?". For "that week",
             use the exact NFL week established in the conversation. For a snap
             share comparison, request snapShareOnly.""")
     public ToolAnswer<TeamUsage.Report> getTeamUsage(
@@ -189,8 +191,10 @@ public class PlayerTools {
             @ToolParam(required = false, description = """
                     Leave it out for usage. play_calling for an offense's motion,
                     play action, run-pass options, screens and formations.
-                    defensive_front for a defense's blitzes, pass rushers and
-                    loaded boxes. A topic takes only the team.""")
+                    offensive_line for its pass protection and run blocking.
+                    defensive_front for a defense's blitzes, sacks, hits,
+                    stuffed runs and loaded boxes. A topic takes only the
+                    team.""")
             String topic, ToolContext context) {
         if (topic != null && !topic.isBlank() && !topic.trim().equalsIgnoreCase("usage")) {
             return CheckedAnswers.of(context).offer(teamTendencies.answer(team, topic),
@@ -221,15 +225,20 @@ public class PlayerTools {
             @ToolParam(description = """
                     The stat: for a player, any stat get_stat_leaders
                     lists, such as target_share, air_yards or
-                    yards_before_contact_per_carry; points_allowed, rushing_yards_allowed,
-                    yards_before_contact_allowed, pressure_rate,
-                    blitz_rate or loaded_box_rate for a defense;
+                    yards_before_contact_per_carry; points_allowed,
+                    rushing_yards_allowed, yards_before_contact_allowed,
+                    pressure_rate, blitz_rate, sack_rate, qb_hit_rate, hit_or_sack_rate,
+                    stuff_rate, line_yards_allowed or loaded_box_rate for a
+                    defense; sack_rate_allowed, qb_hit_rate_allowed,
+                    hit_or_sack_rate_allowed, stuff_rate_allowed or
+                    line_yards for an offensive line;
                     remaining_schedule for a team's rest of season;
                     pass_rate_over_expected (PROE) for a team's offense.""")
             String stat,
             @ToolParam(description = """
                     QB, RB, WR or TE: the players' position, or the
-                    position a defense is ranked against.""")
+                    position a defense is ranked against. Any of them for
+                    a line, sack, hit, stuff or loaded-box stat.""")
             String position,
             @ToolParam(required = false, description = """
                     The player's full name, or the team for a defense,
