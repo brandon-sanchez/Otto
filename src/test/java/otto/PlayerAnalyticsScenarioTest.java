@@ -362,10 +362,10 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
         List<EvidenceItem> henry = evidence(HENRY, "Derrick Henry", "RB");
 
         assertThat(facts(henry, "usage-trend-3198"))
-                .containsOnlyKeys("targetShare", "carryShare", "subject");
+                .containsOnlyKeys("targetShare", "carryShare", "snapShare", "subject");
         assertThat(henry).filteredOn(item -> item.id().equals("usage-trend-3198"))
                 .extracting(EvidenceItem::source)
-                .containsExactly("nflverse:stats_player");
+                .containsExactly("nflverse:stats_player+snap_counts");
     }
 
     @Test
