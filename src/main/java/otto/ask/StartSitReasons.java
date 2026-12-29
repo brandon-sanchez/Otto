@@ -131,7 +131,7 @@ class StartSitReasons {
         try {
             bundle = bundle(calls, week, now);
         } catch (RuntimeException e) {
-            log.error("Cannot read the facts behind the lineup; sending it without reasons", e);
+            log.error("Cannot read the facts behind the start and sit calls; sending them without reasons", e);
             return Map.of();
         }
         List<Candidate> candidates = calls.stream()

@@ -73,10 +73,10 @@ public class LineupPlanner {
     }
 
     /**
-     * "Start {@code start} over {@code sit}" and what it gains.
+     * One swap and what it gains.
      *
-     * @param reason why, as Telegram HTML, or null when there is no
-     *        checked reason
+     * @param reason why, as Telegram HTML, or null when there is no checked
+     *        reason
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Swap(String startId, String start, String sitId, String sit, String slot,

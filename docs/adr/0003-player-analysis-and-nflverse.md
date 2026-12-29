@@ -24,7 +24,8 @@ gathers every fact about a player for a week, so recommendations stop
 reasoning over different slices of the data. Each kind of fact comes from
 a provider, and a gap is stated with its reason. Figures from Pro Football
 Reference stay out of it, because its terms restrict prompting a model
-with them.
+with them. A comparison's call is written by code, and the model writes only
+the reason, held by the Advice Check.
 
 The spec pins the nflverse sources, their refresh cadence, the
 defense-versus-position table and the two player tools. It leaves the

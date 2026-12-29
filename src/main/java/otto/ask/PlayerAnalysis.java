@@ -6,8 +6,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import otto.advice.ToolAnswer;
@@ -17,6 +21,7 @@ import otto.directory.DirectoryPlayer;
 import otto.directory.PlayerHealth;
 import otto.directory.PlayerLookup;
 import otto.format.Dot;
+import otto.format.TelegramHtml;
 import otto.lineup.GameWeek;
 import otto.lineup.LeagueScoring;
 import otto.lineup.ProjectionTable;
@@ -40,6 +45,8 @@ import otto.sleeper.SourceResult;
  */
 @Component
 public class PlayerAnalysis {
+
+    private static final Logger log = LoggerFactory.getLogger(PlayerAnalysis.class);
 
     /** Enough recent news to colour a comparison without flooding it. */
     private static final int NEWS_IN_A_COMPARISON = 2;
@@ -87,18 +94,27 @@ public class PlayerAnalysis {
      * @param newsNote why the news list is empty, when it is
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record PlayerCard(String player, String position, String team, String status,
-            String projection, String availability, Matchup matchup, String role,
+    public record PlayerCard(String playerId, String player, String position, String team,
+            String status, String projection, String availability, Matchup matchup, String role,
             String production, List<NewsItem> news, String newsNote) {
     }
 
     /**
-     * @param pick the player to start, or null when no projection prices the gap
-     * @param edge the projected points between them, signed in the pick's favour
+     * @param pick the player to start, or null when no projection prices the
+     *        gap or neither player can play
+     * @param edge the projected points between them, signed in the pick's
+     *        favour, or null when something other than two projections decides
+     *        the call
+     * @param call whom to start, or why code can't say, as Telegram HTML
+     * @param message the answer the user reads, or null until it is written
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Comparison(String week, List<PlayerCard> players, String pick, String edge,
-            String confidence, List<String> reasons) {
+            String confidence, List<String> reasons, String call, String message) {
+
+        Comparison withMessage(String text) {
+            return new Comparison(week, players, pick, edge, confidence, reasons, call, text);
+        }
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -138,8 +154,17 @@ public class PlayerAnalysis {
             Optional<WeeklyStats> stats, Optional<DefenseVersusPosition> defenses) {
 
         static NflverseFacts from(NflverseStore store) {
-            return new NflverseFacts(store.playerIds(), store.depthCharts(), store.weeklyStats(),
-                    store.defenseVersusPosition());
+            return new NflverseFacts(readable(store::playerIds), readable(store::depthCharts),
+                    readable(store::weeklyStats), readable(store::defenseVersusPosition));
+        }
+
+        private static <T> Optional<T> readable(Supplier<Optional<T>> document) {
+            try {
+                return document.get();
+            } catch (RuntimeException e) {
+                log.error("Cannot read a stored document; comparing the players without it", e);
+                return Optional.empty();
+            }
         }
 
         Optional<String> gsisFor(String sleeperId) {
@@ -151,7 +176,8 @@ public class PlayerAnalysis {
      * One player judged for this week: the card the model reads, plus
      * the two facts the verdict turns on.
      */
-    private record Assessed(PlayerCard card, boolean canPlay, Optional<Double> points) {
+    private record Assessed(PlayerCard card, boolean canPlay, boolean locked,
+            Optional<Double> points) {
 
         String player() {
             return card.player();
@@ -169,6 +195,16 @@ public class PlayerAnalysis {
         List<String> reasons = new ArrayList<>();
         String weekKey = week.weekKey().orElse(null);
 
+        List<Assessed> settled = Stream.of(one, two)
+                .filter(side -> side.canPlay() && side.locked())
+                .toList();
+        if (!settled.isEmpty()) {
+            addProjectionReason(reasons, one, two);
+            addStatusReasons(reasons, cards);
+            return new Comparison(weekKey, cards, null, null, Confidence.HIGH.name(), reasons,
+                    alreadyStarted(settled, one, two), null);
+        }
+
         if (one.canPlay() != two.canPlay()) {
             Assessed sidelined = one.canPlay() ? two : one;
             Assessed pick = one.canPlay() ? one : two;
@@ -177,7 +213,16 @@ public class PlayerAnalysis {
             addProjectionNumbers(reasons, one, two);
             addMatchupReasons(reasons, cards);
             return new Comparison(weekKey, cards, pick.player(), null,
-                    Confidence.HIGH.name(), reasons);
+                    Confidence.HIGH.name(), reasons,
+                    "Start %s, because %s can't play this week.".formatted(
+                            TelegramHtml.bold(pick.player()),
+                            TelegramHtml.escape(sidelined.player())), null);
+        }
+
+        if (!one.canPlay()) {
+            addStatusReasons(reasons, cards);
+            return new Comparison(weekKey, cards, null, null, Confidence.HIGH.name(), reasons,
+                    "Neither of them can play this week.", null);
         }
 
         if (one.points().isEmpty() || two.points().isEmpty()) {
@@ -185,8 +230,10 @@ public class PlayerAnalysis {
             reasons.add("I have no projection for %s this week, so I cannot price the gap"
                     .formatted(missing.player()));
             addMatchupReasons(reasons, cards);
+            String call = TelegramHtml.escape(String.join(".\n\n", reasons) + ".");
             addStatusReasons(reasons, cards);
-            return new Comparison(weekKey, cards, null, null, Confidence.MEDIUM.name(), reasons);
+            return new Comparison(weekKey, cards, null, null, Confidence.MEDIUM.name(), reasons,
+                    call, null);
         }
 
         double gap = one.points().orElseThrow() - two.points().orElseThrow();
@@ -195,14 +242,36 @@ public class PlayerAnalysis {
         // The user sets the threshold by chat, so a comparison and an
         // Alert always call a coin flip at the same size.
         double edgeThreshold = settings.edgeThreshold();
-        if (Math.abs(gap) < edgeThreshold) {
+        boolean coinFlip = Math.abs(gap) < edgeThreshold;
+        if (coinFlip) {
             reasons.add("That is inside the %s point edge threshold: a coin flip, leaning %s"
                     .formatted(points(edgeThreshold), pick.player()));
         }
         addMatchupReasons(reasons, cards);
         addStatusReasons(reasons, cards);
+        Assessed other = pick == one ? two : one;
         return new Comparison(weekKey, cards, pick.player(), signed(Math.abs(gap)),
-                Confidence.MEDIUM.name(), reasons);
+                Confidence.MEDIUM.name(), reasons,
+                (coinFlip ? "It's a coin flip, but I'd lean %s over %s."
+                        : "Start %s over %s, %s points").formatted(
+                                TelegramHtml.bold(pick.player()),
+                                TelegramHtml.escape(other.player()), signed(Math.abs(gap))),
+                null);
+    }
+
+    private static String alreadyStarted(List<Assessed> settled, Assessed one, Assessed two) {
+        if (settled.size() == 2) {
+            return "Both of their games have already started, so it's too late to swap them.";
+        }
+        Assessed started = settled.getFirst();
+        Assessed other = started == one ? two : one;
+        String tooLate = "%s's game has already started, so it's too late to move him."
+                .formatted(TelegramHtml.escape(started.player()));
+        return other.canPlay()
+                ? "%s You can still start %s if you have an open spot.".formatted(tooLate,
+                        TelegramHtml.bold(other.player()))
+                : "%s %s can't play this week.".formatted(tooLate,
+                        TelegramHtml.escape(other.player()));
     }
 
     /**
@@ -280,6 +349,7 @@ public class PlayerAnalysis {
                 player, now, NEWS_IN_A_COMPARISON);
 
         PlayerCard card = new PlayerCard(
+                player.playerId(),
                 player.fullName(),
                 player.position(),
                 player.team(),
@@ -295,6 +365,7 @@ public class PlayerAnalysis {
                 news.note());
 
         return new Assessed(card, canPlay,
+                games.map(gameWeek -> gameWeek.locked(player.team(), now)).orElse(false),
                 week.projections().flatMap(
                         table -> table.points(player.playerId(), player.position())));
     }

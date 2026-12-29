@@ -29,18 +29,18 @@ public class LineupTools {
     private final UserWeekLoader loader;
     private final LineupPlanner planner;
     private final LineupAnswers lineups;
-    private final PlayerAnalysis players;
+    private final ComparisonAnswers comparisons;
     private final WaiverScorer waivers;
     private final WaiverPreferences waiverPreferences;
     private final Clock clock;
 
-    public LineupTools(UserWeekLoader loader, LineupPlanner planner, LineupAnswers lineups,
-            PlayerAnalysis players, WaiverScorer waivers, WaiverPreferences waiverPreferences,
-            Clock clock) {
+    LineupTools(UserWeekLoader loader, LineupPlanner planner, LineupAnswers lineups,
+            ComparisonAnswers comparisons, WaiverScorer waivers,
+            WaiverPreferences waiverPreferences, Clock clock) {
         this.loader = loader;
         this.planner = planner;
         this.lineups = lineups;
-        this.players = players;
+        this.comparisons = comparisons;
         this.waivers = waivers;
         this.waiverPreferences = waiverPreferences;
         this.clock = clock;
@@ -95,20 +95,21 @@ public class LineupTools {
 
     @LeagueNeed(LeagueNeed.When.ALWAYS)
     @Tool(name = "compare_players", description = """
-            Weighs two players against each other for this week:
-            projections in league scoring, the matchup each faces from
-            the defense-versus-position table, injury status, depth-chart
-            role, season production and recent news, with the reasons
-            behind the call. Either player may be on any roster or on
-            none. Call this for "who do I start", "X or Y" and any
-            head-to-head question.""")
+            Weighs two players against each other for this week, already
+            written and checked: both projections in league scoring, whom
+            to start and why, from their usage and its trend, efficiency,
+            matchup, schedule, injury status, depth-chart role and recent
+            news. Send its message word for word. Either player may be on
+            any roster or on none. Call this for "who do I start", "X or
+            Y" and any head-to-head question.""")
     public ToolAnswer<PlayerAnalysis.Comparison> comparePlayers(
             @ToolParam(description = "The first player, by name or Sleeper player id")
             String first,
             @ToolParam(description = "The second player, by name or Sleeper player id")
-            String second) {
-        return ToolAnswer.from(loader.week(),
-                week -> players.compare(week, clock.instant(), first, second));
+            String second, ToolContext context) {
+        CheckedAnswers answers = CheckedAnswers.of(context);
+        return answers.offer(comparisons.compare(first, second, clock.instant(),
+                answers.delivery()), PlayerAnalysis.Comparison::message);
     }
 
     @LeagueNeed(LeagueNeed.When.ALWAYS)
