@@ -97,7 +97,7 @@ class RealModelPlayerAnswersTest extends RealModelScenario {
 
         ask("what's Josh Jacobs' ceiling?", new Rehearsal("get_player_ceiling",
                 "{\"player\":\"Josh Jacobs\"}", checkedAnswer("Josh Jacobs usually lands "
-                        + "between 10 and 21 points, a bad week drops to about 7, and a big "
+                        + "between 10 and 21 points, a bad week drops to about 6, and a big "
                         + "week reaches 28 or more. He has about a 39% chance of an RB12 week, "
                         + "which is 17.4 points in your league.", JACOBS)));
 

@@ -1,6 +1,7 @@
 package otto.ceiling;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -15,8 +16,9 @@ import static org.assertj.core.api.Assertions.within;
 /**
  * Expected values come from outside the code: the buy-low and sell-high
  * research note's tables (weekly PPR scores at rank cutoffs, 2019-2025,
- * and boom rate by points per game), and a gamma distribution computed
- * with SciPy for the worked examples.
+ * and boom rate by points per game), a gamma distribution computed with
+ * SciPy for the high side of the worked examples, and the scores players
+ * had in 2025 and 2026 at a given projection for the low side.
  */
 class CeilingTest {
 
@@ -27,6 +29,9 @@ class CeilingTest {
      * only to within a few points.
      */
     private static final double TABLE_TOLERANCE = 5.0;
+
+    /** How far a low-side figure may sit from the scores observed, in points. */
+    private static final double OBSERVED_TOLERANCE = 1.25;
 
     private static final Map<String, Double> PPR = Map.ofEntries(
             Map.entry("pass_yd", 0.04), Map.entry("pass_td", 4.0), Map.entry("pass_int", -2.0),
@@ -100,12 +105,41 @@ class CeilingTest {
     void aRunningBackProjectedForSixteenAndAHalfHasARightSkewedRange() {
         Ceiling ceiling = Ceiling.estimate("RB", 16.5, scoring(Map.of())).orElseThrow();
 
-        assertThat(ceiling.floor()).isCloseTo(7.1, within(0.1));
-        assertThat(ceiling.typicalLow()).isCloseTo(10.4, within(0.1));
         assertThat(ceiling.typicalHigh()).isCloseTo(21.1, within(0.1));
         assertThat(ceiling.bigWeek()).isCloseTo(27.7, within(0.1));
         assertThat(ceiling.bigWeek() - 16.5).isGreaterThan(16.5 - ceiling.floor());
         assertThat(100 * ceiling.boomChance()).isCloseTo(39.3, within(0.5));
+    }
+
+    /**
+     * The 10th and 25th percentiles of full-PPR scores, from 2025 to week 16
+     * of 2026, for players Sleeper projected within 1.5 points.
+     */
+    @ParameterizedTest
+    @CsvSource({
+            "QB, 14, 4.4, 8.8", "QB, 18, 6.3, 12.0",
+            "RB, 10, 3.0, 5.4", "RB, 14, 4.9, 7.8", "RB, 18, 7.4, 11.0",
+            "WR, 10, 2.2, 4.2", "WR, 14, 4.2, 7.2", "WR, 18, 5.8, 10.0",
+            "TE, 8, 1.5, 3.4", "TE, 12, 2.9, 5.8"})
+    void theLowSideMatchesScoresFromSeasonsItWasNotFittedOn(String position, double projection,
+            double tenthPercentile, double twentyFifthPercentile) {
+        WeeklyRange range = WeeklyRange.around(position, projection).orElseThrow();
+
+        assertThat(range.floor()).isCloseTo(tenthPercentile, within(OBSERVED_TOLERANCE));
+        assertThat(range.typicalLow()).isCloseTo(twentyFifthPercentile,
+                within(OBSERVED_TOLERANCE));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"QB", "RB", "WR", "TE"})
+    void theRangeStaysInOrderAndNeverGoesBelowZero(String position) {
+        for (double projection = 0.5; projection <= 40; projection += 0.5) {
+            Ceiling ceiling = Ceiling.estimate(position, projection, scoring(Map.of()))
+                    .orElseThrow();
+
+            assertThat(List.of(0.0, ceiling.floor(), ceiling.typicalLow(), ceiling.typicalHigh(),
+                    ceiling.bigWeek())).as("projection %s", projection).isSorted();
+        }
     }
 
     @Test
