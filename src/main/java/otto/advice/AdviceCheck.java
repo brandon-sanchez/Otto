@@ -128,14 +128,19 @@ public class AdviceCheck {
      */
     public sealed interface Verdict<T> {
 
-        /** Returns what the answer failed, written for the model; empty when it passed. */
-        List<String> failures();
+        /** Returns the rules the answer broke; empty when it passed. */
+        List<CheckFailure> failures();
+
+        /** Returns what was wrong, in the words written for the model; empty when it passed. */
+        default List<String> messages() {
+            return failures().stream().map(CheckFailure::message).toList();
+        }
 
         /**
          * Returns the verdict on an answer read from its reply: passed
          * when there are no failures.
          */
-        static <T> Verdict<T> checked(T answer, List<String> failures) {
+        static <T> Verdict<T> checked(T answer, List<CheckFailure> failures) {
             return failures.isEmpty()
                     ? new Passed<>(answer)
                     : new Failed<>(Optional.of(answer), failures);
@@ -143,14 +148,15 @@ public class AdviceCheck {
 
         /** Returns the verdict on a reply that could not be read as an answer. */
         static <T> Verdict<T> unreadable(String failure) {
-            return new Failed<>(Optional.empty(), List.of(failure));
+            return new Failed<>(Optional.empty(),
+                    List.of(AdviceRule.READABLE.broken(failure)));
         }
 
         /** An answer that passed every check. */
         record Passed<T>(T answer) implements Verdict<T> {
 
             @Override
-            public List<String> failures() {
+            public List<CheckFailure> failures() {
                 return List.of();
             }
         }
@@ -162,7 +168,7 @@ public class AdviceCheck {
          *        be read as one
          * @param failures never empty
          */
-        record Failed<T>(Optional<T> answer, List<String> failures) implements Verdict<T> {
+        record Failed<T>(Optional<T> answer, List<CheckFailure> failures) implements Verdict<T> {
 
             public Failed {
                 failures = List.copyOf(failures);
@@ -186,10 +192,10 @@ public class AdviceCheck {
      * Checks an answer another form of advice has already read from its
      * reply, so every form holds its text to the same rules.
      *
-     * @return one failure per broken rule, written for the model; empty
-     *         when the answer passed every check
+     * @return one failure per broken rule; empty when the answer passed
+     *         every check
      */
-    public List<String> checkAnswer(EvidenceBundle bundle, AdviceAnswer answer) {
+    public List<CheckFailure> checkAnswer(EvidenceBundle bundle, AdviceAnswer answer) {
         return checkAnswer(bundle, answer, Set.of());
     }
 
@@ -201,11 +207,11 @@ public class AdviceCheck {
      *        may be named in the message
      * @return as {@link #checkAnswer(EvidenceBundle, AdviceAnswer)}
      */
-    public List<String> checkAnswer(EvidenceBundle bundle, AdviceAnswer written,
+    public List<CheckFailure> checkAnswer(EvidenceBundle bundle, AdviceAnswer written,
             Set<String> citedInText) {
         AdviceAnswer answer = citingExactIds(bundle, written)
                 .withMessage(TelegramHtml.words(written.message()));
-        List<String> failures = new ArrayList<>();
+        List<CheckFailure> failures = new ArrayList<>();
         List<BundlePlayer> outsiders = citedOutsiders(bundle, answer, citedInText);
         checkPlayers(bundle, answer, outsiders, failures);
         checkQuantities(bundle, answer, outsiders, failures);
@@ -291,23 +297,25 @@ public class AdviceCheck {
     }
 
     private void checkPlayers(EvidenceBundle bundle, AdviceAnswer answer,
-            List<BundlePlayer> outsiders, List<String> failures) {
+            List<BundlePlayer> outsiders, List<CheckFailure> failures) {
         String message = answer.message();
         for (String playerId : answer.players()) {
             Optional<BundlePlayer> player = bundle.player(playerId);
             if (player.isEmpty()) {
-                failures.add("Player id %s is not in the evidence.".formatted(playerId));
+                failures.add(AdviceRule.PLAYERS.broken(
+                        "Player id %s is not in the evidence.".formatted(playerId)));
             } else if (!message.contains(player.get().fullName())) {
-                failures.add("The message never names %s by full name."
-                        .formatted(player.get().fullName()));
+                failures.add(AdviceRule.FULL_NAMES.broken("The message never names %s by full name."
+                        .formatted(player.get().fullName())));
             }
         }
         for (BundlePlayer player : bundle.players()) {
             int fullName = message.indexOf(player.fullName());
             int surname = firstSurnameOutsideOtherNames(player, bundle, message);
             if (surname >= 0 && (fullName < 0 || surname < fullName)) {
-                failures.add("Introduce %s by full name before using his surname alone."
-                        .formatted(player.fullName()));
+                failures.add(AdviceRule.FULL_NAMES.broken(
+                        "Introduce %s by full name before using his surname alone."
+                                .formatted(player.fullName())));
             }
         }
         Set<String> nameable = Stream.concat(bundle.players().stream(), outsiders.stream())
@@ -316,8 +324,8 @@ public class AdviceCheck {
         directoryNames().stream()
                 .filter(name -> !nameable.contains(name))
                 .filter(name -> message.contains(name) && word(name).matcher(message).find())
-                .forEach(name -> failures.add(
-                        "The message names %s, who is not in the evidence.".formatted(name)));
+                .forEach(name -> failures.add(AdviceRule.PLAYERS.broken(
+                        "The message names %s, who is not in the evidence.".formatted(name))));
     }
 
     /**
@@ -333,19 +341,20 @@ public class AdviceCheck {
      * name him.
      */
     private void checkQuantities(EvidenceBundle bundle, AdviceAnswer answer,
-            List<BundlePlayer> outsiders, List<String> failures) {
+            List<BundlePlayer> outsiders, List<CheckFailure> failures) {
         Set<Quantity> known = bundle.quantities();
         String message = quantityText(bundle, answer.message());
         Quantity.in(message).stream()
                 .filter(stated -> !known.contains(stated.quantity()))
                 .map(Quantity.Stated::describe)
                 .distinct()
-                .forEach(stated -> failures.add(
-                        "The %s is not in the evidence.".formatted(stated)));
+                .forEach(stated -> failures.add(AdviceRule.NUMBERS.broken(
+                        "The %s is not in the evidence.".formatted(stated))));
         Ordinal.vagueIn(answer.message()).stream()
                 .distinct()
-                .forEach(vague -> failures.add(("Write each rank as the evidence writes it, "
-                        + "such as 3rd or 5th from the bottom, not \"%s\".").formatted(vague)));
+                .forEach(vague -> failures.add(AdviceRule.RANK_WORDING.broken(
+                        ("Write each rank as the evidence writes it, "
+                        + "such as 3rd or 5th from the bottom, not \"%s\".").formatted(vague))));
         List<BundlePlayer> nameable = Stream.concat(bundle.players().stream(),
                 outsiders.stream()).toList();
         List<BundlePlayer> namedLast = List.of();
@@ -383,30 +392,30 @@ public class AdviceCheck {
 
     /** Holds the text's known numbers and ranks to the evidence about the players. */
     private static void checkAbout(EvidenceBundle bundle, AdviceAnswer answer, String text,
-            List<BundlePlayer> named, Set<Quantity> known, List<String> failures) {
+            List<BundlePlayer> named, Set<Quantity> known, List<CheckFailure> failures) {
         Set<Quantity> about = quantitiesAbout(bundle, answer, named);
         Quantity.in(text).stream()
                 .filter(stated -> known.contains(stated.quantity()))
                 .filter(stated -> !about.contains(stated.quantity()))
                 .map(Quantity.Stated::describe)
                 .distinct()
-                .forEach(stated -> failures.add(
+                .forEach(stated -> failures.add(AdviceRule.NUMBERS.broken(
                         "The %s is not in the evidence about %s.".formatted(stated,
                                 named.stream().map(BundlePlayer::fullName)
-                                        .collect(Collectors.joining(" or ")))));
+                                        .collect(Collectors.joining(" or "))))));
     }
 
     /**
-     * Returns a failure, written for the model, for each number that a sentence
+     * Returns a failure for each number that a sentence
      * about several players puts beside the wrong one. A number must be in the
      * evidence about the player named last before it or next after it.
      */
-    public static List<String> misattributed(EvidenceBundle bundle, AdviceAnswer answer) {
+    public static List<CheckFailure> misattributed(EvidenceBundle bundle, AdviceAnswer answer) {
         AdviceAnswer withoutClaims = new AdviceAnswer(answer.message(), answer.move(),
                 answer.players(), List.of(), answer.comparisons(), answer.plan(),
                 answer.conditions());
         Set<Quantity> known = Quantity.of(bundle.evidence().stream());
-        List<String> failures = new ArrayList<>();
+        List<CheckFailure> failures = new ArrayList<>();
         for (String sentence : SENTENCE_END.split(TelegramHtml.words(answer.message()))) {
             List<Mention> mentions = bundle.players().stream()
                     .filter(AdviceCheck::hasSurname)
@@ -522,31 +531,35 @@ public class AdviceCheck {
         return WeekMentions.masked(Citations.masked(text, bundle), WeekMentions.covered(bundle));
     }
 
-    private void checkClaims(EvidenceBundle bundle, AdviceAnswer answer, List<String> failures) {
+    private void checkClaims(EvidenceBundle bundle, AdviceAnswer answer,
+            List<CheckFailure> failures) {
         for (AdviceAnswer.Claim claim : answer.claims()) {
             if (claim.evidence().isEmpty()) {
-                failures.add("The claim \"%s\" cites no evidence.".formatted(claim.text()));
+                failures.add(AdviceRule.CLAIMS.broken(
+                        "The claim \"%s\" cites no evidence.".formatted(claim.text())));
                 continue;
             }
             List<EvidenceItem> cited = new ArrayList<>();
             for (String id : claim.evidence()) {
-                bundle.item(id).ifPresentOrElse(cited::add, () -> failures.add(
+                bundle.item(id).ifPresentOrElse(cited::add,
+                        () -> failures.add(AdviceRule.CLAIMS.broken(
                         "The claim \"%s\" cites evidence %s, which does not exist."
-                                .formatted(claim.text(), id)));
+                                .formatted(claim.text(), id))));
             }
             Set<Quantity> supported = Quantity.of(cited.stream());
             Quantity.in(quantityText(bundle, claim.text())).stream()
                     .filter(stated -> !supported.contains(stated.quantity()))
                     .map(Quantity.Stated::describe)
                     .distinct()
-                    .forEach(stated -> failures.add(
+                    .forEach(stated -> failures.add(AdviceRule.CLAIMS.broken(
                             "The claim \"%s\" states the %s, which its cited evidence does not."
-                                    .formatted(claim.text(), stated)));
+                                    .formatted(claim.text(), stated))));
             cited.forEach(item -> matchupSubject(bundle, item)
                     .filter(player -> !names(claim.text(), player))
-                    .ifPresent(player -> failures.add(("The claim \"%s\" cites %s, which is "
+                    .ifPresent(player -> failures.add(AdviceRule.CLAIMS.broken(
+                            ("The claim \"%s\" cites %s, which is "
                             + "about %s, so the claim must name him.").formatted(claim.text(),
-                                    item.id(), player.fullName()))));
+                                            item.id(), player.fullName())))));
         }
     }
 
@@ -563,61 +576,67 @@ public class AdviceCheck {
     }
 
     private void checkComparisons(EvidenceBundle bundle, AdviceAnswer answer,
-            List<String> failures) {
+            List<CheckFailure> failures) {
         for (AdviceAnswer.Comparison comparison : answer.comparisons()) {
             if (!PROJECTION.equals(comparison.basis())) {
-                failures.add("The evidence supports only projection comparisons, not \"%s\"."
-                        .formatted(comparison.basis()));
+                failures.add(AdviceRule.COMPARISONS.broken(
+                        "The evidence supports only projection comparisons, not \"%s\"."
+                                .formatted(comparison.basis())));
                 continue;
             }
             Optional<BigDecimal> higher = projection(bundle, comparison.higher(), failures);
             Optional<BigDecimal> lower = projection(bundle, comparison.lower(), failures);
             if (higher.isPresent() && lower.isPresent()
                     && higher.get().compareTo(lower.get()) <= 0) {
-                failures.add("%s does not project higher than %s.".formatted(
-                        name(bundle, comparison.higher()), name(bundle, comparison.lower())));
+                failures.add(AdviceRule.COMPARISONS.broken(
+                        "%s does not project higher than %s.".formatted(
+                        name(bundle, comparison.higher()), name(bundle, comparison.lower()))));
             }
         }
     }
 
     private static Optional<BigDecimal> projection(EvidenceBundle bundle, String playerId,
-            List<String> failures) {
+            List<CheckFailure> failures) {
         Optional<BundlePlayer> player = bundle.player(playerId);
         if (player.isEmpty()) {
-            failures.add("Player id %s is not in the evidence.".formatted(playerId));
+            failures.add(AdviceRule.COMPARISONS.broken(
+                    "Player id %s is not in the evidence.".formatted(playerId)));
             return Optional.empty();
         }
         if (player.get().projectedPoints().isEmpty()) {
-            failures.add("%s has no projection, so no projection comparison can name him."
-                    .formatted(player.get().fullName()));
+            failures.add(AdviceRule.COMPARISONS.broken(
+                    "%s has no projection, so no projection comparison can name him."
+                            .formatted(player.get().fullName())));
             return Optional.empty();
         }
         return player.get().projectedPoints().map(BigDecimal::new);
     }
 
     private static void checkMove(EvidenceBundle bundle, AdviceAnswer answer,
-            List<String> failures) {
+            List<CheckFailure> failures) {
         if (answer.move().isEmpty()) {
             if (!bundle.noChangeAllowed()) {
-                failures.add("The answer recommends no change, but the lineup must change: "
-                        + "choose one of the legal moves.");
+                failures.add(AdviceRule.MOVE.broken(
+                        "The answer recommends no change, but the lineup must change: "
+                                + "choose one of the legal moves."));
             }
             return;
         }
         LineupMove move = answer.move().get();
         if (!bundle.legalMoves().contains(move)) {
-            failures.add("The move \"%s\" is not legal. The legal moves are: %s.".formatted(
-                    move.describe(), bundle.legalMoves().isEmpty() ? "none"
-                            : bundle.legalMoves().stream().map(LineupMove::describe)
-                                    .collect(Collectors.joining("; "))));
+            failures.add(AdviceRule.MOVE.broken(
+                    "The move \"%s\" is not legal. The legal moves are: %s.".formatted(
+                            move.describe(), bundle.legalMoves().isEmpty() ? "none"
+                                    : bundle.legalMoves().stream().map(LineupMove::describe)
+                                            .collect(Collectors.joining("; ")))));
         }
     }
 
     private static void checkPlan(EvidenceBundle bundle, AdviceAnswer answer,
-            List<String> failures) {
+            List<CheckFailure> failures) {
         if (bundle.rosterPlans().isEmpty()) {
-            answer.plan().ifPresent(plan -> failures.add(
-                    "There are no roster plans to choose from; set \"plan\" to null."));
+            answer.plan().ifPresent(plan -> failures.add(AdviceRule.PLAN.broken(
+                    "There are no roster plans to choose from; set \"plan\" to null.")));
             return;
         }
         String ids = bundle.rosterPlans().stream()
@@ -627,17 +646,20 @@ public class AdviceCheck {
         bundle.rosterPlans().stream()
                 .map(RosterPlan::id)
                 .filter(id -> id.contains("-") && answer.message().contains(id))
-                .forEach(id -> failures.add(("The message writes the plan id \"%s\". Say the "
-                        + "plan in plain words instead.").formatted(id)));
+                .forEach(id -> failures.add(AdviceRule.PLAN.broken(
+                        ("The message writes the plan id \"%s\". Say the "
+                                + "plan in plain words instead.").formatted(id))));
         if (answer.plan().isEmpty()) {
-            failures.add("Choose one roster plan in \"plan\". The legal plans are: %s."
-                    .formatted(ids));
+            failures.add(AdviceRule.PLAN.broken(
+                    "Choose one roster plan in \"plan\". The legal plans are: %s."
+                            .formatted(ids)));
             return;
         }
         Optional<RosterPlan> plan = bundle.rosterPlan(answer.plan().get());
         if (plan.isEmpty()) {
-            failures.add("The plan \"%s\" is not legal. The legal plans are: %s."
-                    .formatted(answer.plan().get(), ids));
+            failures.add(AdviceRule.PLAN.broken(
+                    "The plan \"%s\" is not legal. The legal plans are: %s."
+                            .formatted(answer.plan().get(), ids)));
             return;
         }
         Stream.of(plan.get().drop(), plan.get().add())
@@ -646,9 +668,9 @@ public class AdviceCheck {
                         || bundle.player(playerId)
                                 .filter(player -> answer.message().contains(player.fullName()))
                                 .isEmpty())
-                .forEach(playerId -> failures.add(
+                .forEach(playerId -> failures.add(AdviceRule.FULL_NAMES.broken(
                         "The plan \"%s\" moves %s, so the message must name him by full name."
-                                .formatted(plan.get().id(), name(bundle, playerId))));
+                                .formatted(plan.get().id(), name(bundle, playerId)))));
         Set<String> involved = new HashSet<>();
         involved.add(bundle.players().getFirst().playerId());
         plan.get().drop().ifPresent(involved::add);
@@ -660,62 +682,68 @@ public class AdviceCheck {
         answer.players().stream()
                 .filter(playerId -> !involved.contains(playerId))
                 .filter(playerId -> bundle.player(playerId).isPresent())
-                .forEach(playerId -> failures.add(("The message names %s, but the advice "
+                .forEach(playerId -> failures.add(AdviceRule.PLAYERS.broken(
+                        ("The message names %s, but the advice "
                         + "recommends no lineup move or roster plan that involves him. Name "
-                        + "another player only when the advice moves him.")
-                        .formatted(name(bundle, playerId))));
+                                + "another player only when the advice moves him.")
+                                .formatted(name(bundle, playerId)))));
     }
 
     private static void checkConditions(EvidenceBundle bundle, AdviceAnswer answer,
-            List<String> failures) {
+            List<CheckFailure> failures) {
         answer.conditions().stream()
                 .filter(condition -> !bundle.unknowns().contains(condition))
-                .forEach(condition -> failures.add(
+                .forEach(condition -> failures.add(AdviceRule.CONDITIONS.broken(
                         "The condition %s is not one of the unknowns in the evidence."
-                                .formatted(condition)));
+                                .formatted(condition))));
         bundle.unknowns().stream()
                 .filter(unknown -> !answer.conditions().contains(unknown))
-                .forEach(unknown -> failures.add(("The advice depends on %s, which no source "
+                .forEach(unknown -> failures.add(AdviceRule.CONDITIONS.broken(
+                        ("The advice depends on %s, which no source "
                         + "supplied: say in the message what is missing and what would change "
-                        + "your call, and list %s in \"conditions\".").formatted(
+                                + "your call, and list %s in \"conditions\".").formatted(
                                 bundle.item(unknown).map(item -> item.facts().get("missing"))
-                                        .orElse(unknown), unknown)));
+                                                .orElse(unknown), unknown))));
     }
 
     private static void checkBudget(EvidenceBundle bundle, AdviceAnswer answer,
-            List<String> failures) {
+            List<CheckFailure> failures) {
         Matcher dollars = DOLLARS.matcher(answer.message());
         while (dollars.find()) {
             int amount = Integer.parseInt(dollars.group(1));
             if (bundle.budget().isEmpty()) {
-                failures.add("The message states $%d, but no budget is in the evidence."
-                        .formatted(amount));
+                failures.add(AdviceRule.BUDGET.broken(
+                        "The message states $%d, but no budget is in the evidence."
+                                .formatted(amount)));
             } else if (amount > bundle.budget().get()) {
-                failures.add("The message states $%d, more than the verified budget of $%d."
-                        .formatted(amount, bundle.budget().get()));
+                failures.add(AdviceRule.BUDGET.broken(
+                        "The message states $%d, more than the verified budget of $%d."
+                                .formatted(amount, bundle.budget().get())));
             }
         }
     }
 
     private static void checkVoice(EvidenceBundle bundle, AdviceAnswer answer,
-            List<String> failures) {
+            List<CheckFailure> failures) {
         String message = answer.message();
         if (LOCK.matcher(message).find()) {
-            failures.add("Never say \"lock\"; say when the game starts.");
+            failures.add(AdviceRule.VOICE.broken("Never say \"lock\"; say when the game starts."));
         }
         if (CONFIDENCE_LABEL.matcher(message).find()) {
-            failures.add("Never write a confidence label; name the specific uncertainty.");
+            failures.add(AdviceRule.VOICE.broken(
+                    "Never write a confidence label; name the specific uncertainty."));
         }
-        Citations.quoted(message, bundle).forEach(id -> failures.add(("The message writes out "
-                + "evidence id %s: cite evidence only in \"claims\", never in the text the "
-                + "user reads.").formatted(id)));
+        Citations.quoted(message, bundle).forEach(id -> failures.add(AdviceRule.VOICE.broken(
+                ("The message writes out "
+                        + "evidence id %s: cite evidence only in \"claims\", never in the text the "
+                        + "user reads.").formatted(id))));
         bundle.kickoffPhrase()
                 .filter(phrase -> !message.toLowerCase().contains(phrase.toLowerCase()))
-                .ifPresent(phrase -> failures.add(
-                        "The message must say \"%s\".".formatted(phrase)));
+                .ifPresent(phrase -> failures.add(AdviceRule.KICKOFF.broken(
+                        "The message must say \"%s\".".formatted(phrase))));
         if (message.length() > bundle.maxLength()) {
-            failures.add("The message is %d characters; the limit is %d."
-                    .formatted(message.length(), bundle.maxLength()));
+            failures.add(AdviceRule.LENGTH.broken("The message is %d characters; the limit is %d."
+                    .formatted(message.length(), bundle.maxLength())));
         }
     }
 

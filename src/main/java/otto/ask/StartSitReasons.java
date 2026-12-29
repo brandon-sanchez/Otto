@@ -21,6 +21,7 @@ import otto.advice.AdviceAnswer;
 import otto.advice.AdviceCheck;
 import otto.advice.AdviceForm;
 import otto.advice.AdvicePrompt;
+import otto.advice.AdviceRule;
 import otto.advice.AnswerDelivery;
 import otto.advice.BundlePlayer;
 import otto.advice.CheckedAdvice;
@@ -99,7 +100,9 @@ class StartSitReasons {
             AdviceCheck.Verdict<AdviceAnswer> verdict = check.check(bundle, reply);
             return verdict instanceof AdviceCheck.Verdict.Passed<AdviceAnswer> passed
                     ? AdviceCheck.Verdict.checked(passed.answer(),
-                            Stream.concat(misplacedLines(bundle, passed.answer().message()).stream(),
+                            Stream.concat(
+                                    AdviceRule.LAYOUT.broken(misplacedLines(bundle,
+                                            passed.answer().message())).stream(),
                                     AdviceCheck.misattributed(bundle, passed.answer()).stream())
                                     .toList())
                     : verdict;

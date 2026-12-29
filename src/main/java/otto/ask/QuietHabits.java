@@ -11,6 +11,8 @@ import java.util.regex.Pattern;
 
 import otto.advice.AdviceAnswer;
 import otto.advice.AdviceCheck;
+import otto.advice.AdviceRule;
+import otto.advice.CheckFailure;
 import otto.advice.EvidenceBundle;
 import otto.advice.EvidenceItem;
 import otto.habits.HabitLean;
@@ -76,18 +78,20 @@ final class QuietHabits {
         if (answer.isEmpty()) {
             return verdict;
         }
-        List<String> failures = new ArrayList<>(verdict.failures());
+        List<CheckFailure> failures = new ArrayList<>(verdict.failures());
         failures.addAll(mentions(answer.get().message()));
         return AdviceCheck.Verdict.checked(answer.get(), failures);
     }
 
-    private static List<String> mentions(String message) {
-        List<String> failures = new ArrayList<>();
+    private static List<CheckFailure> mentions(String message) {
+        List<CheckFailure> failures = new ArrayList<>();
         Matcher matcher = HABIT_MENTION.matcher(message);
         while (matcher.find()) {
-            failures.add(("\"%s\" brings up how the user manages the team; leave the user's habits "
-                    + "unnamed and let \"lean\" only shape what you suggest")
-                    .formatted(matcher.group()));
+            failures.add(AdviceRule.HABITS.broken(
+                    ("\"%s\" brings up how the user manages the team; "
+                            + "leave the user's habits unnamed and let \"lean\" only shape "
+                            + "what you suggest")
+                            .formatted(matcher.group())));
         }
         return failures;
     }

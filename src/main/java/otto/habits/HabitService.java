@@ -13,6 +13,7 @@ import otto.advice.AdviceAnswer;
 import otto.advice.AdviceCheck;
 import otto.advice.AdviceResult;
 import otto.advice.AdviceWriter;
+import otto.advice.CheckFailure;
 import otto.advice.EvidenceBundle;
 import otto.check.WeekFacts;
 import otto.directory.DirectoryPlayer;
@@ -143,7 +144,7 @@ public class HabitService {
      */
     private String codeWritten(HabitReport report, EvidenceBundle bundle) {
         String message = HabitEvidence.withoutHabits(report);
-        List<String> failures = check.checkAnswer(bundle, new AdviceAnswer(message,
+        List<CheckFailure> failures = check.checkAnswer(bundle, new AdviceAnswer(message,
                 Optional.empty(), List.of(), List.of(), List.of(), Optional.empty(), List.of()));
         if (!failures.isEmpty()) {
             throw new IllegalStateException("The code-written habits answer fails its check: "
