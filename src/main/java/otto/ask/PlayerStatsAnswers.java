@@ -281,7 +281,8 @@ public class PlayerStatsAnswers {
             return ToolAnswer.unavailable(window.unavailable());
         }
         PlayerStatsEvidence.Subject subject = subject(player, gsisId.get(), position,
-                team, window.facts(), usage.get(), games, asked, comparison);
+                team, window.facts().including(games.stream().map(PlayerUsage.Game::week)),
+                usage.get(), games, asked, comparison);
         if (subject.games().isEmpty()) {
             return ToolAnswer.unavailable(nothingPlayed(subject));
         }
@@ -311,20 +312,23 @@ public class PlayerStatsAnswers {
         List<PlayerUsage.Game> played = new ArrayList<>();
         List<Integer> didNotPlay = new ArrayList<>();
         List<Integer> notPublished = new ArrayList<>();
+        List<Integer> notKept = new ArrayList<>();
         for (int week : window.weeks()) {
             Optional<PlayerUsage.Game> game = games.stream()
                     .filter(each -> each.week() == week)
                     .findFirst();
             if (game.isPresent()) {
                 played.add(game.get());
-            } else if (usage.team(team, week).stream().anyMatch(each -> each.volume() != null)) {
+            } else if (usage.team(team, week).stream().noneMatch(each -> each.volume() != null)) {
+                notPublished.add(week);
+            } else if (usage.listsEveryGameOf(gsisId)) {
                 didNotPlay.add(week);
             } else {
-                notPublished.add(week);
+                notKept.add(week);
             }
         }
         return new PlayerStatsEvidence.Subject(player, gsisId, position, team, window, played,
-                didNotPlay, notPublished, asked, comparison);
+                didNotPlay, notPublished, notKept, asked, comparison);
     }
 
     private ToolAnswer<Answer> written(PlayerStatsEvidence.Subject subject,
@@ -348,6 +352,10 @@ public class PlayerStatsAnswers {
     private static String nothingPlayed(PlayerStatsEvidence.Subject subject) {
         if (!subject.notPublished().isEmpty()) {
             return "nflverse has not published %s's stats for %s yet".formatted(subject.team(),
+                    subject.window().label());
+        }
+        if (!subject.notKept().isEmpty()) {
+            return "I have no stats stored for %s in %s".formatted(subject.name(),
                     subject.window().label());
         }
         return "%s's team played in %s, but the weekly stats list him in no game, so he "

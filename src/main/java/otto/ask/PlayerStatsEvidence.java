@@ -74,17 +74,21 @@ final class PlayerStatsEvidence {
      *        stats list him nowhere
      * @param notPublished the span's weeks nflverse has not published his
      *        team's stats for yet
+     * @param notKept the span's weeks Otto can't tell whether he played in,
+     *        as {@link PlayerUsage#listsEveryGameOf} explains
      * @param asked what the user asked about, in his words, or null
      * @param rankPositions the comparison group used for usage ranks
      */
     record Subject(DirectoryPlayer player, String gsisId, Position position, String team,
             StatsSpan.Window window, List<PlayerUsage.Game> games, List<Integer> didNotPlay,
-            List<Integer> notPublished, String asked, Set<Position> rankPositions) {
+            List<Integer> notPublished, List<Integer> notKept, String asked,
+            Set<Position> rankPositions) {
 
         Subject {
             games = List.copyOf(games);
             didNotPlay = List.copyOf(didNotPlay);
             notPublished = List.copyOf(notPublished);
+            notKept = List.copyOf(notKept);
             rankPositions = Set.copyOf(rankPositions);
         }
 
@@ -145,6 +149,10 @@ final class PlayerStatsEvidence {
         if (!subject.notPublished().isEmpty()) {
             facts.put("notPublishedYet", "nflverse has not published %s's stats for %s yet"
                     .formatted(subject.team(), weeks(subject.notPublished())));
+        }
+        if (!subject.notKept().isEmpty()) {
+            facts.put("noStatsStored", "Otto has no stats of his for %s, which doesn't mean he "
+                    .formatted(weeks(subject.notKept())) + "sat out");
         }
         return item("span", subject, "the games these stats cover", now, facts);
     }

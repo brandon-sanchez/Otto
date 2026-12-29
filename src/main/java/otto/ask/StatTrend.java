@@ -54,7 +54,9 @@ final class StatTrend {
                 .collect(Collectors.toMap(PlayerUsage.Game::week, Function.identity()));
         String weeks = byWeek(subject, usage, schedule, week -> played.containsKey(week)
                 ? share(stat, played.get(week))
-                : subject.didNotPlay().contains(week) ? "didn't play" : "not published yet");
+                : subject.didNotPlay().contains(week) ? "didn't play"
+                : subject.notPublished().contains(week) ? "not published yet"
+                : "no stats stored");
         return message(subject, stat.label, usage, weeks,
                 direction(trend(stat), subject, usage));
     }

@@ -471,7 +471,7 @@ class NflverseFreshnessScenarioTest extends WireSeamTest {
 
         nflverse.verify(2, getRequestedFor(urlEqualTo(NflverseStubs.STATS_2026_PATH)));
         assertThat(correctedStatsUnits()).isEmpty();
-        assertThat(store.weeklyStats().orElseThrow().coverage().contentVersion()).isEqualTo(2);
+        assertThat(store.weeklyStats().orElseThrow().coverage().contentVersion()).isEqualTo(3);
         assertThat(statsUnit(2, "SF").fingerprint()).isNotZero();
         assertThat(statsUnit(2, "SF").firstSeenAt()).isEqualTo(FIRST_RELEASE);
 

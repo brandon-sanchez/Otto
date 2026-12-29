@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class StatTrendScenarioTest extends WireSeamTest {
 
     private static final String SNAPS = "nflverse/snap-counts-likely.csv";
+    private static final String STATS = "nflverse/stats-player-week-likely.csv";
 
     @Autowired
     private CheckRunner checkRunner;
@@ -56,8 +57,16 @@ class StatTrendScenarioTest extends WireSeamTest {
     }
 
     private void snapCounts(String csv) {
-        nflverse.stubFor(get(urlEqualTo(NflverseStubs.SNAPS_2026_PATH))
-                .willReturn(aResponse().withBody(csv)));
+        stub(NflverseStubs.SNAPS_2026_PATH, csv);
+    }
+
+    private static void stub(String path, String csv) {
+        nflverse.stubFor(get(urlEqualTo(path)).willReturn(aResponse().withBody(csv)));
+    }
+
+    private static void dropLines(String path, String fixture, String containing) {
+        stub(path, String.join("\n", Fixtures.read(fixture).lines()
+                .filter(line -> !line.contains(containing)).toList()));
     }
 
     private void ask(String arguments) {
@@ -141,6 +150,48 @@ class StatTrendScenarioTest extends WireSeamTest {
 
                 His role is holding steady: 20% in weeks 4 to 5, about the same as 16% in weeks 1 to 2.
                 """);
+    }
+
+    @Test
+    void aPlayerNflverseListsAtAnotherPositionKeepsHisTargets() {
+        stub(NflverseStubs.PLAYERS_PATH, Fixtures.read("nflverse/players-likely.csv")
+                .replace("LikeIs00,,,,,1998-01-01,TE,TE", "LikeIs00,,,,,1998-01-01,DB,CB"));
+        stub(NflverseStubs.STATS_2026_PATH, Fixtures.read(STATS)
+                .replace("Isaiah Likely,TE,TE", "Isaiah Likely,CB,DB")
+                .replace("CB,DB,2026,4,REG,BAL,PIT,0,0,0,0,0,0,0,0,0,0,4,6,40",
+                        "CB,DB,2026,4,REG,BAL,PIT,0,0,0,0,0,0,0,0,0,0,0,0,0"));
+        dropLines(NflverseStubs.SNAPS_2026_PATH, SNAPS, "REG,4,Isaiah Likely");
+        dropLines(NflverseStubs.PBP_2026_PATH, "nflverse/play-by-play-likely.csv",
+                "2026_04_PIT_BAL");
+        dropLines(NflverseStubs.EXPECTED_POINTS_2026_PATH, "nflverse/ep-weekly-likely.csv",
+                "2026_04_PIT_BAL");
+
+        ask("{\"player\":\"Isaiah Likely\",\"trend\":\"target_share\"}");
+
+        theUserReads("""
+                <b>Isaiah Likely's target share, 2026</b>
+                Week 1: 14% (4 of 28)
+                Week 2: 17% (5 of 30)
+                Week 3: bye
+                Week 4: no stats stored
+                Week 5: 23% (7 of 31)
+
+                His role is holding steady: 23% in week 5, about the same as 16% in weeks 1 to 2.
+                """);
+    }
+
+    @Test
+    void aGamePlayedForHisOldTeamInHisNewTeamsByeWeekIsListed() {
+        String stats = Fixtures.read(STATS);
+        String week2 = stats.lines().filter(line -> line.contains("Isaiah Likely,TE,TE,2026,2,"))
+                .findFirst().orElseThrow();
+        stub(NflverseStubs.STATS_2026_PATH, stats.stripTrailing() + "\n"
+                + week2.replace(",2026,2,REG,BAL,CIN,", ",2026,3,REG,DEN,LAC,") + "\n");
+
+        ask("{\"player\":\"Isaiah Likely\",\"trend\":\"target_share\"}");
+
+        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
+                .withRequestBody(containing("Week 3: 100% (5 of 5)")));
     }
 
     @Test

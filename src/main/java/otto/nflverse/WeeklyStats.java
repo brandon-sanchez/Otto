@@ -8,9 +8,9 @@ import java.util.Set;
 /**
  * The stored, trimmed nflverse weekly player stats: one row per player
  * per regular-season game, for the four positions the Player Directory
- * keeps. Stat names are translated to the league's own scoring keys at
- * download time, so everything downstream prices a played week the same
- * way it prices a projected one.
+ * keeps and for anyone else with a target or a carry. Stat names are
+ * translated to the league's own scoring keys at download time, so everything
+ * downstream prices a played week the same way it prices a projected one.
  *
  * @param season the season these rows cover
  * @param priorSeasonFinal true when the current season has no played

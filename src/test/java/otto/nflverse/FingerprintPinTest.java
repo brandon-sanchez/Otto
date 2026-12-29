@@ -30,7 +30,7 @@ class FingerprintPinTest {
 
     @Test
     void weeklyStatsContent() {
-        pin(Feeds.WEEKLY_STATS, 2, -8389613619742044895L,
+        pin(Feeds.WEEKLY_STATS, 3, -8389613619742044895L,
                 new WeeklyStats.StatLine("00-0041021", "Running Back SF", "RB", "SF", "LAR", 1,
                         new WeeklyStats.Usage(31, 26, 0.22, 0.5, 0.04, 0.36, 1.2, null),
                         Map.of("rush_att", 13.0, "rush_yd", 53.0)));

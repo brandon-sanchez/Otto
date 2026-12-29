@@ -103,7 +103,8 @@ final class WeeklyStatsFeed implements FeedSpec<WeeklyStats.StatLine, WeeklyStat
             teamTotals.merge(new TeamGame(team, week),
                     new TeamTotals(row.integer(TARGETS), row.integer(CARRIES)), TeamTotals::plus);
             String position = row.text("position");
-            if (!KEPT_POSITIONS.contains(position) || row.text("player_id").isBlank()) {
+            boolean used = row.integer(TARGETS) + row.integer(CARRIES) > 0;
+            if (!(used || KEPT_POSITIONS.contains(position)) || row.text("player_id").isBlank()) {
                 return;
             }
             kept.add(new AwaitingTeamTotals(row.text("player_id"), row.text("player_display_name"), position,
@@ -162,7 +163,7 @@ final class WeeklyStatsFeed implements FeedSpec<WeeklyStats.StatLine, WeeklyStat
 
     @Override
     public int contentVersion() {
-        return 2;
+        return 3;
     }
 
     /**
