@@ -53,10 +53,11 @@ public final class PlayerUsage {
      * @param opportunities null when the play-by-play does not hold his game
      * @param expected null when ffopportunity does not hold his team's week
      * @param passing null when the play-by-play does not hold his game's EPA
+     * @param bigPlays null when the play-by-play does not hold his game's detail
      */
     public record Game(String gsisId, String player, String position, String team, int week,
             Snaps snaps, Volume volume, Receiving receiving, Opportunities opportunities,
-            Expected expected, Passing passing) {
+            Expected expected, Passing passing, BigPlays bigPlays) {
     }
 
     /**
@@ -137,6 +138,7 @@ public final class PlayerUsage {
         store.snapCounts().filter(feed -> feed.season().equals(season)).ifPresent(builder::snaps);
         store.playByPlay().filter(feed -> feed.season().equals(season)).ifPresent(pbp -> {
             builder.passing(pbp);
+            builder.playDetail(pbp);
             builder.opportunities(pbp,
                     store.ftnCharting().filter(ftn -> ftn.season().equals(season)));
         });
@@ -278,6 +280,25 @@ public final class PlayerUsage {
             games.forEach((key, game) -> {
                 if (held.contains(new TeamWeek(game.team, key.week()))) {
                     game.passing = passers.getOrDefault(key, Passing.NONE);
+                }
+            });
+        }
+
+        void playDetail(PlayByPlay pbp) {
+            Set<TeamWeek> held = new HashSet<>();
+            Map<Key, BigPlays> bigPlays = new HashMap<>();
+            for (PlayByPlay.Opportunity play : pbp.rows()) {
+                if (play.down() == null) {
+                    continue;
+                }
+                Key key = new Key(play.gsisId(), play.week());
+                held.add(new TeamWeek(play.team(), play.week()));
+                pending(play.gsisId(), play.week(), play.team());
+                bigPlays.merge(key, BigPlays.of(play), BigPlays::plus);
+            }
+            games.forEach((key, game) -> {
+                if (held.contains(new TeamWeek(game.team, key.week()))) {
+                    game.bigPlays = bigPlays.getOrDefault(key, BigPlays.NONE);
                 }
             });
         }
@@ -425,6 +446,7 @@ public final class PlayerUsage {
         private Opportunities opportunities;
         private Expected expected;
         private Passing passing;
+        private BigPlays bigPlays;
 
         Pending(String gsisId, int week, String team) {
             this.gsisId = gsisId;
@@ -434,7 +456,7 @@ public final class PlayerUsage {
 
         Game toGame() {
             return new Game(gsisId, player, position, team, week, snaps, volume, receiving,
-                    opportunities, expected, passing);
+                    opportunities, expected, passing, bigPlays);
         }
     }
 }

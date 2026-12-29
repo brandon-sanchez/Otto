@@ -292,7 +292,8 @@ class PlayerStatsScenarioTest extends WireSeamTest {
         theUserReadsOnly("Isaiah Likely's season ranks among TEs (weeks 1–5)\n"
                 + "🟡 Snap share: <b>2nd</b> of 3 (66%)\n"
                 + "🟡 Target share: <b>2nd</b> of 3 (18%)\n"
-                + "🟡 Targets per game: <b>2nd</b> of 3 (5.5)");
+                + "🟡 Targets per game: <b>2nd</b> of 3 (5.5)\n"
+                + "🟢 Average depth of target: <b>1st</b> of 1 (8.7, on 22 targets)");
     }
 
     @Test
@@ -389,5 +390,17 @@ class PlayerStatsScenarioTest extends WireSeamTest {
 
         theEvidenceHolds(fact("epaPerDropback", "0.35"), fact("dropbacks", "17"),
                 "his 28 dropbacks are under the 70 a rank needs");
+    }
+
+    @Test
+    void howDeepHeIsTargetedAndHisLongGainsAreAnswered() {
+        OutboundStubs.llmCallsToolThenPhrases(llm, TOOL,
+                "{\"player\":\"Isaiah Likely\",\"asked\":\"aDOT\"}", NARRATION);
+        OutboundStubs.llmAdvises(llm, answer("Isaiah Likely."));
+
+        ask("what's Likely's aDOT this season?");
+
+        theEvidenceHolds(fact("averageDepthOfTarget", "8.7"), fact("explosivePlays", "4 in 4 games"),
+                fact("explosivePlaysPerGame", "1.00"), fact("catchesOf20OrMoreYards", "4"));
     }
 }

@@ -313,3 +313,8 @@ until a fifth week is played, because until then they are the season.
   rates. Below that his figures are given without a rank. A pass
   catcher's evidence gives the same EPA for the quarterback with the most
   dropbacks in his team's latest game.
+- **Big plays.** Average depth of target is the mean air yards of a
+  player's targets, caught or not. He is ranked once he averages two
+  targets a week, so a single deep shot cannot lead the list. An
+  explosive play is a catch of 20 or more yards or a run of 10 or more.
+  Runs of 20 or more are also counted on their own.

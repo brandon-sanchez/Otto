@@ -23,6 +23,7 @@ import otto.matchup.PlayerStat;
 import otto.matchup.Position;
 import otto.matchup.RankWords;
 import otto.matchup.Ranking;
+import otto.nflverse.BigPlays;
 import otto.nflverse.FeedId;
 import otto.nflverse.NextGenColumn;
 import otto.nflverse.NextGenStats;
@@ -55,7 +56,8 @@ final class PlayerStatsEvidence {
 
     private static final String WHAT_OTTO_READS = "snaps and snap share, targets and target "
             + "share, carries and carry share, air yards, air-yards share and WOPR from "
-            + "nflverse; red-zone and end-zone looks from the play-by-play; first-read targets "
+            + "nflverse; red-zone and end-zone looks, average depth of target and plays "
+            + "of 10 and 20 or more yards from the play-by-play; first-read targets "
             + "from FTN charting; for quarterbacks, EPA per dropback and completion percentage "
             + "over expected; expected fantasy points from ffopportunity; Next Gen Stats "
             + "tracking figures; and, for running backs, PFR's yards before and after contact "
@@ -118,6 +120,7 @@ final class PlayerStatsEvidence {
         items.add(volume(subject, totals, now));
         items.add(airYards(subject, totals, now));
         items.add(looks(subject, totals, now));
+        items.add(bigPlays(subject, totals, now));
         items.add(expected(subject, totals, leaguePoints.isEmpty(), now));
         items.addAll(nextGen(subject, sources, season, now));
         if (subject.position() == Position.QB) {
@@ -212,6 +215,11 @@ final class PlayerStatsEvidence {
         facts.put("airYards", looks.value() == null
                 ? unknown("the play-by-play", subject, looks)
                 : String.valueOf(looks.value().airYards()));
+        UsageTotals.Part<BigPlays> bigPlays = totals.bigPlays();
+        facts.put("averageDepthOfTarget", bigPlays.value() == null
+                ? unknown("the play-by-play", subject, bigPlays)
+                : decimalOr(bigPlays.value().averageDepthOfTarget(), 1,
+                        "no target of his has a distance in " + subject.window().label()));
         String averaged = single(subject) ? "" : "average of his weekly ";
         facts.put(single(subject) ? "airYardsShare" : "averageAirYardsShare",
                 percentOr(totals.airYardsShare().value(), "nflverse's weekly stats give no "
@@ -251,6 +259,30 @@ final class PlayerStatsEvidence {
                 + "target is thrown at least as far as the goal line; a first-read target is "
                 + "one FTN charted as the quarterback's first read");
         return item("looks", subject, "where his work comes", now, facts);
+    }
+
+    private static EvidenceItem bigPlays(Subject subject, UsageTotals totals, Instant now) {
+        Map<String, String> facts = new LinkedHashMap<>();
+        UsageTotals.Part<BigPlays> part = totals.bigPlays();
+        if (part.value() == null) {
+            facts.put("explosivePlays", unknown("the play-by-play", subject, part));
+        } else {
+            BigPlays plays = part.value();
+            int games = part.counted().size();
+            facts.put("explosivePlays", "%d in %s".formatted(plays.explosivePlays(),
+                    RankWords.count(games, "games")));
+            facts.put("explosivePlaysPerGame",
+                    decimal((double) plays.explosivePlays() / games, 2));
+            facts.put("catchesOf20OrMoreYards", String.valueOf(plays.longReceptions()));
+            if (runs(subject) || plays.explosiveRuns() > 0) {
+                facts.put("runsOf10OrMoreYards", String.valueOf(plays.explosiveRuns()));
+                facts.put("runsOf20OrMoreYards", String.valueOf(plays.longRuns()));
+            }
+            missingWeeks(facts, part);
+        }
+        facts.put("meaning", "an explosive play is a catch of 20 or more yards or a run of 10 "
+                + "or more");
+        return item("big-plays", subject, "his long gains", now, facts);
     }
 
     private static EvidenceItem expected(Subject subject, UsageTotals totals, boolean withFullPprPoints,
@@ -413,10 +445,12 @@ final class PlayerStatsEvidence {
                         PlayerStat.SNAP_SHARE)
                 : List.of(PlayerStat.SNAP_SHARE));
         stats.addAll(subject.position().playerStats());
-        if (subject.position() == Position.QB) {
-            stats.addAll(List.of(PlayerStat.EPA_PER_DROPBACK,
-                    PlayerStat.COMPLETION_OVER_EXPECTED));
-        }
+        stats.addAll(switch (subject.position()) {
+            case QB -> List.of(PlayerStat.EPA_PER_DROPBACK, PlayerStat.COMPLETION_OVER_EXPECTED);
+            case RB -> List.of(PlayerStat.EXPLOSIVE_PLAYS_PER_GAME);
+            case WR, TE -> List.of(PlayerStat.AVERAGE_DEPTH_OF_TARGET,
+                    PlayerStat.EXPLOSIVE_PLAYS_PER_GAME);
+        });
         return stats.stream()
                 .flatMap(stat -> sources.rankings().players(stat, subject.rankPositions())
                         .map(ranking -> rankItem(subject, ranking, now)).stream())

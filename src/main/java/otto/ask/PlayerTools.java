@@ -71,7 +71,8 @@ public class PlayerTools {
             last few games or the season so far: snaps and snap share,
             targets and target share, carries and carry share, air yards,
             air-yards share and WOPR, red-zone, end-zone and first-read
-            targets, expected fantasy points against actual, his Next Gen
+            targets, average depth of target (aDOT), explosive plays,
+            expected fantasy points against actual, his Next Gen
             Stats, a quarterback's EPA per dropback and completion percentage
             over expected and, for a running back, PFR's contact figures, his
             fantasy points in the user's league scoring with his rank at
@@ -230,8 +231,11 @@ public class PlayerTools {
                     The stat, such as air_yards, targets, target_share,
                     receiving_yards, yards_per_carry,
                     yards_before_contact, red_zone_targets,
-                    first_read_targets, epa_per_dropback or
-                    completion_over_expected.""")
+                    first_read_targets, epa_per_dropback,
+                    completion_over_expected, average_depth_of_target
+                    for aDOT, explosive_plays_per_game, long_receptions
+                    for catches of 20+ yards, or explosive_runs and
+                    long_runs for runs of 10+ and 20+ yards.""")
             String stat,
             @ToolParam(required = false, description = """
                     QB, RB, WR or TE, or all for every position. Leave

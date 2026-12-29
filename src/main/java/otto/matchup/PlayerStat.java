@@ -53,6 +53,24 @@ public enum PlayerStat implements RankedStat {
     COMPLETION_OVER_EXPECTED("completion % over expected", Figure.AVERAGE, "throws", true,
             List.of(FeedId.PLAY_BY_PLAY)),
 
+    /** The mean air yards of his targets, caught or not: how far downfield he is thrown to. */
+    AVERAGE_DEPTH_OF_TARGET("average depth of target", Figure.AVERAGE, "targets", true,
+            List.of(FeedId.PLAY_BY_PLAY)),
+
+    /** His catches of 20 or more yards and runs of 10 or more, per game he played. */
+    EXPLOSIVE_PLAYS_PER_GAME("explosive plays per game", Figure.RATING, "games", false,
+            List.of(FeedId.PLAY_BY_PLAY)),
+
+    /** His catches of 20 or more yards. */
+    LONG_RECEPTIONS("20+ yard receptions", Figure.TOTAL, "games", false,
+            List.of(FeedId.PLAY_BY_PLAY)),
+
+    /** His runs of 10 or more yards. */
+    EXPLOSIVE_RUNS("10+ yard runs", Figure.TOTAL, "games", false, List.of(FeedId.PLAY_BY_PLAY)),
+
+    /** His runs of 20 or more yards, which are also in {@link #EXPLOSIVE_RUNS}. */
+    LONG_RUNS("20+ yard runs", Figure.TOTAL, "games", false, List.of(FeedId.PLAY_BY_PLAY)),
+
     /** His targets, from the weekly stats. */
     TARGETS("targets", Figure.TOTAL, "games", false, List.of(FeedId.WEEKLY_STATS)),
 
@@ -149,6 +167,8 @@ public enum PlayerStat implements RankedStat {
     /** The NFL's own qualifying mark for passing rates, 14 attempts per team game. */
     private static final int QUALIFYING_THROWS_PER_WEEK = 14;
 
+    private static final int QUALIFYING_TARGETS_PER_WEEK = 2;
+
     private final String label;
     private final Figure figure;
     private final String sampleUnit;
@@ -182,14 +202,15 @@ public enum PlayerStat implements RankedStat {
 
     /**
      * Returns 14 a week for a quarterback's EPA and completions over
-     * expected, and 0 for every other stat: a player with any measured
-     * value is ranked.
+     * expected, 2 a week for average depth of target, and 0 for every
+     * other stat: a player with any measured value is ranked.
      */
     @Override
     public int minimumSample(int weeks) {
         return switch (this) {
             case EPA_PER_DROPBACK, COMPLETION_OVER_EXPECTED ->
                     QUALIFYING_THROWS_PER_WEEK * weeks;
+            case AVERAGE_DEPTH_OF_TARGET -> QUALIFYING_TARGETS_PER_WEEK * weeks;
             default -> 0;
         };
     }

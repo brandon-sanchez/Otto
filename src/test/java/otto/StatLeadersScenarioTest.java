@@ -135,4 +135,19 @@ class StatLeadersScenarioTest extends WireSeamTest {
                 .isEqualTo("Cooper Rush is not ranked: 46 dropbacks is under the 56 dropbacks "
                         + "the ranking needs.");
     }
+
+    @Test
+    void explosivePlayLeadersAreCountedFromThePlayByPlay() {
+        SleeperStubs.healthyInSeason(sleeper);
+        NflverseStubs.isaiahLikelysSeason(nflverse);
+        feeds.updateIfDue();
+
+        assertThat(ranks.leaders("long_receptions", "all", 5, null, null).facts().message())
+                .contains("Isaiah Likely").contains("<b>4</b> 20+ yard receptions in 4 games");
+        assertThat(ranks.leaders("explosive_runs", "RB", 5, null, null).facts().message())
+                .contains("Derrick Henry").contains("<b>3</b> 10+ yard runs in 4 games");
+        assertThat(ranks.leaders("average_depth_of_target", "TE", 5, null, null).facts().message())
+                .contains("Isaiah Likely")
+                .contains("<b>8.7</b> average depth of target on 22 targets");
+    }
 }
