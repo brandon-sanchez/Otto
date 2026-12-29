@@ -21,7 +21,7 @@ final class MatchupFactProvider implements FactProvider {
 
     static final String UNMATCHED = "Otto can't match him to nflverse's player ids";
 
-    private static final String NO_TEAM = "he has no NFL team";
+    static final String NO_TEAM = "he has no NFL team";
 
     @Override
     public List<PlayerFact> about(Subject subject) {

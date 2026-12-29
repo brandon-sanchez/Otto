@@ -27,7 +27,8 @@ import otto.nflverse.Schedule;
 
 /**
  * Turns the stored matchup sources into evidence items the model may
- * quote: a player's opponent this week from the stored schedule, how
+ * quote: a player's opponent this week from the stored schedule, the
+ * betting line on that game, how
  * that defense ranks against his position, which of its starters
  * cannot play, how it covered last season, how the player himself
  * ranks, his targets when his team is blitzed, a runner's yards after
@@ -89,6 +90,8 @@ public class MatchupFacts {
     public enum Topic {
         /** Who his team plays this week. */
         OPPONENT,
+        /** What betting markets expect his team to score, until the game starts. */
+        BETTING_LINE,
         /** How that defense ranks against his position. */
         DEFENSE_RANKS,
         /** Which of that defense's starters are out or doubtful. */
@@ -189,13 +192,31 @@ public class MatchupFacts {
          * bye, or when the week or the schedule is not known.
          */
         public Optional<String> opponent(String team) {
-            return game(team).map(found -> team.equals(found.home()) ? found.away()
-                    : found.home());
+            return game(team).map(found -> found.opponent(team));
+        }
+
+        /**
+         * Returns the betting line on his team's game in the advice week, as
+         * an item for a player of any position. Empty when no line is posted
+         * or the game has started, because a played game's line is history.
+         */
+        public Optional<EvidenceItem> bettingLine(String playerId, String team) {
+            return Optional.ofNullable(team).flatMap(this::game)
+                    .filter(game -> !game.started(now))
+                    .map(game -> BettingLine.facts(game, team))
+                    .filter(facts -> !facts.isEmpty())
+                    .map(facts -> new EvidenceItem(PREFIX + "betting-line-" + playerId,
+                            "nflverse:schedules",
+                            Optional.of(schedule().orElseThrow().assetUpdatedAt()), now,
+                            "what betting markets expect from his team's game this week; more "
+                                    + "implied points means more scoring chances", facts));
         }
 
         private MatchupFact factOn(Topic topic) {
             return switch (topic) {
                 case OPPONENT -> this::opponentItem;
+                case BETTING_LINE -> MatchupFact.single(each -> bettingLine(each.playerId(),
+                        each.team().orElse(null)));
                 case DEFENSE_RANKS -> each -> defenseRanks(each, List.of(DefenseStat.values()));
                 case DEFENSIVE_STARTERS -> MatchupFact.single(this::defensiveStarters);
                 case LAST_SEASON_COVERAGE -> MatchupFact.single(this::lastSeasonCoverage);
@@ -242,8 +263,11 @@ public class MatchupFacts {
                     Optional.ofNullable(team).flatMap(this::opponent)));
         }
 
-        /** Returns the team's game in the advice week; empty without a week or schedule. */
-        private Optional<Schedule.Game> game(String team) {
+        /**
+         * Returns the team's game in the advice week; empty on a bye or without
+         * a week or schedule.
+         */
+        public Optional<Schedule.Game> game(String team) {
             if (week.isEmpty() || schedule().isEmpty()) {
                 return Optional.empty();
             }

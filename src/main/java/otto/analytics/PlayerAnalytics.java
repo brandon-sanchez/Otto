@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,12 +44,14 @@ public class PlayerAnalytics {
     private final MatchupSourcesFactory sources;
     private final MatchupFacts matchups;
     private final List<FactProvider> providers;
+    private final GameFactProvider game;
 
     PlayerAnalytics(MatchupSourcesFactory sources, MatchupFacts matchups,
-            List<FactProvider> providers) {
+            List<FactProvider> providers, GameFactProvider game) {
         this.sources = sources;
         this.matchups = matchups;
         this.providers = List.copyOf(providers);
+        this.game = game;
     }
 
     /**
@@ -79,9 +82,9 @@ public class PlayerAnalytics {
         }
 
         /**
-         * Returns everything Otto holds about one player. A kicker, a
-         * defense or a player with no position has every kind of fact
-         * unknown.
+         * Returns everything Otto holds about one player. A kicker, a defense
+         * or a player with no position gets only his team's game; every other
+         * kind of fact is unknown.
          *
          * @param playerId the Sleeper player id
          * @param name his full name, as the advice writes it
@@ -96,8 +99,10 @@ public class PlayerAnalytics {
                             .flatMap(provider -> provider.about(subject).stream())
                             .filter(PlayerAnalytics::mayReachAModel)
                             .toList())
-                    .orElseGet(() -> nothingKept(position == null ? "Otto doesn't know his position"
-                            : "Otto keeps analytics only for QB, RB, WR and TE"));
+                    .orElseGet(() -> Stream.concat(
+                            nothingKept(position == null ? "Otto doesn't know his position"
+                                    : "Otto keeps analytics only for QB, RB, WR and TE"),
+                            game.about(playerId, team, matchup, now).stream()).toList());
             return new PlayerFacts(playerId, name, facts, now);
         }
 
@@ -180,9 +185,9 @@ public class PlayerAnalytics {
                 .noneMatch(item.source()::contains);
     }
 
-    private static List<PlayerFact> nothingKept(String reason) {
+    private static Stream<PlayerFact> nothingKept(String reason) {
         return Arrays.stream(PlayerFact.Kind.values())
-                .<PlayerFact>map(kind -> new PlayerFact.Unknown(kind, reason))
-                .toList();
+                .filter(kind -> kind != PlayerFact.Kind.GAME)
+                .map(kind -> new PlayerFact.Unknown(kind, reason));
     }
 }

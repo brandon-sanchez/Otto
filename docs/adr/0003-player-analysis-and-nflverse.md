@@ -138,6 +138,20 @@ feed that waits on results, a week that has not yet started for a feed
 published before kickoff, and a depth-chart week whose charts have
 since been replaced by newer ones.
 
+## Betting lines come from the schedule
+
+The schedule file carries a spread and a point total for each game.
+`spread_line` is positive when the home team is favored. The nflverse
+data dictionary says so, and the moneylines agree in 5,287 of the 5,317
+regular-season games that have both. A team's implied total is half the
+game total, plus half the points it is favored by.
+
+A line counts as evidence only until kickoff. After that it is history,
+and the fact is unknown with that reason. A line that moves is not a
+schedule correction, so it is left out of the feed's fingerprint. The
+line columns are optional, because the schedule must still load if
+nflverse drops them.
+
 ## nflverse rows arrive in Sleeper's stat vocabulary
 
 Stat columns are translated to Sleeper's stat keys (`rushing_yards` to

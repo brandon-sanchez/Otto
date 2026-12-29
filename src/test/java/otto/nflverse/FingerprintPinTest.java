@@ -23,9 +23,9 @@ class FingerprintPinTest {
 
     @Test
     void scheduleContent() {
-        pin(Feeds.SCHEDULE, 1, 6398640526969526180L,
+        pin(Feeds.SCHEDULE, 2, 6398640526969526180L,
                 new Schedule.Game("2026_01_SF_LA", "2026", 1, KICKOFF, "LAR", "SF", true,
-                        null, null, null, null));
+                        null, null, null, null, new Schedule.Line(3.5, 47.5)));
     }
 
     @Test

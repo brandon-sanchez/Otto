@@ -83,6 +83,18 @@ public final class TeamNames {
         return Optional.ofNullable(CODES_BY_NAME.get(key(NflTeams.normalize(key))));
     }
 
+    /**
+     * Returns a team's nickname from its Sleeper code, such as "Lions", or an
+     * unknown code as is.
+     */
+    public static String nickname(String code) {
+        return TEAMS.stream()
+                .filter(team -> team.code().equals(code))
+                .map(Team::nickname)
+                .findFirst()
+                .orElse(code);
+    }
+
     private static Map<String, String> codesByName() {
         Map<String, Integer> cityUses = new HashMap<>();
         TEAMS.forEach(team -> cityUses.merge(key(team.city()), 1, Integer::sum));
