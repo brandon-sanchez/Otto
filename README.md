@@ -192,6 +192,7 @@ When Otto follows more than one league, every message about one league starts wi
 
 - `/leagues` lists the leagues Otto follows.
 - "Leave out the office league" stops alerts and answers for one league. "Bring back the office league" undoes it.
+- "Not helpful" under an answer marks it as one Otto should do better on.
 - `/savechats` says whether Otto saves your chats. It keeps them for 30 days to learn which answers need work. `/savechats off` stops it.
 - `/deleteaccount` deletes your saved advice history and chats, after you confirm.
 

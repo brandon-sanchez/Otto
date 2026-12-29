@@ -138,11 +138,18 @@ public class OttoStack extends Stack {
 
     /**
      * The prefix the text of each chat answer is stored under in the
-     * traces bucket, and how many days it is kept. The app spells both
-     * too, in {@code TraceKind}.
+     * traces bucket. The app spells it too, in {@code TraceKind}.
      */
     private static final String CHAT_TEXT_PREFIX = "chat-text/";
+
+    /** Mirrors the days in {@code TraceKind}. */
     private static final int CHAT_TEXT_DAYS = 30;
+
+    /**
+     * The prefix the answers marked as not helpful are stored under in
+     * the traces bucket. The app spells it too, in {@code TraceKind}.
+     */
+    private static final String UNHELPFUL_PREFIX = "unhelpful/";
 
     private static final int DAYS_PER_SEASON = 365;
 
@@ -393,6 +400,11 @@ public class OttoStack extends Stack {
                                 .id("expire-chat-text")
                                 .prefix(CHAT_TEXT_PREFIX)
                                 .expiration(Duration.days(CHAT_TEXT_DAYS))
+                                .build(),
+                        LifecycleRule.builder()
+                                .id("expire-unhelpful")
+                                .prefix(UNHELPFUL_PREFIX)
+                                .expiration(Duration.days(DAYS_PER_SEASON))
                                 .build()))
                 .removalPolicy(RemovalPolicy.RETAIN)
                 .build();
@@ -404,7 +416,8 @@ public class OttoStack extends Stack {
                 .effect(Effect.ALLOW)
                 .actions(List.of("s3:PutObject"))
                 .resources(List.of(traces.arnForObjects(CALLS_PREFIX + "*"),
-                        traces.arnForObjects(CHAT_TEXT_PREFIX + "*")))
+                        traces.arnForObjects(CHAT_TEXT_PREFIX + "*"),
+                        traces.arnForObjects(UNHELPFUL_PREFIX + "*")))
                 .build()));
     }
 

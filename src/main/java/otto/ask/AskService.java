@@ -221,8 +221,13 @@ public class AskService {
     /** What one Ask came to. */
     public sealed interface Reply {
 
-        /** A reply to send. */
-        record Answered(String text, About about) implements Reply {
+        /**
+         * A reply to send.
+         *
+         * @param fromModel false when no model answered and the text
+         *        says so
+         */
+        record Answered(String text, About about, boolean fromModel) implements Reply {
         }
 
         /** The answer depends on a league and none is chosen, so nothing was answered. */
@@ -356,7 +361,7 @@ public class AskService {
                 save.accept(null, false);
                 log.warn("Ask loop failed: {}", exhausted.reason());
                 yield new Reply.Answered(exhausted.anyReached() ? EMPTY_ANSWER : UNREACHABLE,
-                        About.NOTHING);
+                        About.NOTHING, false);
             }
             case ModelChain.Result.Answered<Loop>(_, Loop.LeagueNeeded _, _) ->
                     new Reply.LeagueNeeded();
@@ -369,7 +374,7 @@ public class AskService {
                 } else {
                     conversation.recordForEveryLeague(now, question, said.text());
                 }
-                yield new Reply.Answered(said.text(), about);
+                yield new Reply.Answered(said.text(), about, true);
             }
         };
     }
