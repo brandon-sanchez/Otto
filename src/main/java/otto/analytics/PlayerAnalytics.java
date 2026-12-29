@@ -6,9 +6,13 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.Supplier;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import otto.advice.EvidenceItem;
 import otto.matchup.MatchupFacts;
 import otto.matchup.MatchupSources;
 import otto.matchup.MatchupSourcesFactory;
@@ -31,6 +35,8 @@ public class PlayerAnalytics {
 
     private static final List<FeedId> PRO_FOOTBALL_REFERENCE = List.of(FeedId.PFR_DEFENSE,
             FeedId.PFR_PASSING, FeedId.RUSHING_ADVANCED_STATS);
+
+    private static final Logger log = LoggerFactory.getLogger(PlayerAnalytics.class);
 
     private final MatchupSourcesFactory sources;
     private final MatchupFacts matchups;
@@ -93,6 +99,45 @@ public class PlayerAnalytics {
             return new PlayerFacts(playerId, name, facts, now);
         }
 
+        /**
+         * As {@link #about}, for advice that goes out whether or not the
+         * stored sources can be read.
+         *
+         * @return his facts as evidence; when a source can't be read, one
+         *         item saying so, with the failure logged as an error
+         */
+        public List<EvidenceItem> evidenceAbout(String playerId, String name, String position,
+                String team) {
+            return orUnreadable(playerId, name,
+                    () -> about(playerId, name, position, team).evidence());
+        }
+
+        /**
+         * As {@link #evidenceAbout}, for one option among many: only his
+         * opponent, how that defense ranks against his position and his rank
+         * on his position's lead usage stat.
+         */
+        public List<EvidenceItem> briefEvidenceAbout(String playerId, String name,
+                String position, String team) {
+            return orUnreadable(playerId, name,
+                    () -> matchup.briefAbout(playerId, name, position, team).stream()
+                            .filter(PlayerAnalytics::mayReachAModel)
+                            .toList());
+        }
+
+        private List<EvidenceItem> orUnreadable(String playerId, String name,
+                Supplier<List<EvidenceItem>> read) {
+            try {
+                return read.get();
+            } catch (RuntimeException e) {
+                log.error("Cannot read what Otto has stored about player {}; the advice goes on "
+                        + "without it", playerId, e);
+                return new PlayerFacts(playerId, name, List.of(new PlayerFact.Unknown(
+                        PlayerFact.Kind.USAGE, "analytics",
+                        "Otto can't read the stats it has stored")), now).evidence();
+            }
+        }
+
         private Subject.Season season(String playerId) {
             Optional<PlayerUsage> usage = opened.usage();
             if (usage.isEmpty()) {
@@ -117,9 +162,13 @@ public class PlayerAnalytics {
     }
 
     private static boolean mayReachAModel(PlayerFact fact) {
-        return !(fact instanceof PlayerFact.Known known) || PRO_FOOTBALL_REFERENCE.stream()
+        return !(fact instanceof PlayerFact.Known known) || mayReachAModel(known.item());
+    }
+
+    private static boolean mayReachAModel(EvidenceItem item) {
+        return PRO_FOOTBALL_REFERENCE.stream()
                 .map(feed -> NflverseStore.source(List.of(feed)).substring("nflverse:".length()))
-                .noneMatch(known.item().source()::contains);
+                .noneMatch(item.source()::contains);
     }
 
     private static List<PlayerFact> nothingKept(String reason) {

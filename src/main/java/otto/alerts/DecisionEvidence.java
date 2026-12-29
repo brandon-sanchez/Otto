@@ -19,6 +19,7 @@ import otto.advice.EvidenceItem;
 import otto.advice.LineupMove;
 import otto.advice.Ordinal;
 import otto.advice.RosterPlan;
+import otto.analytics.PlayerAnalytics;
 import otto.check.WeekFacts;
 import otto.decisions.Absence;
 import otto.decisions.DropRanking;
@@ -30,7 +31,6 @@ import otto.directory.DirectoryPlayer;
 import otto.directory.PlayerHealth;
 import otto.league.LeagueWeek;
 import otto.lineup.Slot;
-import otto.matchup.MatchupFacts;
 import otto.nflverse.Players;
 import otto.research.PreSendResearch;
 import otto.sleeper.LeagueRules;
@@ -79,8 +79,8 @@ final class DecisionEvidence {
      */
     record Context(LeagueWeek leagueWeek, RosterSnapshot roster,
             Collection<DirectoryPlayer> directory,
-            Function<String, Optional<Players.Player>> profiles, MatchupFacts.Week matchups,
-            DropRanking drops, Instant now) {
+            Function<String, Optional<Players.Player>> profiles,
+            PlayerAnalytics.Week analytics, DropRanking drops, Instant now) {
     }
 
     /**
@@ -141,7 +141,7 @@ final class DecisionEvidence {
         LeagueWeek leagueWeek = context.leagueWeek();
         Instant now = context.now();
         LineupEvidence builder = new LineupEvidence(context.roster(), leagueWeek.week(),
-                leagueWeek.snapshot().at(), now, context.matchups());
+                leagueWeek.snapshot().at(), now, context.analytics());
         String playerId = transition.playerId();
         String name = builder.name(playerId);
         PlayerHealth from = PlayerHealth.valueOf(transition.facts().get("from"));
@@ -198,7 +198,7 @@ final class DecisionEvidence {
         Instant now = context.now();
         WeekFacts week = leagueWeek.week();
         LineupEvidence builder = new LineupEvidence(roster, week, leagueWeek.snapshot().at(), now,
-                context.matchups());
+                context.analytics());
         String playerId = slip.playerId();
         String name = builder.name(playerId);
         builder.addPlayer(playerId, "the player whose role may have slipped");
@@ -266,7 +266,8 @@ final class DecisionEvidence {
         replacement.ifPresent(free -> {
             builder.addPlayer(free.playerId(), free.fullName(), pickup.reason(),
                     freeAgentFacts(free), projection(week, free));
-            builder.addMatchups(free.playerId(), free.fullName(), free.position(), free.team());
+            builder.addAnalytics(free.playerId(), free.fullName(), free.position(),
+                    free.team());
         });
         Map<String, String> names = new LinkedHashMap<>(roster.playerNames());
         replacement.ifPresent(free -> names.put(free.playerId(), free.fullName()));

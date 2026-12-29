@@ -12,6 +12,8 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import otto.claims.RoleSlipLedger;
@@ -47,6 +49,8 @@ import otto.snapshot.RosterSnapshot;
 @Component
 public class RoleSlipDetector {
 
+    private static final Logger log = LoggerFactory.getLogger(RoleSlipDetector.class);
+
     static final Duration USAGE_SCAN_INTERVAL = Duration.ofHours(1);
 
     static final String USAGE_PREFIX = "usage:";
@@ -70,7 +74,8 @@ public class RoleSlipDetector {
      *
      * <p>Side effects: one research cache read per active player, and,
      * once per {@link #USAGE_SCAN_INTERVAL}, a parse of the stored
-     * usage feeds and a ledger write.
+     * usage feeds and a ledger write. When the feeds can't be read, the
+     * last scan stands and the next Check scans again.
      */
     public List<AlertCandidate> detect(RosterSnapshot roster, Instant now) {
         Map<String, UsageDrop> drops = usageDrops(roster, now);
@@ -113,7 +118,13 @@ public class RoleSlipDetector {
                 && Duration.between(held.usageScannedAt(), now).compareTo(USAGE_SCAN_INTERVAL) < 0) {
             return held.usageDrops();
         }
-        Map<String, UsageDrop> drops = scan(roster);
+        Map<String, UsageDrop> drops;
+        try {
+            drops = scan(roster);
+        } catch (RuntimeException e) {
+            log.error("Cannot read the stored usage feeds; role slips rest on the last scan", e);
+            return held.usageDrops();
+        }
         ledger.scanned(now, drops);
         return drops;
     }

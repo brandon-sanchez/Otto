@@ -25,6 +25,19 @@ public final class AdvicePrompt {
         }
     }
 
+    /**
+     * How advice uses a player's evidence: weigh every fact, mention only the
+     * deciding ones, and never give a missing one as a reason.
+     */
+    public static final String DECIDING_FACTS = """
+            Weigh every fact the evidence holds about a player: his projection, his role \
+            and whether it is growing or shrinking, what his chances were worth, his \
+            efficiency, his Next Gen Stats, his matchup and his news. Mention only the two \
+            or three facts that decide the call, in plain words. A value that starts with \
+            "unknown" is missing: never use it as a reason, and leave it out unless \
+            "unknowns" lists its item.
+            """;
+
     private AdvicePrompt() {
     }
 
