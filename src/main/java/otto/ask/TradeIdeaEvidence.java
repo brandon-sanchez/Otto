@@ -3,20 +3,27 @@ package otto.ask;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import otto.advice.AdvicePrompt;
 import otto.advice.BundlePlayer;
 import otto.advice.EvidenceBundle;
 import otto.advice.EvidenceItem;
 import otto.advice.Ordinal;
 import otto.advice.Prose;
+import otto.analytics.PlayerAnalytics;
+import otto.analytics.PlayerFact;
 import otto.format.TelegramHtml;
+import otto.league.LeagueWeek;
 import otto.offers.Offer;
 import otto.trade.PricedTrade;
 
@@ -27,7 +34,17 @@ import otto.trade.PricedTrade;
  */
 final class TradeIdeaEvidence {
 
+    /** How an answer that suggests offers uses what {@link #playerItems} says. */
+    static final String PLAYER_FACTS_RULE = AdvicePrompt.DECIDING_FACTS + """
+            When one of those facts about a player an offer moves decides whether the deal
+            is worth making, such as a growing role or scoring less than his chances were
+            worth, say so in a clause.
+            """;
+
     private static final String SOURCE = "otto:trade-offers";
+
+    private static final Set<PlayerFact.Kind> OUTLASTING_ONE_WEEK = EnumSet.complementOf(
+            EnumSet.of(PlayerFact.Kind.MATCHUP));
 
     private TradeIdeaEvidence() {
     }
@@ -49,7 +66,9 @@ final class TradeIdeaEvidence {
             Optional<String> shape, Optional<String> deadline) {
     }
 
-    static EvidenceBundle bundle(Facts facts, int maxLength, Instant now) {
+    /** @param aboutPlayers what {@link #playerItems} says about the players the offers move */
+    static EvidenceBundle bundle(Facts facts, List<EvidenceItem> aboutPlayers, int maxLength,
+            Instant now) {
         List<EvidenceItem> evidence = new ArrayList<>();
         evidence.add(item("summary", now, summary(facts)));
         facts.deadline().ifPresent(deadline -> evidence.add(item("trade-deadline", now,
@@ -60,6 +79,7 @@ final class TradeIdeaEvidence {
                             .noneMatch(known -> known.id().equals(item.id())))
                     .forEach(evidence::add);
         }
+        evidence.addAll(aboutPlayers);
         return new EvidenceBundle("Suggest these trade offers to the user, each with who to "
                 + "send it to, what the user gives and gets, how it helps the user and why "
                 + "the other manager would say yes.", evidence, players(facts.offers()), List.of(), true,
@@ -148,10 +168,33 @@ final class TradeIdeaEvidence {
         return items;
     }
 
+    /**
+     * Returns what {@link PlayerAnalytics} holds about every player the offers
+     * move, each once however many offers name him. This week's matchup, game
+     * and weather are left out, because a trade outlasts them.
+     */
+    static List<EvidenceItem> playerItems(List<Offer> offers, LeagueWeek league,
+            PlayerAnalytics.Week analytics) {
+        Map<String, String> teams = new HashMap<>();
+        league.rosters().forEach(roster -> teams.putAll(roster.playerTeams()));
+        Map<String, Offer.Piece> players = new LinkedHashMap<>();
+        pieces(offers).forEach(piece ->
+                piece.playerId().ifPresent(id -> players.putIfAbsent(id, piece)));
+        return players.entrySet().stream()
+                .flatMap(player -> analytics.evidenceAbout(player.getKey(),
+                        player.getValue().name(), player.getValue().position().orElse(null),
+                        teams.get(player.getKey()), OUTLASTING_ONE_WEEK).stream())
+                .toList();
+    }
+
+    private static Stream<Offer.Piece> pieces(List<Offer> offers) {
+        return offers.stream()
+                .flatMap(offer -> Stream.concat(offer.gets().stream(), offer.gives().stream()));
+    }
+
     /** Returns every player the offers name. */
     static List<BundlePlayer> players(List<Offer> offers) {
-        return offers.stream()
-                .flatMap(offer -> Stream.concat(offer.gets().stream(), offer.gives().stream()))
+        return pieces(offers)
                 .flatMap(piece -> piece.playerId().map(playerId -> new BundlePlayer(playerId,
                         piece.name(), Optional.empty())).stream())
                 .distinct()

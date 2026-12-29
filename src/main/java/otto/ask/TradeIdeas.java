@@ -21,6 +21,7 @@ import otto.advice.EvidenceBundle;
 import otto.advice.FriendVoice;
 import otto.advice.RankConvention;
 import otto.advice.ToolAnswer;
+import otto.analytics.PlayerAnalytics;
 import otto.format.TelegramHtml;
 import otto.habits.HabitLean;
 import otto.habits.HabitService;
@@ -84,7 +85,8 @@ public class TradeIdeas {
             some offers fit, say so in one sentence. Never claim to send or accept a trade.
             Never write a confidence label such as High or Medium. Stay under "maxLength"
             characters.
-            """ + AdvicePrompt.answerShape(AdvicePrompt.Naming.LISTED_BY_FULL_NAME);
+            """ + TradeIdeaEvidence.PLAYER_FACTS_RULE
+            + AdvicePrompt.answerShape(AdvicePrompt.Naming.LISTED_BY_FULL_NAME);
 
     private static final CheckedAdvice.Fallbacks FALLBACKS = new CheckedAdvice.Fallbacks(
             "I cannot reach my language model to explain these trade ideas right now",
@@ -96,17 +98,19 @@ public class TradeIdeas {
     private final TeamWeaknesses weaknesses;
     private final HabitService habits;
     private final TradeWindows tradeWindows;
+    private final PlayerAnalytics analytics;
     private final CheckedAdvice advice;
     private final AdviceCheck check;
 
     public TradeIdeas(UserWeekLoader loader, TradeOffers offers, TeamWeaknesses weaknesses,
-            HabitService habits, TradeWindows tradeWindows, CheckedAdvice advice,
-            AdviceCheck check) {
+            HabitService habits, TradeWindows tradeWindows, PlayerAnalytics analytics,
+            CheckedAdvice advice, AdviceCheck check) {
         this.loader = loader;
         this.offers = offers;
         this.weaknesses = weaknesses;
         this.habits = habits;
         this.tradeWindows = tradeWindows;
+        this.analytics = analytics;
         this.advice = advice;
         this.check = check;
     }
@@ -225,7 +229,9 @@ public class TradeIdeas {
                 found, request.count(), request.skip(), request.shape().map(TradeShape::words),
                 window.note());
         EvidenceBundle bundle = QuietHabits.add(
-                TradeIdeaEvidence.bundle(facts, maxLength, now), lean, now);
+                TradeIdeaEvidence.bundle(facts, TradeIdeaEvidence.playerItems(found, league,
+                        analytics.forWeek(league.week().weekNumber(), now)), maxLength, now),
+                lean, now);
         return advice.write(bundle, form(found), new CheckedAdvice.Run(RUN_ID_PREFIX,
                         List.of(league.league().leagueId()), RunKind.TRADE_IDEAS,
                         league.league(), candidates(found), "explanation"), now, delivery,

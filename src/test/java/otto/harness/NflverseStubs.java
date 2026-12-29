@@ -463,6 +463,18 @@ public final class NflverseStubs {
     }
 
     /**
+     * The same weeks with Saquon Barkley in Ray Davis's place: 6 of his
+     * team's 22 carries in each of weeks 1 and 2, then 14 of 21 in week 3.
+     */
+    public static void saquonBarkleysRoleGrows(WireMockServer nflverse) {
+        jamesCooksRoleSlips(nflverse);
+        nflverse.stubFor(get(urlEqualTo(PLAYER_IDS_PATH)).willReturn(aResponse()
+                .withBody(Fixtures.read("nflverse/db-playerids-waivers.csv")
+                        .replace("10005,00-0039875", "10005,NA")
+                        .replace("4866,NA", "4866,00-0039875"))));
+    }
+
+    /**
      * The same weeks, except that in week 3 James Cook keeps 71% of the
      * snaps and his carries, and scores 2.6 points.
      */

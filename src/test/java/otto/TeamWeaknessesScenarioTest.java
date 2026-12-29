@@ -15,10 +15,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import otto.check.CheckRunner;
 import otto.harness.Fixtures;
 import otto.harness.LineupHistory;
+import otto.harness.NflverseStubs;
 import otto.harness.OutboundStubs;
 import otto.harness.SleeperStubs;
 import otto.harness.StoredRecords;
 import otto.harness.WireSeamTest;
+import otto.nflverse.NflverseFeedService;
 import otto.records.DecisionRecord;
 import otto.records.DecisionRecords;
 import otto.records.Outcome;
@@ -93,6 +95,9 @@ class TeamWeaknessesScenarioTest extends WireSeamTest {
 
     @Autowired
     private CheckRunner checkRunner;
+
+    @Autowired
+    private NflverseFeedService feeds;
 
     @Autowired
     private TelegramWebhook webhook;
@@ -287,6 +292,26 @@ class TeamWeaknessesScenarioTest extends WireSeamTest {
 
                 • Then look for a trade, because you have more receivers than you can start \
                 every week.""");
+    }
+
+    @Test
+    void aSuggestedTradeCarriesTheGrowingShareOfThePlayerItBrings() {
+        leagueInWeek("sleeper/league-in-season.json", "sleeper/rosters-offers.json",
+                "sleeper/projections-trade.json", "sleeper/state-nfl-week12.json", 12);
+        fantasyCalcAnswers("false", "fantasycalc/values-offers-redraft.json");
+        NflverseStubs.saquonBarkleysRoleGrows(nflverse);
+        feeds.updateIfDue();
+        String growing = "Send <b>GridironGoblin</b> Dallas Goedert and Justin Jefferson for "
+                + "Saquon Barkley. His share of the carries jumped to 67% in week 3 from 27% "
+                + "before that.";
+        OutboundStubs.llmCallsToolThenPhrases(llm, "get_team_weaknesses", "{}", NARRATION);
+        OutboundStubs.llmAdvises(llm, answer(growing, GOEDERT, "6794", "4866"));
+
+        ask("how can I improve my team?");
+
+        assertThat(evidence().get("usage-trend-4866")).containsEntry("carryShare",
+                "67% in week 3, up from 27% in weeks 1 to 2");
+        theUserReads(growing);
     }
 
     @Test
