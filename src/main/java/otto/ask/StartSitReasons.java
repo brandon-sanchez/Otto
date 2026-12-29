@@ -61,13 +61,13 @@ class StartSitReasons {
             add one, repeat it or argue against it. Give the reason and never an order such
             as "start", "play", "sit" or "bench" with a player's name.
 
+            """ + AdvicePrompt.DECIDING_FACTS + """
             Explain each call with the one fact that best separates the two players, such
             as a growing role, a bigger share of his team's work or a much easier matchup,
             and say what it means for this week. Add a second fact only when it changes
             how safe the call is, such as a strong reason to start the player who sits.
-            When nothing beyond the projection stands out, say so. A value that starts
-            with "unknown" is missing, such as a game the schedule doesn't list, so never
-            use it as a reason or mention it.
+            When nothing beyond the projection stands out, say so. Never mention a game
+            the schedule doesn't list.
             These examples show how to choose; never use them as facts.
             A clear reason: "Player A is the better start because his share of the carries
             keeps growing."

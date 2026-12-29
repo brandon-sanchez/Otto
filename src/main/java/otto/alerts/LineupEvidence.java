@@ -17,12 +17,12 @@ import otto.advice.EvidenceBundle;
 import otto.advice.EvidenceItem;
 import otto.advice.LineupMove;
 import otto.advice.RosterPlan;
+import otto.analytics.PlayerAnalytics;
 import otto.check.WeekFacts;
 import otto.decisions.RosterPlans;
 import otto.directory.PlayerHealth;
 import otto.format.TelegramHtml;
 import otto.lineup.Slot;
-import otto.matchup.MatchupFacts;
 import otto.snapshot.RosterSnapshot;
 
 final class LineupEvidence {
@@ -74,23 +74,23 @@ final class LineupEvidence {
     private final WeekFacts week;
     private final Instant rosterReadAt;
     private final Instant now;
-    private final MatchupFacts.Week matchups;
+    private final PlayerAnalytics.Week analytics;
     private final List<EvidenceItem> evidence = new ArrayList<>();
     private final Map<String, BundlePlayer> players = new LinkedHashMap<>();
     private final Map<String, String> reasons = new LinkedHashMap<>();
 
     LineupEvidence(RosterSnapshot roster, WeekFacts week, Instant rosterReadAt,
-            Instant now, MatchupFacts.Week matchups) {
+            Instant now, PlayerAnalytics.Week analytics) {
         this.roster = roster;
         this.week = week;
         this.rosterReadAt = rosterReadAt;
         this.now = now;
-        this.matchups = matchups;
+        this.analytics = analytics;
     }
 
     static Draft edge(AlertCandidate candidate, RosterSnapshot roster, WeekFacts week,
-            Instant rosterReadAt, Instant now, Instant kickoff, MatchupFacts.Week matchups) {
-        LineupEvidence builder = new LineupEvidence(roster, week, rosterReadAt, now, matchups);
+            Instant rosterReadAt, Instant now, Instant kickoff, PlayerAnalytics.Week analytics) {
+        LineupEvidence builder = new LineupEvidence(roster, week, rosterReadAt, now, analytics);
         Map<String, String> facts = candidate.facts();
         String bench = facts.get("benchId");
         String starter = facts.get(BenchEdgeDetector.STARTER_ID);
@@ -107,8 +107,8 @@ final class LineupEvidence {
     }
 
     static Draft legality(AlertCandidate candidate, RosterSnapshot roster, WeekFacts week,
-            Instant rosterReadAt, Instant now, Instant kickoff, MatchupFacts.Week matchups) {
-        LineupEvidence builder = new LineupEvidence(roster, week, rosterReadAt, now, matchups);
+            Instant rosterReadAt, Instant now, Instant kickoff, PlayerAnalytics.Week analytics) {
+        LineupEvidence builder = new LineupEvidence(roster, week, rosterReadAt, now, analytics);
         int slotIndex = Integer.parseInt(candidate.facts().get("slotIndex"));
         Slot slot = week.startingSlots().get(slotIndex);
         String playerId = candidate.playerId();
@@ -133,8 +133,8 @@ final class LineupEvidence {
     }
 
     static Draft impaired(String playerId, RosterSnapshot roster, WeekFacts week,
-            Instant rosterReadAt, Instant now, Instant kickoff, MatchupFacts.Week matchups) {
-        LineupEvidence builder = new LineupEvidence(roster, week, rosterReadAt, now, matchups);
+            Instant rosterReadAt, Instant now, Instant kickoff, PlayerAnalytics.Week analytics) {
+        LineupEvidence builder = new LineupEvidence(roster, week, rosterReadAt, now, analytics);
         int slotIndex = roster.starters().indexOf(playerId);
         Slot slot = week.startingSlots().get(slotIndex);
         builder.addPlayer(playerId, "starter with an uncertain designation");
@@ -252,12 +252,12 @@ final class LineupEvidence {
     }
 
     /**
-     * Adds a player's roster, projection and matchup items.
+     * Adds a player's roster and projection items and what
+     * {@link PlayerAnalytics} holds about him.
      *
      * @param brief true for one option among many, such as a bench player
-     *        behind the best option for a slot, who gets only the short
-     *        form of his matchup facts so an alert with many options stays
-     *        small
+     *        behind the best option for a slot; he gets the short form of his
+     *        analytics, so an alert with many options stays small
      */
     private void addPlayer(String playerId, String reason, boolean brief) {
         if (players.containsKey(playerId)) {
@@ -284,14 +284,15 @@ final class LineupEvidence {
         String position = week.positionOf(roster, playerId).orElse(null);
         String team = roster.playerTeams().get(playerId);
         if (brief) {
-            evidence.addAll(matchups.briefAbout(playerId, name(playerId), position, team));
+            evidence.addAll(analytics.briefEvidenceAbout(playerId, name(playerId), position,
+                    team));
         } else {
-            addMatchups(playerId, name(playerId), position, team);
+            addAnalytics(playerId, name(playerId), position, team);
         }
     }
 
-    void addMatchups(String playerId, String fullName, String position, String team) {
-        evidence.addAll(matchups.about(playerId, fullName, position, team));
+    void addAnalytics(String playerId, String fullName, String position, String team) {
+        evidence.addAll(analytics.evidenceAbout(playerId, fullName, position, team));
     }
 
     static String problemWithoutLockWording(String reason) {

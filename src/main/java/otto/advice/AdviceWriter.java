@@ -46,7 +46,9 @@ public class AdviceWriter {
             """ + RankConvention.ADVICE_RULES + """
 
             Decide what the user should do. Choose one of "legalMoves", or no change
-            when "noChangeAllowed" is true. Put the recommendation on the first line,
+            when "noChangeAllowed" is true.
+            """ + AdvicePrompt.DECIDING_FACTS + """
+            Put the recommendation on the first line,
             in bold, such as <b>Start one player over another</b>. Leave a blank
             line, then give the main reason in one short line and at most one more short
             line for what is uncertain or what would change the call.

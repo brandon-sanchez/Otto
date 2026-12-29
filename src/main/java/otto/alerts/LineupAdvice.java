@@ -9,6 +9,8 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import otto.OttoProperties;
@@ -17,6 +19,7 @@ import otto.advice.AdviceForm;
 import otto.advice.AdviceResult;
 import otto.advice.AdviceWriter;
 import otto.advice.EvidenceBundle;
+import otto.analytics.PlayerAnalytics;
 import otto.decisions.Absence;
 import otto.decisions.DropRankings;
 import otto.decisions.PlayerAvailability;
@@ -24,7 +27,6 @@ import otto.directory.DirectoryPlayer;
 import otto.directory.PlayerDirectoryStore;
 import otto.directory.PlayerHealth;
 import otto.league.LeagueWeek;
-import otto.matchup.MatchupFacts;
 import otto.nflverse.NflverseStore;
 import otto.nflverse.Players;
 import otto.records.Candidate;
@@ -43,39 +45,43 @@ import otto.snapshot.RosterSnapshot;
 import otto.storage.OttoJson;
 
 /**
- * Writes the text of bench-edge, lineup-legality, final-pregame,
- * status-change and role-slip Alerts ({@link RoleSlipAdvice} decides
- * when role-slip advice goes out). The model writes each one from an
- * evidence bundle, which carries every player's matchup facts from
- * {@link MatchupFacts}, and {@link AdviceWriter} checks it. When the
- * model is down or its advice fails twice, an urgent Alert (a slot
- * that scores zero, or a starter still uncertain as his game nears) and
- * a status change go out as code-written verified facts; any other
- * Alert is withheld.
+ * Writes the text of bench-edge, lineup-legality, final-pregame, status-change
+ * and role-slip Alerts ({@link RoleSlipAdvice} decides when role-slip advice
+ * goes out). The model writes each one from an evidence bundle and
+ * {@link AdviceWriter} checks it. The bundle carries what
+ * {@link PlayerAnalytics} holds about the players the advice is about, and a
+ * short form for the other bench options.
  *
- * <p>Every run writes one Decision Record. Its run id is derived from
- * the Alert key and what the evidence says, so a later Check over the
- * same evidence finds the run already made and repeats its outcome
- * instead of asking the model again. New evidence is a new run.
+ * <p>When the model is down or its advice fails twice, an urgent Alert (a slot
+ * that scores zero, or a starter still uncertain as his game nears) and a
+ * status change go out as code-written verified facts; any other Alert is
+ * withheld.
+ *
+ * <p>Every run writes one Decision Record. Its run id is derived from the Alert
+ * key and what the evidence says, so a later Check over the same evidence finds
+ * the run already made and repeats its outcome instead of asking the model
+ * again. New evidence is a new run.
  */
 @Component
 public class LineupAdvice {
 
     private static final String RUN_ID_PREFIX = "alert-";
 
+    private static final Logger log = LoggerFactory.getLogger(LineupAdvice.class);
+
     private final AdviceWriter writer;
     private final RunOutcomes runs;
     private final SettingsStore settings;
     private final PlayerDirectoryStore directory;
     private final NflverseStore nflverse;
-    private final MatchupFacts matchups;
+    private final PlayerAnalytics analytics;
     private final ResearchCache researchCache;
     private final PreSendResearch preSendResearch;
     private final DropRankings dropRankings;
     private final String userId;
 
     public LineupAdvice(AdviceWriter writer, RunOutcomes runs, SettingsStore settings,
-            PlayerDirectoryStore directory, NflverseStore nflverse, MatchupFacts matchups,
+            PlayerDirectoryStore directory, NflverseStore nflverse, PlayerAnalytics analytics,
             ResearchCache researchCache, PreSendResearch preSendResearch,
             DropRankings dropRankings, OttoProperties properties) {
         this.writer = writer;
@@ -83,7 +89,7 @@ public class LineupAdvice {
         this.settings = settings;
         this.directory = directory;
         this.nflverse = nflverse;
-        this.matchups = matchups;
+        this.analytics = analytics;
         this.researchCache = researchCache;
         this.preSendResearch = preSendResearch;
         this.dropRankings = dropRankings;
@@ -124,7 +130,7 @@ public class LineupAdvice {
             Map<String, String> research, LeagueWeek leagueWeek, RosterSnapshot roster,
             Instant now, Instant kickoff) {
         Instant readAt = leagueWeek.snapshot().at();
-        MatchupFacts.Week week = matchups(leagueWeek, now);
+        PlayerAnalytics.Week week = analytics(leagueWeek, now);
         LineupEvidence.Draft draft = switch (candidate.source()) {
             case EDGE -> LineupEvidence.edge(candidate, roster, leagueWeek.week(), readAt, now,
                     kickoff, week);
@@ -198,12 +204,11 @@ public class LineupAdvice {
 
     DecisionEvidence.Context context(LeagueWeek leagueWeek, RosterSnapshot roster, Instant now) {
         return new DecisionEvidence.Context(leagueWeek, roster, directoryPlayers(), this::profile,
-                matchups(leagueWeek, now), dropRankings.rank(leagueWeek, roster, now), now);
+                analytics(leagueWeek, now), dropRankings.rank(leagueWeek, roster, now), now);
     }
 
-    /** Returns the matchup facts for the league's current week. */
-    MatchupFacts.Week matchups(LeagueWeek leagueWeek, Instant now) {
-        return matchups.forWeek(leagueWeek.week().weekNumber(), now);
+    private PlayerAnalytics.Week analytics(LeagueWeek leagueWeek, Instant now) {
+        return analytics.forWeek(leagueWeek.week().weekNumber(), now);
     }
 
     private Collection<DirectoryPlayer> directoryPlayers() {
@@ -228,12 +233,17 @@ public class LineupAdvice {
                 leagueWeek.week().weekNumber(), leagueWeek.lastPlayoffWeek());
     }
 
-    /** Returns the nflverse profile of a player, by Sleeper id. */
-    Optional<Players.Player> profile(String sleeperId) {
-        Optional<String> gsisId = nflverse.playerIds().flatMap(ids -> ids.gsisFor(sleeperId));
-        return gsisId.flatMap(id -> nflverse.players().flatMap(feed -> feed.rows().stream()
-                .filter(player -> id.equals(player.gsisId()))
-                .findFirst()));
+    private Optional<Players.Player> profile(String sleeperId) {
+        try {
+            Optional<String> gsisId = nflverse.playerIds().flatMap(ids -> ids.gsisFor(sleeperId));
+            return gsisId.flatMap(id -> nflverse.players().flatMap(feed -> feed.rows().stream()
+                    .filter(player -> id.equals(player.gsisId()))
+                    .findFirst()));
+        } catch (RuntimeException e) {
+            log.error("Cannot read player {}'s stored profile; the advice goes on without it",
+                    sleeperId, e);
+            return Optional.empty();
+        }
     }
 
     /**
@@ -247,7 +257,7 @@ public class LineupAdvice {
             Map<String, String> research, LeagueWeek leagueWeek, RosterSnapshot roster,
             Instant now, Instant kickoff) {
         LineupEvidence.Draft draft = LineupEvidence.impaired(playerId, roster, leagueWeek.week(),
-                leagueWeek.snapshot().at(), now, kickoff, matchups(leagueWeek, now));
+                leagueWeek.snapshot().at(), now, kickoff, analytics(leagueWeek, now));
         return write(alertKey, RunKind.ALERT, draft.withNews(playerId, research, now), leagueWeek,
                 roster, now);
     }
