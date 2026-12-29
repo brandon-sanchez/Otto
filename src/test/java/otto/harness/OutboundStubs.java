@@ -15,6 +15,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.matching;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
@@ -224,6 +225,12 @@ public final class OutboundStubs {
                     .willReturn(completion(contentBody(answers[index])))
                     .willSetStateTo(next));
         }
+    }
+
+    /** Verifies that no request asked a model to write checked advice. */
+    public static void llmWroteNoAdvice(WireMockServer llm) {
+        llm.verify(0, postRequestedFor(urlPathMatching(CHAT_COMPLETIONS_PATH))
+                .withRequestBody(containing("legalMoves")));
     }
 
     /** The model is unreachable: a request error the SDK does not retry. */

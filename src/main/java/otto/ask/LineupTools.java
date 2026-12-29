@@ -63,14 +63,15 @@ public class LineupTools {
             The recommended lineup for one week, already written and
             checked: it names the week, says which games are left and
             which starters have locked when the week is under way, gives
-            the start-over-sit swaps or the reason to change nothing, and
-            lists the lineup. Send its message word for word. Call this
+            each start-over-sit swap with its reason or why to change
+            nothing, and lists the lineup. Send its message word for word. Call this
             for "lineup", start/sit questions, and any request for the
             best lineup, this week's or a later one's.""")
     public ToolAnswer<LineupPlanner.LineupPlan> recommendLineup(
             @ToolParam(required = false, description = WEEK_PARAM) String week,
             ToolContext context) {
-        return CheckedAnswers.of(context).offer(lineups.recommend(week, clock.instant()),
+        CheckedAnswers answers = CheckedAnswers.of(context);
+        return answers.offer(lineups.recommend(week, clock.instant(), answers.delivery()),
                 LineupPlanner.LineupPlan::message);
     }
 

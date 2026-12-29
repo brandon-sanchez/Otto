@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -389,6 +390,43 @@ public class AdviceCheck {
                         "The %s is not in the evidence about %s.".formatted(stated,
                                 named.stream().map(BundlePlayer::fullName)
                                         .collect(Collectors.joining(" or ")))));
+    }
+
+    /**
+     * Returns the numbers a sentence about several players puts beside the
+     * wrong one, as failures written for the model. A number must be in the
+     * evidence about the player named last before it or next after it.
+     */
+    public static List<String> misattributed(EvidenceBundle bundle, AdviceAnswer answer) {
+        AdviceAnswer withoutClaims = new AdviceAnswer(answer.message(), answer.move(),
+                answer.players(), List.of(), answer.comparisons(), answer.plan(),
+                answer.conditions());
+        Set<Quantity> known = Quantity.of(bundle.evidence().stream());
+        List<String> failures = new ArrayList<>();
+        for (String sentence : SENTENCE_END.split(TelegramHtml.words(answer.message()))) {
+            List<Mention> mentions = bundle.players().stream()
+                    .filter(AdviceCheck::hasSurname)
+                    .flatMap(player -> surname(lastName(player.fullName())).matcher(sentence)
+                            .results().map(found -> new Mention(player, found.end())))
+                    .sorted(Comparator.comparingInt(Mention::end))
+                    .toList();
+            if (mentions.stream().map(Mention::player).distinct().count() < 2) {
+                continue;
+            }
+            int from = 0;
+            for (int next = 0; next <= mentions.size(); next++) {
+                int to = next < mentions.size() ? mentions.get(next).end() : sentence.length();
+                checkAbout(bundle, withoutClaims, sentence.substring(from, to),
+                        mentions.subList(Math.max(0, next - 1), Math.min(next + 1, mentions.size()))
+                                .stream().map(Mention::player).distinct().toList(),
+                        known, failures);
+                from = to;
+            }
+        }
+        return failures;
+    }
+
+    private record Mention(BundlePlayer player, int end) {
     }
 
     private static Set<Quantity> quantitiesAbout(EvidenceBundle bundle, AdviceAnswer answer,
@@ -783,7 +821,7 @@ public class AdviceCheck {
     }
 
     private static String lastName(String fullName) {
-        return fullName.substring(fullName.lastIndexOf(' ') + 1);
+        return BundlePlayer.surname(fullName);
     }
 
     private static Pattern word(String text) {

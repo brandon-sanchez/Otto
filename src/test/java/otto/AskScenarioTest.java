@@ -82,7 +82,8 @@ class AskScenarioTest extends WireSeamTest {
                 .withRequestBody(containing("----- BENCH -----"))
                 .withRequestBody(notContaining(LINEUP_PHRASE))
                 .withRequestBody(notContaining("99.9")));
-        llm.verify(1, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH)));
+        llm.verify(1, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                .withRequestBody(notContaining("legalMoves")));
     }
 
     @ParameterizedTest
