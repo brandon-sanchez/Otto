@@ -101,10 +101,14 @@ class PersonnelGroupingsScenarioTest extends WireSeamTest {
 
     private Map<String, String> evidence(String id, String playerId, String name,
             String position) {
+        return item(id, playerId, name, position).facts();
+    }
+
+    private EvidenceItem item(String id, String playerId, String name, String position) {
         List<EvidenceItem> items = analytics.forWeek(OptionalInt.of(8), clock.instant())
                 .about(playerId, name, position, "BAL").evidence();
         return items.stream().filter(item -> item.id().equals(id)).findFirst()
-                .orElseThrow(() -> new AssertionError("no " + id + " in " + items)).facts();
+                .orElseThrow(() -> new AssertionError("no " + id + " in " + items));
     }
 
     private Map<String, String> flowers() {
@@ -130,6 +134,15 @@ class PersonnelGroupingsScenarioTest extends WireSeamTest {
                         + "plays; the league average is about 17% (estimated)")
                 .containsEntry("weeksCounted", "weeks 1 to 4, recent games counting most")
                 .doesNotContainKeys("twoBacks", "extraLineman", "startedOver");
+    }
+
+    @Test
+    void theEstimateNamesOnlyTheSnapCountsAsItsSource() {
+        ravensPlay(LIGHT, LIGHT, LIGHT);
+        feeds.updateIfDue();
+
+        assertThat(item("personnel-" + FLOWERS, FLOWERS, "Zay Flowers", "WR").source())
+                .isEqualTo("nflverse:snap_counts");
     }
 
     @Test

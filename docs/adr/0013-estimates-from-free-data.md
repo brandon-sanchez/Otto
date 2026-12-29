@@ -70,6 +70,6 @@ A game counts half as much as one four games later. The games counted start over
 
 Starting over keeps a team's old habits out of its present mix, but it doesn't predict better. In 2025 the full season came closer to a team's next three games than the restarted window did in six of ten cases. So the answer also gives the mix before the change, and says that changes this sharp have often faded.
 
-A new head coach doesn't start them over. An interim coach often keeps the same scheme, and dropping the earlier games would leave no estimate for his first two. If the groupings do change under him, the sharp-change rule finds it once he has coached three games.
+A new head coach doesn't start them over. An interim coach often keeps the same scheme, and dropping the earlier games would leave no estimate for his first two. If the groupings change sharply under him, the count starts over once he has coached three games.
 
-One limit is known. The estimate runs up to 24 points low on 11 in a game built on three tight ends, as the Rams played late in 2025.
+Two limits are known. The sharp-change rule compares the games before one point with all the games after it, so a second sharp change in a season can hide both, and every game counts. The estimate also runs up to 24 points low on 11 in a game built on three tight ends, as the Rams played late in 2025.
