@@ -3,6 +3,7 @@ package otto.advice;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Component;
 import otto.model.ChatProvider;
 import otto.model.ModelChain;
 import otto.model.OpenCall;
+import otto.records.DecisionRecord;
 import otto.records.ModelExchange;
 import otto.storage.OttoJson;
 import otto.traces.CallEnding;
@@ -39,7 +41,7 @@ import otto.traces.PromptId;
  * next provider only when the one before it failed.
  */
 @Component
-public class AdviceWriter {
+public class AdviceWriter implements RecordedForms {
 
     private static final String GROUNDING = FriendVoice.PERSONA + """
             You are writing to the user about their lineup and roster.
@@ -124,6 +126,15 @@ public class AdviceWriter {
         this.lineup = AdviceForm.of("lineup-advice", GROUNDING + VOICE + LINEUP_SHAPE, check::check);
         this.playerDecision = AdviceForm.of("player-decision",
                 GROUNDING + PLAYER_DECISION + VOICE + DECISION_SHAPE, check::check);
+    }
+
+    @Override
+    public Optional<AdviceForm<?>> formFor(DecisionRecord record) {
+        return switch (record.kind()) {
+            case ALERT -> Optional.of(lineup);
+            case PLAYER_DECISION -> Optional.of(playerDecision);
+            default -> Optional.empty();
+        };
     }
 
     /**

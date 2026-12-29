@@ -12,8 +12,10 @@ import org.springframework.stereotype.Component;
 
 import otto.OttoProperties;
 import otto.advice.AdviceCheck;
+import otto.advice.AdviceForm;
 import otto.advice.AdviceResult;
 import otto.advice.AdviceWriter;
+import otto.advice.RecordedForms;
 import otto.claims.BoardDelivery;
 import otto.claims.ClaimRound;
 import otto.delivery.DeliveryBasis;
@@ -28,6 +30,7 @@ import otto.records.RunOutcomes;
 import otto.settings.SettingsStore;
 import otto.settings.Trigger;
 import otto.sleeper.SourceResult;
+import otto.snapshot.RosterSnapshot;
 import otto.storage.OttoJson;
 
 /**
@@ -83,7 +86,7 @@ import otto.storage.OttoJson;
  * Settings as the run's preferences.
  */
 @Component
-public class WaiverBoardService {
+public class WaiverBoardService implements RecordedForms {
 
     /**
      * The {@code trigger} fact of the Event Log entry for a sent board,
@@ -151,6 +154,16 @@ public class WaiverBoardService {
         this.delivery = delivery;
         this.routing = routing;
         this.userId = properties.userId();
+    }
+
+    @Override
+    public Optional<AdviceForm<?>> formFor(DecisionRecord record) {
+        JsonNode rules = record.comparisons().path(BoardRules.RECORDED_AS);
+        if (record.kind() != RunKind.WAIVER_BOARD || rules.isMissingNode()) {
+            return Optional.empty();
+        }
+        return Optional.of(OttoJson.MAPPER.convertValue(rules, BoardRules.class).form(check,
+                OttoJson.MAPPER.convertValue(record.roster().roster(), RosterSnapshot.class)));
     }
 
     /**
@@ -280,10 +293,10 @@ public class WaiverBoardService {
     private Optional<DecisionRecord> write(ClaimRound round, int boardTry, LeagueWeek league,
             WaiverEvidence.Screen screen, RoundPreference preference,
             LatestWeekData.Report data, boolean dryRun) {
-        BoardForm form = new BoardForm(check, screen.candidates(), preference.focus(),
-                new BidCheck(screen.bidding().policy(), screen.user(),
-                        league.league().activeRosterSpots(), screen.candidates(),
-                        screen.drops()));
+        BoardRules rules = new BoardRules(screen.candidates(), preference.focus(),
+                screen.bidding().policy(), league.league().activeRosterSpots(),
+                screen.drops());
+        BoardForm form = rules.form(check, screen.user());
         AdviceResult<BoardAnswer> result = writer.write(screen.bundle(), form,
                 round.boardRunId(boardTry));
         if (result instanceof AdviceResult.Unavailable<BoardAnswer> unavailable
@@ -307,7 +320,7 @@ public class WaiverBoardService {
                         screen.bidding().policy().budget()))
                 .preferences(preferences(preference))
                 .candidates(screen.screened())
-                .comparisons(screen.comparisons())
+                .comparisons(screen.comparisonsWith(rules))
                 .evidence(screen.bundle().recorded())
                 .versions(screen.bundle().versions(form, result))
                 .exchanges(result.exchanges())

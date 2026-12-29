@@ -27,9 +27,11 @@ import otto.advice.FriendVoice;
 import otto.advice.Ordinal;
 import otto.advice.Prose;
 import otto.advice.RankConvention;
+import otto.advice.RecordedForms;
 import otto.directory.PlayerHealth;
 import otto.league.LeagueShapes;
 import otto.league.LeagueWeek;
+import otto.records.DecisionRecord;
 import otto.records.Outcome;
 import otto.records.RunKind;
 import otto.research.PreSendResearch;
@@ -55,7 +57,7 @@ import otto.trade.RestOfSeasonProjections;
  * that received him.
  */
 @Component
-class TradeReasoning {
+class TradeReasoning implements RecordedForms {
 
     private static final int MAX_LENGTH = 450;
 
@@ -95,6 +97,11 @@ class TradeReasoning {
         this.research = research;
         this.advice = advice;
         this.form = AdviceForm.of("trade-reasoning", INSTRUCTIONS, check::check);
+    }
+
+    @Override
+    public Optional<AdviceForm<?>> formFor(DecisionRecord record) {
+        return record.kind() == RunKind.TRADE_ALERT ? Optional.of(form) : Optional.empty();
     }
 
     /**

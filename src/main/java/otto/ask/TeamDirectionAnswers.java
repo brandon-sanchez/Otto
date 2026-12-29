@@ -3,6 +3,7 @@ package otto.ask;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
@@ -15,8 +16,10 @@ import otto.advice.CheckedAdvice;
 import otto.advice.EvidenceBundle;
 import otto.advice.FriendVoice;
 import otto.advice.RankConvention;
+import otto.advice.RecordedForms;
 import otto.advice.ToolAnswer;
 import otto.league.LeagueWeek;
+import otto.records.DecisionRecord;
 import otto.records.RunKind;
 import otto.sleeper.SleeperAdapter;
 import otto.sleeper.SourceResult;
@@ -32,7 +35,7 @@ import otto.team.TeamDirections;
  * holds every number and rank in it to the evidence first.
  */
 @Component
-public class TeamDirectionAnswers {
+public class TeamDirectionAnswers implements RecordedForms {
 
     private static final int MAX_LENGTH = 1800;
 
@@ -69,6 +72,11 @@ public class TeamDirectionAnswers {
         this.choices = choices;
         this.advice = advice;
         this.form = AdviceForm.of("team-direction", INSTRUCTIONS, check::check);
+    }
+
+    @Override
+    public Optional<AdviceForm<?>> formFor(DecisionRecord record) {
+        return record.kind() == RunKind.TEAM_DIRECTIONS ? Optional.of(form) : Optional.empty();
     }
 
     /**
