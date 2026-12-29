@@ -34,12 +34,11 @@ class ComparisonAnswers {
     }
 
     /**
-     * Compares two players, with the answer the user reads in its message.
-     * The message holds the call alone when no reason passes its checks.
+     * Compares two players, with the answer the user reads in its message. The
+     * message holds the call alone when no reason passes its checks.
      *
-     * <p>Side effects: when two projections decide the call, one or two
-     * model calls and one Decision Record of kind
-     * {@link RunKind#PLAYER_COMPARISON}.
+     * <p>Side effects: when two projections decide the call, one or two model
+     * calls and one Decision Record of kind {@link RunKind#PLAYER_COMPARISON}.
      */
     ToolAnswer<PlayerAnalysis.Comparison> compare(String first, String second, Instant now,
             AnswerDelivery delivery) {

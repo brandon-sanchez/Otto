@@ -2,7 +2,12 @@ package otto;
 
 import java.time.Duration;
 
+import java.time.Instant;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import otto.check.CheckRunner;
@@ -12,6 +17,7 @@ import otto.harness.SleeperStubs;
 import otto.harness.WireSeamTest;
 import otto.nflverse.DefenseVersusPositionBuilder;
 import otto.nflverse.NflverseFeedService;
+import otto.storage.JsonStore;
 import otto.webhook.TelegramWebhook;
 import otto.webhook.WebhookResult;
 
@@ -50,6 +56,9 @@ class PlayerAnalysisScenarioTest extends WireSeamTest {
 
     @Autowired
     private TelegramWebhook webhook;
+
+    @Autowired
+    private JsonStore store;
 
     /**
      * Everything an analysis question reads: a stored Snapshot, the
@@ -164,6 +173,40 @@ class PlayerAnalysisScenarioTest extends WireSeamTest {
                         + "play this week.")));
         llm.verify(0, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
                 .withRequestBody(containing("legalMoves")));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "2026-09-20T18:00:00Z | Josh Jacobs | Saquon Barkley's game has already started, so it's "
+                + "too late to move him. You can still start <b>Josh Jacobs</b> if you have an "
+                + "open spot.",
+        "2026-09-21T12:00:00Z | James Cook | Both of their games have already started, so it's "
+                + "too late to swap them."})
+    void aPlayerWhoseGameHasStartedIsNeverTheOneToStart(Instant now, String other, String call) {
+        aWeekOfDataOnDisk();
+        clock.set(now);
+        modelCompares("Saquon Barkley", other, REASON);
+
+        ask("Barkley or " + other + "?");
+
+        telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
+                .withRequestBody(containing(call))
+                .withRequestBody(notContaining("Start <b>")));
+        llm.verify(0, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                .withRequestBody(containing("legalMoves")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"nflverse-weekly-stats", "nflverse-depth-charts",
+        "nflverse-player-ids", "defense-versus-position"})
+    void aComparisonStillGivesTheCallWhenAStoredDocumentIsDamaged(String document) {
+        aWeekOfDataOnDisk();
+        store.write(document, "not a document");
+        modelCompares("Josh Jacobs", "James Cook", "Unsupported 12345.");
+
+        ask("Jacobs or Cook?");
+
+        theUserReads(JACOBS_OVER_COOK);
     }
 
     @Test

@@ -22,16 +22,15 @@ import otto.lineup.Slot;
 import otto.sleeper.SleeperAdapter;
 
 /**
- * Writes a lineup recommendation as the user reads it: a sentence or two
- * that name the week and say what is left of it when it is under way,
- * then each move on a line of its own ("⬆️ Start <b>A</b> over B, +3.4
- * points") with its reason under it, the projected total before and
- * after, and the lineup as a short list with each player's status beside
- * him.
+ * Writes a lineup recommendation as the user reads it: a sentence or two that
+ * name the week and say what is left of it when it is under way, then each move
+ * on a line of its own ("⬆️ Start <b>A</b> over B, +3.4 points") with its
+ * reason under it, the projected total before and after, and the lineup as a
+ * short list with each player's status beside him.
  *
- * Every name and number comes from the {@link LineupPlanner.LineupPlan},
- * whose reasons are already checked, and the week's games, so the text
- * needs no further check and goes to the user as it is.
+ * <p>Every name and number comes from the week's games and the
+ * {@link LineupPlanner.LineupPlan}, whose reasons are already checked, so the
+ * text goes to the user without a further check.
  */
 final class LineupMessage {
 

@@ -54,11 +54,11 @@ public class LineupAnswers {
     }
 
     /**
-     * Returns the recommended lineup for the week the user asked about,
-     * with the answer he reads already written into its message.
+     * Returns the recommended lineup for the week the user asked about, with
+     * the answer he reads in its message.
      *
-     * <p>Side effects: when a swap needs explaining, one or two model
-     * calls and one Decision Record of kind {@link RunKind#LINEUP_REASONS}.
+     * <p>Side effects: when a swap needs explaining, one or two model calls and
+     * one Decision Record of kind {@link RunKind#LINEUP_REASONS}.
      *
      * @param week "next", a week number, or null or blank for this week
      * @param delivery how the message reaches the user
