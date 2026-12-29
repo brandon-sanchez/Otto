@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
@@ -44,8 +46,8 @@ import otto.snapshot.SnapshotDiffer;
  * Check - a starter ruled Out is one problem, even when the status
  * transition and the now-illegal lineup both detect it. An NFL roster
  * move keeps its own message, because its advice is about a trade or a
- * pickup rather than that problem, except that a bench edge starting the
- * same player joins it. Every merged candidate's key is recorded in
+ * pickup rather than that problem, except that a bench edge asking for
+ * the same swap joins it. Every merged candidate's key is recorded in
  * both, so neither detector re-fires later.
  *
  * The Lock Ladder governs timing: one Alert on detect, one final
@@ -277,7 +279,11 @@ public class AlertService {
             LeagueWeek leagueWeek,
             Optional<RosterSnapshot> userRoster, Instant now) {
         Map<String, List<AlertCandidate>> groups = new LinkedHashMap<>();
+        Set<String> swapsSent = swapsRosterMovesSent();
         for (AlertCandidate candidate : sendable) {
+            if (swapAlreadySent(candidate, swapsSent)) {
+                continue;
+            }
             groups.computeIfAbsent(groupKey(candidate, sendable), key -> new ArrayList<>())
                     .add(candidate);
         }
@@ -291,7 +297,7 @@ public class AlertService {
                     .filter(candidate -> candidate.source() != AlertCandidate.Source.ROLE_SLIP
                             || roleSlipAdvice.slipOpen(candidate))
                     .toList();
-            if (unalerted.isEmpty() || startAlreadySent(group)) {
+            if (unalerted.isEmpty()) {
                 continue;
             }
             List<String> keys = unalerted.stream()
@@ -326,33 +332,32 @@ public class AlertService {
         if (rosterMove(candidate)) {
             return "key:" + candidate.key();
         }
-        return rosterMoveStartingSamePlayer(candidate, sendable)
+        return sendable.stream()
+                .filter(move -> candidate.key().equals(
+                        move.facts().get(RosterMoveDetector.SWAP_KEY)))
+                .findFirst()
                 .map(move -> "key:" + move.key())
                 .orElseGet(() -> candidate.playerId() == null ? "key:" + candidate.key()
                         : "player:" + candidate.playerId());
-    }
-
-    private static Optional<AlertCandidate> rosterMoveStartingSamePlayer(AlertCandidate candidate,
-            List<AlertCandidate> sendable) {
-        String starts = candidate.facts().get(BenchEdgeDetector.BENCH_ID);
-        if (candidate.source() != AlertCandidate.Source.EDGE || starts == null) {
-            return Optional.empty();
-        }
-        return sendable.stream()
-                .filter(AlertService::rosterMove)
-                .filter(move -> starts.equals(move.facts().get(BenchEdgeDetector.BENCH_ID)))
-                .findFirst();
     }
 
     private static boolean rosterMove(AlertCandidate candidate) {
         return candidate.source() == AlertCandidate.Source.ROSTER_MOVE;
     }
 
-    private boolean startAlreadySent(List<AlertCandidate> group) {
-        return group.stream().anyMatch(AlertService::rosterMove)
-                && group.stream().anyMatch(
-                        candidate -> candidate.source() == AlertCandidate.Source.EDGE
-                                && outbox.alreadySent("alert:" + candidate.key()));
+    private boolean swapAlreadySent(AlertCandidate candidate, Set<String> swapsRosterMovesSent) {
+        String swap = candidate.source() == AlertCandidate.Source.EDGE ? candidate.key()
+                : candidate.facts().get(RosterMoveDetector.SWAP_KEY);
+        return swap != null && (outbox.alreadySent("alert:" + swap)
+                || swapsRosterMovesSent.contains(swap));
+    }
+
+    private Set<String> swapsRosterMovesSent() {
+        return eventLog.all().stream()
+                .filter(event -> event.type() == EventType.ALERT_SENT)
+                .flatMap(event -> Stream.ofNullable(
+                        event.facts().get(RosterMoveDetector.SWAP_KEY)))
+                .collect(Collectors.toSet());
     }
 
     private Supplier<String> compose(AlertCandidate leading, AlertText written) {

@@ -1,7 +1,6 @@
 package otto.moves;
 
 import java.time.Instant;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -34,6 +33,7 @@ final class LineupImpact {
     private final Instant now;
     private final Map<String, String> positions;
     private final Map<String, Double> movable = new HashMap<>();
+    private final List<LineupSwap> bestSwaps;
 
     LineupImpact(LineupOptimizer optimizer, RosterSnapshot roster, WeekFacts week, Instant now) {
         this.optimizer = optimizer;
@@ -50,6 +50,8 @@ final class LineupImpact {
             week.projections().flatMap(table -> table.points(playerId, positions.get(playerId)))
                     .ifPresent(points -> movable.put(playerId, points));
         }
+        this.bestSwaps = optimizer.swaps(roster.starters(), optimizer.assign(week.startingSlots(),
+                movable, positions, roster.starters()).values(), movable);
     }
 
     /** Returns his projection this week, empty when he can't be moved. */
@@ -59,24 +61,42 @@ final class LineupImpact {
     }
 
     /**
-     * Returns the swap that sits a starter for the bench player with the
-     * highest projection, empty when none projects at least as many points.
+     * Returns the swap that sits a starter for a bench player who projects
+     * at least as many points. It is the swap the best lineup makes for
+     * him, or else the strongest bench player the best lineup leaves out.
+     *
+     * @param taken bench players another swap already starts
      */
-    Optional<LineupSwap> sitting(String starter) {
+    Optional<LineupSwap> sitting(String starter, Set<String> taken) {
+        Optional<LineupSwap> best = bestSwaps.stream()
+                .filter(swap -> swap.sitting().equals(starter))
+                .findFirst();
+        if (best.isPresent()) {
+            return best.filter(swap -> !taken.contains(swap.starting())).filter(this::legalOnItsOwn);
+        }
         return movable.keySet().stream()
                 .filter(playerId -> !roster.starters().contains(playerId))
-                .flatMap(bench -> swap(bench, starter).stream())
+                .filter(playerId -> !taken.contains(playerId))
+                .filter(playerId -> bestSwaps.stream()
+                        .noneMatch(swap -> swap.starting().equals(playerId)))
+                .filter(playerId -> movable.containsKey(starter))
+                .map(bench -> new LineupSwap(bench, starter,
+                        movable.get(bench) - movable.get(starter)))
                 .filter(swap -> swap.gain() >= 0)
+                .filter(this::legalOnItsOwn)
                 .max(Comparator.comparingDouble(LineupSwap::gain)
                         .thenComparing(LineupSwap::starting));
     }
 
-    /** Returns the swap that starts a bench player and gains the most, empty when none is legal. */
+    /**
+     * Returns the swap the best lineup makes to start a bench player, empty
+     * when it doesn't start him or needs other changes to fit him in.
+     */
     Optional<LineupSwap> starting(String bench) {
-        return roster.starters().stream()
-                .flatMap(starter -> swap(bench, starter).stream())
-                .max(Comparator.comparingDouble(LineupSwap::gain)
-                        .thenComparing(LineupSwap::sitting));
+        return bestSwaps.stream()
+                .filter(swap -> swap.starting().equals(bench))
+                .filter(this::legalOnItsOwn)
+                .findFirst();
     }
 
     /**
@@ -126,22 +146,15 @@ final class LineupImpact {
                 .sum();
     }
 
-    private Optional<LineupSwap> swap(String in, String out) {
-        if (!movable.containsKey(in) || !movable.containsKey(out)
-                || roster.starters().contains(in)) {
-            return Optional.empty();
-        }
+    private boolean legalOnItsOwn(LineupSwap swap) {
         Set<String> lineup = new HashSet<>(roster.starters());
         lineup.retainAll(movable.keySet());
-        lineup.remove(out);
-        lineup.add(in);
+        lineup.remove(swap.sitting());
+        lineup.add(swap.starting());
         Map<String, Double> points = new HashMap<>(movable);
         points.keySet().retainAll(lineup);
         List<Slot> open = slotsExcept(starter -> !movable.containsKey(starter));
-        Collection<String> placed = optimizer.assign(open, points, positions, lineup).values();
-        return placed.size() == lineup.size()
-                ? Optional.of(new LineupSwap(in, out, movable.get(in) - movable.get(out)))
-                : Optional.empty();
+        return optimizer.assign(open, points, positions, lineup).size() == lineup.size();
     }
 
     private List<Slot> slotsExcept(Predicate<String> fixed) {

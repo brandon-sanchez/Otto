@@ -47,6 +47,7 @@ public final class RosterMoveLeague {
     private final ObjectNode league;
     private final ArrayNode rosters;
     private final ObjectNode projections = projections();
+    private final ObjectNode players = playersFile();
 
     /**
      * Starts from the healthy league, where the user rosters neither
@@ -72,6 +73,16 @@ public final class RosterMoveLeague {
 
     public RosterMoveLeague projecting(String playerId, int receivingYards) {
         projections.putObject(playerId).put("rec_yd", receivingYards);
+        return this;
+    }
+
+    public RosterMoveLeague injured(String playerId, String designation) {
+        ((ObjectNode) players.get(playerId)).put("injury_status", designation);
+        return this;
+    }
+
+    public RosterMoveLeague onTeam(String playerId, String team) {
+        ((ObjectNode) players.get(playerId)).put("team", team);
         return this;
     }
 
@@ -121,7 +132,7 @@ public final class RosterMoveLeague {
         body(SleeperStubs.STATE_PATH, state);
         body(SleeperStubs.LEAGUE_PATH, league);
         body(SleeperStubs.ROSTERS_PATH, rosters);
-        body(SleeperStubs.PLAYERS_PATH, playersFile());
+        body(SleeperStubs.PLAYERS_PATH, players);
         body("/v1/projections/nfl/regular/2026/" + week, projections);
         body("/scores/nfl/regular/2026/" + week, games());
         body(SleeperStubs.LEAGUE_PATH + "/transactions/" + week,

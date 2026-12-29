@@ -12,7 +12,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
-import java.util.stream.Stream;
+import java.util.function.IntPredicate;
+import java.util.stream.DoubleStream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,8 +52,9 @@ import otto.storage.JsonStore;
  * a trade has to change who starts, and a free agent has to start or beat the
  * weakest player on the bench by the user's bench-swap margin.
  *
- * <p>The moves are worked out at most once per {@link #SCAN_INTERVAL},
- * because the files behind them are large and change a few times a day.
+ * <p>The files are read at most once per {@link #SCAN_INTERVAL},
+ * because they are large and change a few times a day. The user's lineup and
+ * bench are weighed on every call, so advice never rests on an old roster.
  */
 @Component
 public class RosterMoves {
@@ -95,65 +97,72 @@ public class RosterMoves {
         this.settings = settings;
     }
 
-    private record Scan(Instant at, List<RosterMove> moves) {
+    private record Findings(Instant at, List<Trade> trades, List<Injury> injuries) {
+    }
+
+    private record Trade(String playerId, LocalDate date, TradeEffect effect) {
+    }
+
+    private record Injury(String playerId, String name, String position, LocalDate date,
+            String team, int latestWeek, boolean outForSeason, List<Contender> contenders,
+            double teammatesWork) {
+    }
+
+    private record Contender(DirectoryPlayer player, Workload.Line line) {
     }
 
     private record Sources(Transactions transactions, WeeklyStats stats, Schedule schedule,
             PlayerIdMap ids, Map<String, DirectoryPlayer> players) {
     }
 
-    private record Subject(String playerId, String name, String position, Move move) {
-
-        String key(String kind) {
-            return "roster-move:%s:%s:%s".formatted(kind, playerId, move.date());
-        }
-    }
-
     /**
-     * Returns the moves that matter to the user's team now, leaving out one
-     * whose player has left the roster, whose free agent has been taken or
-     * whose lineup change has been made or can no longer be made.
+     * Returns the moves that matter to the user's team now, weighed against
+     * his current lineup and bench.
      *
      * <p>Side effects: once per {@link #SCAN_INTERVAL}, reads the stored
-     * nflverse files and writes what it found. When the files can't be
-     * read, it returns nothing and the next call tries again.
+     * nflverse files and writes what they say about his players. When the
+     * files are missing or can't be read, it returns nothing and the next
+     * call tries again.
      */
     public List<RosterMove> affecting(LeagueWeek league, RosterSnapshot roster, Instant now) {
-        Set<String> rostered = rostered(league);
-        return scanned(league, roster, now).stream()
-                .filter(move -> roster.players().contains(move.playerId()))
-                .filter(move -> move.pickupId() == null || !rostered.contains(move.pickupId()))
-                .filter(move -> move.swap() == null || open(move.swap(), league, roster, now))
-                .toList();
-    }
-
-    private static boolean open(LineupSwap swap, LeagueWeek league, RosterSnapshot roster,
-            Instant now) {
-        return roster.starters().contains(swap.sitting())
-                && roster.players().contains(swap.starting())
-                && !roster.starters().contains(swap.starting())
-                && league.week().games().map(games -> Stream.of(swap.starting(), swap.sitting())
-                        .noneMatch(playerId -> games.locked(roster.playerTeams().get(playerId),
-                                now)))
-                        .orElse(true);
-    }
-
-    private List<RosterMove> scanned(LeagueWeek league, RosterSnapshot roster, Instant now) {
         try {
-            Optional<Scan> held = store.read(DOCUMENT, Scan.class);
-            if (held.isPresent() && Duration.between(held.get().at(), now)
-                    .compareTo(SCAN_INTERVAL) < 0) {
-                return held.get().moves();
-            }
-            List<RosterMove> moves = sources()
-                    .map(sources -> scan(sources, league, roster, now))
-                    .orElse(List.of());
-            store.write(DOCUMENT, new Scan(now, moves));
-            return moves;
+            return fantasySeasonOver(league) ? List.of()
+                    : weighed(findings(league, roster, now), league, roster, now);
         } catch (RuntimeException e) {
             log.error("Cannot work out which NFL roster moves affect the user's team", e);
             return List.of();
         }
+    }
+
+    private List<RosterMove> weighed(Findings findings, LeagueWeek league, RosterSnapshot roster,
+            Instant now) {
+        LineupImpact impact = new LineupImpact(optimizer, roster, league.week(), now);
+        double margin = settings.edgeThreshold();
+        List<RosterMove> moves = new ArrayList<>();
+        Set<String> taken = new HashSet<>();
+        for (Trade trade : findings.trades()) {
+            traded(trade, league, roster, now, impact, margin, taken).ifPresent(move -> {
+                moves.add(move);
+                taken.add(move.swap().starting());
+            });
+        }
+        for (Injury injury : findings.injuries()) {
+            backfilled(injury, league, roster, now, impact, margin)
+                    .filter(move -> taken.add(move.pickupId()))
+                    .ifPresent(moves::add);
+        }
+        return List.copyOf(moves);
+    }
+
+    private Findings findings(LeagueWeek league, RosterSnapshot roster, Instant now) {
+        Optional<Findings> held = store.read(DOCUMENT, Findings.class);
+        if (held.isPresent()
+                && Duration.between(held.get().at(), now).compareTo(SCAN_INTERVAL) < 0) {
+            return held.get();
+        }
+        Optional<Findings> found = sources().map(sources -> scan(sources, league, roster, now));
+        found.ifPresent(findings -> store.write(DOCUMENT, findings));
+        return found.orElse(new Findings(now, List.of(), List.of()));
     }
 
     private Optional<Sources> sources() {
@@ -172,35 +181,32 @@ public class RosterMoves {
                 players.get().players()));
     }
 
-    private List<RosterMove> scan(Sources sources, LeagueWeek league, RosterSnapshot roster,
+    private static Findings scan(Sources sources, LeagueWeek league, RosterSnapshot roster,
             Instant now) {
-        if (fantasySeasonOver(league)) {
-            return List.of();
-        }
         LocalDate today = now.atZone(EASTERN).toLocalDate();
-        LineupImpact impact = new LineupImpact(optimizer, roster, league.week(), now);
-        double margin = settings.edgeThreshold();
-        List<RosterMove> moves = new ArrayList<>();
+        List<Trade> trades = new ArrayList<>();
+        List<Injury> injuries = new ArrayList<>();
         for (String playerId : roster.players()) {
             String position = roster.playerPositions().getOrDefault(playerId, "");
             Optional<String> gsisId = sources.ids().gsisFor(playerId);
             if (gsisId.isEmpty() || !POSITIONS.contains(position)) {
                 continue;
             }
-            String name = roster.playerNames().getOrDefault(playerId, playerId);
             latest(sources, gsisId.get(), Kind.TRADED)
-                    .map(move -> new Subject(playerId, name, position, move))
-                    .flatMap(subject -> traded(subject, sources, league, roster, today, impact,
-                            margin))
-                    .ifPresent(moves::add);
+                    .map(move -> new Trade(playerId, move.date(), effect(name(roster, playerId),
+                            position, move, sources, league.week())))
+                    .ifPresent(trades::add);
             latest(sources, gsisId.get(), Kind.INJURED_RESERVE)
                     .filter(move -> !move.date().isBefore(today.minusDays(INJURY_NEWS_DAYS)))
-                    .map(move -> new Subject(playerId, name, position, move))
-                    .flatMap(subject -> backfilled(subject, sources, league, roster, now, impact,
-                            margin))
-                    .ifPresent(moves::add);
+                    .flatMap(move -> injury(playerId, name(roster, playerId), position, move,
+                            sources, league.week()))
+                    .ifPresent(injuries::add);
         }
-        return List.copyOf(moves);
+        return new Findings(now, List.copyOf(trades), List.copyOf(injuries));
+    }
+
+    private static String key(String kind, String playerId, LocalDate date) {
+        return "roster-move:%s:%s:%s".formatted(kind, playerId, date);
     }
 
     private static boolean fantasySeasonOver(LeagueWeek league) {
@@ -211,43 +217,46 @@ public class RosterMoves {
     private static Optional<Move> latest(Sources sources, String gsisId, Kind kind) {
         return sources.transactions().rows().stream()
                 .filter(move -> move.kind() == kind && move.gsisId().equals(gsisId))
-                .max(Comparator.comparing(Move::date));
+                .reduce((held, next) -> next.date().isBefore(held.date())
+                        || next.date().equals(held.date()) && next.to().equals(held.from())
+                                ? held : next);
     }
 
-    private static Optional<RosterMove> traded(Subject subject, Sources sources,
-            LeagueWeek league, RosterSnapshot roster, LocalDate today, LineupImpact impact,
-            double margin) {
-        Move move = subject.move();
-        String playerId = subject.playerId();
-        if (!move.to().equals(roster.playerTeams().get(playerId))
-                || !league.week().canPlay(roster, playerId)
-                || roster.reserve().contains(playerId) || roster.taxi().contains(playerId)) {
+    private static Optional<RosterMove> traded(Trade news, LeagueWeek league,
+            RosterSnapshot roster, Instant now, LineupImpact impact, double margin,
+            Set<String> taken) {
+        TradeEffect trade = news.effect();
+        String playerId = news.playerId();
+        if (!roster.players().contains(playerId)
+                || !trade.to().equals(roster.playerTeams().get(playerId))
+                || impact.points(playerId).isEmpty()) {
             return Optional.empty();
         }
-        TradeEffect trade = effect(subject.name(), subject.position(), move, sources,
-                league.week());
         if (trade.after().count() == 0) {
-            return move.date().isBefore(today.minusDays(TRADE_NEWS_DAYS)) ? Optional.empty()
-                    : impact.sitting(playerId).map(swap -> message(subject, "traded", swap,
+            boolean old = news.date().isBefore(
+                    now.atZone(EASTERN).toLocalDate().minusDays(TRADE_NEWS_DAYS));
+            return old || !roster.starters().contains(playerId) ? Optional.empty()
+                    : impact.sitting(playerId, taken).map(swap -> message(news, "traded", swap,
                             MoveWording.justTraded(trade, wording(swap, roster, impact))));
         }
         if (trade.firstGameVerdict().isPresent()) {
             TradeEffect.FirstGame verdict = trade.firstGameVerdict().get();
-            return swapMatchingForm(playerId, verdict.good(), roster, impact, margin)
-                    .map(swap -> message(subject, "first-game", swap, MoveWording.firstGame(trade,
+            return swapMatchingForm(playerId, verdict.good(), roster, impact, margin, taken)
+                    .map(swap -> message(news, "first-game", swap, MoveWording.firstGame(trade,
                             verdict, wording(swap, roster, impact))));
         }
         return trade.newsworthyChange()
-                ? swapMatchingForm(playerId, trade.pointsAfterOverBefore() > 1, roster, impact, margin)
-                        .map(swap -> message(subject, "settled", swap,
+                ? swapMatchingForm(playerId, trade.pointsAfterOverBefore() > 1, roster, impact,
+                        margin, taken)
+                        .map(swap -> message(news, "settled", swap,
                                 MoveWording.settled(trade, wording(swap, roster, impact))))
                 : Optional.empty();
     }
 
     private static Optional<LineupSwap> swapMatchingForm(String playerId, boolean doingWell,
-            RosterSnapshot roster, LineupImpact impact, double margin) {
+            RosterSnapshot roster, LineupImpact impact, double margin, Set<String> taken) {
         if (roster.starters().contains(playerId)) {
-            return doingWell ? Optional.empty() : impact.sitting(playerId);
+            return doingWell ? Optional.empty() : impact.sitting(playerId, taken);
         }
         return doingWell ? impact.starting(playerId).filter(swap -> swap.gain() >= margin)
                 : Optional.empty();
@@ -266,46 +275,20 @@ public class RosterMoves {
 
     private static TradeEffect effect(String name, String position, Move move, Sources sources,
             WeekFacts week) {
+        int leftBefore = firstWeek(gamesFrom(sources, move.from(), move.date()));
+        int joinedFrom = firstWeek(gamesFrom(sources, move.to(), move.date()));
         return new TradeEffect(name, move.from(), move.to(),
-                Workload.of(sources.stats(), move.gsisId(), move.from(), position, week.scoring()),
-                Workload.of(sources.stats(), move.gsisId(), move.to(), position, week.scoring()));
+                Workload.of(sources.stats(), move.gsisId(), move.from(),
+                        played -> played < leftBefore, position, week.scoring()),
+                Workload.of(sources.stats(), move.gsisId(), move.to(),
+                        played -> played >= joinedFrom, position, week.scoring()));
     }
 
-    private static RosterMove message(Subject subject, String kind, LineupSwap swap,
+    private static RosterMove message(Trade news, String kind, LineupSwap swap,
             MoveWording.Text text) {
-        return new RosterMove(subject.key(kind), subject.playerId(), subject.name(),
-                subject.move().to(), null, swap, text.message(), text.why());
-    }
-
-    private static Optional<RosterMove> backfilled(Subject subject, Sources sources,
-            LeagueWeek league, RosterSnapshot roster, Instant now, LineupImpact impact,
-            double margin) {
-        String team = subject.move().to();
-        PlayerHealth health = roster.playerHealth().getOrDefault(subject.playerId(),
-                PlayerHealth.ACTIVE);
-        List<Schedule.Game> left = gamesFrom(sources, team, subject.move().date());
-        Optional<Schedule.Game> latest = left.stream().filter(Schedule.Game::finished)
-                .max(Comparator.comparingInt(Schedule.Game::week));
-        if (!health.rulesOutPlaying() || latest.isEmpty()) {
-            return Optional.empty();
-        }
-        List<Contender> contenders = contenders(subject, sources, latest.get().week(), league);
-        if (contenders.stream().anyMatch(
-                each -> roster.players().contains(each.player().playerId()))) {
-            return Optional.empty();
-        }
-        Set<String> rostered = rostered(league);
-        return contenders.stream()
-                .filter(each -> !rostered.contains(each.player().playerId()))
-                .sorted(Comparator.comparingDouble((Contender each) -> each.line().points())
-                        .reversed())
-                .flatMap(each -> pickup(subject, each, contenders, league, roster, now,
-                        new Absence(latest.get().week(), left.size() <= FEWEST_GAMES_MISSED),
-                        impact, margin).stream())
-                .findFirst();
-    }
-
-    private record Absence(int latestWeekWithoutHim, boolean seasonOver) {
+        return new RosterMove(key(kind, news.playerId(), news.date()), news.playerId(),
+                news.effect().player(), news.effect().to(), null, swap, text.message(),
+                text.why());
     }
 
     private static List<Schedule.Game> gamesFrom(Sources sources, String team, LocalDate day) {
@@ -316,32 +299,72 @@ public class RosterMoves {
                 .toList();
     }
 
-    private record Contender(DirectoryPlayer player, Workload.Line line) {
+    private static int firstWeek(List<Schedule.Game> games) {
+        return games.stream().mapToInt(Schedule.Game::week).min().orElse(Integer.MAX_VALUE);
     }
 
-    private static List<Contender> contenders(Subject subject, Sources sources, int week,
-            LeagueWeek league) {
-        String position = subject.position();
-        List<Contender> teammates = sources.stats().rows().stream()
-                .filter(row -> row.week() == week && row.team().equals(subject.move().to())
+    private static Optional<Injury> injury(String playerId, String name, String position,
+            Move move, Sources sources, WeekFacts week) {
+        String team = move.to();
+        List<Schedule.Game> left = gamesFrom(sources, team, move.date());
+        int firstWeekOut = firstWeek(left);
+        Optional<Schedule.Game> latest = left.stream().filter(Schedule.Game::finished)
+                .max(Comparator.comparingInt(Schedule.Game::week));
+        double enough = RUNNING_BACK.equals(position) ? PICKUP_WORK_BACK : PICKUP_WORK_RECEIVER;
+        IntPredicate beforeHeWasHurt = played -> played < firstWeekOut;
+        if (latest.isEmpty() || Workload.of(sources.stats(), move.gsisId(), team,
+                beforeHeWasHurt, position, week.scoring()).perGame().work() < enough) {
+            return Optional.empty();
+        }
+        List<WeeklyStats.StatLine> teammates = sources.stats().rows().stream()
+                .filter(row -> row.week() == latest.get().week() && row.team().equals(team)
                         && row.position().equals(position)
-                        && !row.gsisId().equals(subject.move().gsisId()))
+                        && !row.gsisId().equals(move.gsisId()))
+                .toList();
+        double most = work(teammates, week).max().orElse(0);
+        List<Contender> contenders = teammates.stream()
+                .filter(row -> Workload.line(row, week.scoring()).work()
+                        >= Math.max(most * SPLIT_SHARE, enough))
+                .filter(row -> Workload.line(row, week.scoring()).work()
+                        > Workload.of(sources.stats(), row.gsisId(), team, beforeHeWasHurt,
+                                position, week.scoring()).perGame().work())
                 .flatMap(row -> sources.ids().sleeperForGsis(row.gsisId())
                         .map(sources.players()::get)
                         .map(player -> new Contender(player,
-                                Workload.line(row, league.week().scoring())))
+                                Workload.line(row, week.scoring())))
                         .stream())
                 .toList();
-        double most = teammates.stream().mapToDouble(each -> each.line().work()).max().orElse(0);
-        double enough = Math.max(most * SPLIT_SHARE,
-                RUNNING_BACK.equals(position) ? PICKUP_WORK_BACK : PICKUP_WORK_RECEIVER);
-        return teammates.stream().filter(each -> each.line().work() >= enough).toList();
+        return Optional.of(new Injury(playerId, name, position, move.date(), team,
+                latest.get().week(), left.size() <= FEWEST_GAMES_MISSED, contenders,
+                work(teammates, week).sum()));
     }
 
-    private static Optional<RosterMove> pickup(Subject subject, Contender best,
-            List<Contender> contenders, LeagueWeek league, RosterSnapshot roster, Instant now,
-            Absence absence, LineupImpact impact, double margin) {
-        String playerId = subject.playerId();
+    private static DoubleStream work(List<WeeklyStats.StatLine> rows, WeekFacts week) {
+        return rows.stream().mapToDouble(row -> Workload.line(row, week.scoring()).work());
+    }
+
+    private static Optional<RosterMove> backfilled(Injury injury, LeagueWeek league,
+            RosterSnapshot roster, Instant now, LineupImpact impact, double margin) {
+        PlayerHealth health = roster.playerHealth().getOrDefault(injury.playerId(),
+                PlayerHealth.ACTIVE);
+        if (!roster.players().contains(injury.playerId()) || !health.rulesOutPlaying()
+                || injury.contenders().stream().anyMatch(
+                        each -> roster.players().contains(each.player().playerId()))) {
+            return Optional.empty();
+        }
+        Set<String> rostered = rostered(league);
+        return injury.contenders().stream()
+                .filter(each -> !rostered.contains(each.player().playerId()))
+                .sorted(Comparator.comparingDouble((Contender each) -> each.line().points())
+                        .reversed())
+                .flatMap(each -> pickup(injury, each, league, roster, now, impact, margin)
+                        .stream())
+                .findFirst();
+    }
+
+    private static Optional<RosterMove> pickup(Injury injury, Contender best, LeagueWeek league,
+            RosterSnapshot roster, Instant now, LineupImpact impact, double margin) {
+        String playerId = injury.playerId();
         OptionalDouble projected = impact.projection(best.player());
         boolean starts = impact.gainFrom(best.player()) >= margin;
         Optional<Backfill.BenchPlayer> beats = starts ? Optional.empty()
@@ -357,30 +380,32 @@ public class RosterMoves {
         if (choice.playerId().isEmpty()) {
             return Optional.empty();
         }
-        Backfill backfill = new Backfill(subject.name(), subject.move().to(),
-                absence.seasonOver(), RUNNING_BACK.equals(subject.position()), teammate(best),
-                contenders.stream().filter(each -> each != best)
+        Backfill backfill = new Backfill(injury.name(), injury.team(), injury.outForSeason(),
+                injury.position(), teammate(best),
+                injury.contenders().stream()
+                        .filter(each -> !each.player().playerId().equals(
+                                best.player().playerId()))
                         .max(Comparator.comparingDouble(each -> each.line().work()))
                         .map(RosterMoves::teammate),
-                absence.latestWeekWithoutHim(),
-                league.week().weekNumber().orElse(0) == absence.latestWeekWithoutHim() + 1,
+                best.line().work() * 2 > injury.teammatesWork(), injury.latestWeek(),
+                league.week().weekNumber().orElse(0) == injury.latestWeek() + 1,
                 projected.getAsDouble(), beats);
         MoveWording.Text text = MoveWording.pickup(backfill,
-                room(subject, choice, absence.seasonOver(), league, roster, now));
-        return Optional.of(new RosterMove(subject.key("backfill"), playerId, subject.name(),
-                subject.move().to(), best.player().playerId(), null, text.message(), text.why()));
+                room(playerId, choice, injury.outForSeason(), league, roster, now));
+        return Optional.of(new RosterMove(key("backfill", playerId, injury.date()), playerId,
+                injury.name(), injury.team(), best.player().playerId(), null, text.message(),
+                text.why()));
     }
 
     private static Backfill.Teammate teammate(Contender contender) {
         return new Backfill.Teammate(contender.player().fullName(), contender.line());
     }
 
-    private static MoveWording.Room room(Subject subject, Pickups.Choice choice,
-            boolean seasonOver, LeagueWeek league, RosterSnapshot roster, Instant now) {
+    private static MoveWording.Room room(String playerId, Pickups.Choice choice,
+            boolean outForSeason, LeagueWeek league, RosterSnapshot roster, Instant now) {
         if (league.league().activeRosterSpots() > roster.activePlayerCount()) {
             return MoveWording.Room.OPEN_SPOT;
         }
-        String playerId = subject.playerId();
         boolean irOpen = RosterPlans.forStatusChange(league.league(), roster, league.week(), now,
                         new RosterPlans.DecisionSubject(playerId,
                                 roster.playerHealth().get(playerId), true, choice,
@@ -392,7 +417,7 @@ public class RosterMoves {
         }
         boolean redraft = league.league().rules().format()
                 .filter(LeagueRules.LeagueFormat.REDRAFT::equals).isPresent();
-        return redraft && seasonOver && !roster.reserve().contains(playerId)
+        return redraft && outForSeason && !roster.reserve().contains(playerId)
                 ? MoveWording.Room.DROP_HURT_PLAYER : MoveWording.Room.DROP_SOMEONE;
     }
 
