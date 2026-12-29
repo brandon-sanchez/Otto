@@ -19,6 +19,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import otto.advice.AdviceAnswer;
 import otto.advice.AdviceCheck;
 import otto.advice.AdviceForm;
+import otto.advice.AdvicePrompt;
 import otto.advice.Citations;
 import otto.advice.EvidenceBundle;
 import otto.advice.FriendVoice;
@@ -72,6 +73,7 @@ final class BoardForm implements AdviceForm<BoardAnswer> {
             production, and say his usage this week is not known yet. Weigh every
             candidate against the roster needs and the user's roster: an empty slot
             first, then weak slots, and a large upgrade anywhere can beat a small patch.
+            """ + AdvicePrompt.DECIDING_FACTS + """
 
             Rank only players worth a claim, best first, and never pad the list. When
             no pickup improves the roster, set "hold" to true, open by telling the user

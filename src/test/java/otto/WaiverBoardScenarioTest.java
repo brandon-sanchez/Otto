@@ -34,6 +34,7 @@ import otto.nflverse.NflverseFeedService;
 import otto.records.Candidate;
 import otto.records.DecisionRecord;
 import otto.records.DecisionRecords;
+import otto.records.Evidence;
 import otto.records.Outcome;
 import otto.records.RunKind;
 import otto.research.ResearchDiscovery;
@@ -148,9 +149,14 @@ class WaiverBoardScenarioTest extends WireSeamTest {
     }
 
     private void aWaiverWeekOnDisk(String scheduleFixture) {
+        aWaiverWeekOnDisk(scheduleFixture, "nflverse/stats-player-week-waivers-every-team.csv");
+    }
+
+    private void aWaiverWeekOnDisk(String scheduleFixture, String statsFixture) {
         SleeperStubs.waiverWeek(sleeper);
         NflverseStubs.waiverWeekReadyForTheBoard(nflverse);
         NflverseStubs.stubCsv(nflverse, NflverseStubs.SCHEDULE_PATH, scheduleFixture);
+        NflverseStubs.stubCsv(nflverse, NflverseStubs.STATS_2026_PATH, statsFixture);
         OutboundStubs.telegramOk(telegram);
         OutboundStubs.llmPhrases(llm, "A lineup alert.");
         checkRunner.runCheck();
@@ -212,7 +218,7 @@ class WaiverBoardScenarioTest extends WireSeamTest {
 
         assertThat(onlyBoardRecord().comparisons().path("lanes").fieldNames())
                 .toIterable()
-                .containsExactlyInAnyOrder("MatchupLane", "NewsLane", "ProductionLane",
+                .containsExactlyInAnyOrder("AnalyticsLane", "MatchupLane", "NewsLane", "ProductionLane",
                         "ProjectionLane", "TrendingLane", "UsageLane");
     }
 
@@ -347,6 +353,34 @@ class WaiverBoardScenarioTest extends WireSeamTest {
             assertThat(evidence.publishedAt()).isPresent();
         });
         assertThat(record.outcome()).isInstanceOf(Outcome.SentBoard.class);
+    }
+
+    @Test
+    void aCandidateIsExplainedByTheGrowingShareThatDecidesTheClaim() {
+        String growing = "Bucky Irving's share of his team's carries jumped to 67% in week 3 "
+                + "from 39% before that, and nobody on your bench has that kind of role.";
+        aWaiverWeekOnDisk("nflverse/games-waivers.csv",
+                "nflverse/stats-player-week-receiving-back-spike.csv");
+        OutboundStubs.llmAdvisesInOrderOn(llm, BOARD_REQUEST,
+                board(false, OPENING, List.of(entry("10001", growing)), List.of()));
+        clock.set(FALLBACK);
+        checkRunner.runCheck();
+
+        llm.verify(1, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                .withRequestBody(containing(BOARD_REQUEST))
+                .withRequestBody(containing("67% in week 3, up from 39% in weeks 1 to 2")));
+        assertThat(boardMessages()).singleElement()
+                .satisfies(message -> assertThat(message).contains(growing));
+    }
+
+    @Test
+    void aCandidatesFactsAreNotRepeatedByTheLaneThatAddsHisTrend() {
+        tuesdayEveningWithTheModelAnswering(board(false, OPENING, List.of(IRVING), List.of()));
+
+        assertThat(onlyBoardRecord().evidence()).extracting(Evidence::id)
+                .contains("unknown-10001", "usage-10001")
+                .doesNotContain("matchup-player-snap-share-10001", "carries-10001",
+                        "usage-season-10001", "first-reads-10001");
     }
 
     @Test

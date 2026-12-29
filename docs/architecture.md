@@ -98,7 +98,7 @@ A few details matter here:
 
 ### The waiver board
 
-The waiver board is the largest thing the Check builds. At 6 p.m. Pacific on the day before a league's claims run, Otto screens every free agent and collects evidence from several sources: projections, usage, matchups, news and Sleeper's trending adds. The model ranks the candidates and proposes FAAB bids. Code checks the board, including that every bid fits inside bounds it computed from the budget you have left. The top five go out, and a **View all options** button shows the rest.
+The waiver board is the largest thing the Check builds. At 6 p.m. Pacific on the day before a league's claims run, Otto screens every free agent and collects evidence from several sources: projections, usage and its trend, efficiency, matchups, news and Sleeper's trending adds. The model ranks the candidates and proposes FAAB bids. Code checks the board, including that every bid fits inside bounds it computed from the budget you have left. The top five go out, and a **View all options** button shows the rest.
 
 If the latest week's stats are late, the board waits. Three hours before the deadline, it fills the gap from Sleeper's stats or goes out with a note saying what is missing. Each week, Otto also builds simpler baseline boards and later scores every board on what its pickups added to your lineup, so the evidence-based board can be judged and rolled back ([ADR-0006](adr/0006-waivers-and-faab.md)).
 

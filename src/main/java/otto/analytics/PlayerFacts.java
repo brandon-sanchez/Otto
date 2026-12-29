@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import otto.advice.EvidenceItem;
 
@@ -22,6 +23,11 @@ public record PlayerFacts(String playerId, String name, List<PlayerFact> facts, 
 
     public PlayerFacts {
         facts = facts.stream().sorted(Comparator.comparing(PlayerFact::kind)).toList();
+    }
+
+    PlayerFacts only(Set<PlayerFact.Kind> kinds) {
+        return new PlayerFacts(playerId, name,
+                facts.stream().filter(fact -> kinds.contains(fact.kind())).toList(), readAt);
     }
 
     /**
