@@ -15,7 +15,10 @@ enum TraceKind {
     CHAT_TEXT("chat-text", 30),
 
     /** How each model call went, with no text. */
-    CALL("calls", 365);
+    CALL("calls", 365),
+
+    /** The answers the user marked as not helpful. */
+    UNHELPFUL("unhelpful", 365);
 
     /** Ids become key segments, so nothing in one may reshape a key. */
     private static final Pattern SEGMENT = Pattern.compile("[A-Za-z0-9_-]+");

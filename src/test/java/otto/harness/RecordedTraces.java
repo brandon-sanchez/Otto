@@ -13,6 +13,7 @@ import otto.traces.ChatText;
 import otto.traces.ModelCall;
 import otto.traces.TraceObjects;
 import otto.traces.Traces;
+import otto.traces.Unhelpful;
 
 /** Traces kept in memory, to read back what a test's model calls left. */
 public class RecordedTraces implements TraceObjects {
@@ -53,6 +54,11 @@ public class RecordedTraces implements TraceObjects {
     /** What was said in each saved chat answer. */
     public List<ChatText> chatTexts() {
         return read("chat-text/", ChatText.class);
+    }
+
+    /** The answers marked as not helpful. */
+    public List<Unhelpful> unhelpful() {
+        return read("unhelpful/", Unhelpful.class);
     }
 
     private <T> List<T> read(String root, Class<T> type) {

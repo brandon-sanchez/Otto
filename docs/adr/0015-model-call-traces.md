@@ -12,6 +12,7 @@ Decision Records are locked for years and never expire. A trace is the opposite:
 | --- | --- | --- |
 | `calls/` | One record for each model call | 365 days |
 | `chat-text/` | What was said in each chat answer | 30 days |
+| `unhelpful/` | Which chat answers the user marked as not helpful | 365 days |
 
 The scheduled function and the webhook may add objects and may not read, list or delete them. Only the account deletion function may list and delete them. The owner reads them with their own AWS sign-in.
 
@@ -36,6 +37,10 @@ The field names follow OpenTelemetry's names for AI calls. Those names are still
 A Decision Record already holds the full text of fact-checked advice, but nothing else keeps the text of a chat answer. Each one is saved with everything needed to run it again: the prompt's name and version, every message the model was sent, each tool call with its arguments and result, and the reply. A question about several leagues saves one for each league. Credentials are taken out first, the same way as in a Decision Record.
 
 It is on until the user sends `/savechats off`, which code reads before any model does. The setting is stored before the reply says it changed, and it is read behind the answer, so it never holds one up. The setting covers every league. If it cannot be read, nothing is saved. Turning it off stops new saves, and what is already saved goes within 30 days or at once with `/deleteaccount`.
+
+## The user can say an answer did not help
+
+Every chat answer a model wrote has a "Not helpful" button. A tap saves the answer's trace id and league with no text, so it works with chat saving turned off. Alerts have no such button, because Ignore and Mute already say it. The tap waits for the save, so the user is told whether it was kept.
 
 ## Saving never holds up an answer
 

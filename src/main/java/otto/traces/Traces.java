@@ -26,9 +26,9 @@ import otto.records.RedactedCredentials;
 import otto.storage.OttoJson;
 
 /**
- * Saves traces behind the work they describe. A save never throws and
- * never makes an answer or an alert wait: it runs on its own thread, and
- * one that fails is logged and lost.
+ * Saves traces. A {@code save} runs behind the work it describes: it
+ * never throws and never makes an answer or an alert wait, and one that
+ * fails is logged and lost.
  */
 @Component
 public class Traces {
@@ -77,6 +77,17 @@ public class Traces {
                 put(TraceKind.CHAT_TEXT, text.at(), name, text);
             }
         });
+    }
+
+    /**
+     * Saves the user's word that an answer did not help before it
+     * returns, so the user can be told whether it was kept.
+     *
+     * @throws RuntimeException when it could not be saved
+     */
+    public void saveNow(Unhelpful mark) {
+        put(TraceKind.UNHELPFUL, mark.at(), mark.leagueId() == null ? mark.traceId()
+                : mark.traceId() + "-" + mark.leagueId(), mark);
     }
 
     private void put(TraceKind kind, Instant at, String name, Object value) {

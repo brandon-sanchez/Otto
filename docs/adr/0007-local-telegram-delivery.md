@@ -95,10 +95,10 @@ The answer to a refused tap is the only part of this the user reads, so
 it has to be true of his case. The two refusals are not the same case.
 A tap that names another chat is a stranger's, and "I do not answer
 this chat" is what it deserves. A tap that names no chat is almost
-always the user's own, on an Alert he left for a day or two, and
+always the user's own, on a message he left for a day or two, and
 telling him he is in the wrong chat would be false as well as
-confusing: it is his chat, and the Alert is the thing that is out of
-date. That tap is answered with "That alert is too old to act on. Ask
+confusing: it is his chat, and the message is the thing that is out of
+date. That tap is answered with "That message is too old to act on. Ask
 me instead", which is true and gives him the way forward.
 
 Both refusals act on no Alert, and both are answered. Only the wording
