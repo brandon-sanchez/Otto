@@ -161,6 +161,7 @@ You can ask about:
 - **Trades.** Whether a trade is fair, priced two ways: what it does for each roster this season, and what both sides are worth on the trade market. Named offers to send to named managers, with why each one would say yes. Near and after the deadline, answers say whether trading is still open.
 - **Buy low, sell high.** Players whose usage held while their points slumped, players scoring above what their usage is worth, and whether to trade for an injured player.
 - **Players and stats.** News, ceiling and floor, snap share, target share, air yards, Next Gen Stats, where a player ranks, the top 10 (or up to 50) at any stat, and a team's usage by position.
+- **Trends.** A player's snap share, target share, carry share or fantasy points week by week, with byes marked, and whether his role is growing or it's too early to say.
 - **Matchups.** How a defense ranks against a position, which of its starters are out, and how hard a team's remaining schedule is.
 - **Game totals.** Which of your games betting markets expect to be high scoring, and how many points each team is implied for.
 - **The league.** Standings, the playoff race, and another manager's roster.

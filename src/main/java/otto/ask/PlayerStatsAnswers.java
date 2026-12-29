@@ -165,9 +165,7 @@ public class PlayerStatsAnswers {
             Instant now, AnswerDelivery delivery) {
         Optional<Position> position = Position.of(player.position());
         if (position.isEmpty()) {
-            return ToolAnswer.unavailable(("I keep usage stats for quarterbacks, running backs, "
-                    + "receivers and tight ends, and %s plays %s").formatted(player.fullName(),
-                    player.position()));
+            return ToolAnswer.unavailable(noStatsKept(player));
         }
         Set<Position> comparison = EnumSet.noneOf(Position.class);
         if (rankPositions == null || rankPositions.isEmpty()) {
@@ -190,6 +188,75 @@ public class PlayerStatsAnswers {
             return ToolAnswer.unavailable("I rank fantasy points within one position. "
                     + "I can compare usage stats across positions.");
         }
+        ToolAnswer<Stored> read = stored(player, position.get(), span, asked, comparison);
+        if (read.facts() == null) {
+            return ToolAnswer.unavailable(read.unavailable());
+        }
+        Stored stored = read.facts();
+        Optional<EvidenceItem> points = fantasyPoints
+                ? Optional.of(leaguePoints(stored.subject(), league, stored.usage(), now))
+                : Optional.empty();
+        return written(stored.subject(), points, stored.opened(), stored.usage().season(), league,
+                now, delivery);
+    }
+
+    /**
+     * Lists one player's stat week by week, byes marked, and says whether it is
+     * rising or falling. Code writes the message; no model is called.
+     *
+     * <p>Side effects: reads the stored nflverse documents and the player
+     * directory. Fantasy points also read Sleeper's stats for the weeks and the
+     * bound league's matchups and rosters (see {@link LeaguePoints}).
+     *
+     * @param reference the player, by name or Sleeper player id
+     * @param span the weeks to list; the whole season lists the last
+     *        {@link StatTrend#DEFAULT_GAMES} games
+     * @return the message, or why there is none in words fit to show the user
+     */
+    public ToolAnswer<Answer> trend(String reference, StatsSpan span, StatTrend.Stat stat) {
+        if (span instanceof StatsSpan.OneWeek || span instanceof StatsSpan.WeeksAgo) {
+            return ToolAnswer.unavailable("a trend covers several weeks, so give lastGames "
+                    + "or no span at all");
+        }
+        StatsSpan weeks = span instanceof StatsSpan.Season
+                ? new StatsSpan.LastGames(StatTrend.DEFAULT_GAMES) : span;
+        return switch (lookup.find(reference)) {
+            case PlayerLookup.Match.NotFound notFound -> ToolAnswer.unavailable(notFound.reason());
+            case PlayerLookup.Match.Found found -> Position.of(found.player().position())
+                    .map(position -> trend(stored(found.player(), position, weeks, null,
+                            Set.of(position)), stat))
+                    .orElseGet(() -> ToolAnswer.unavailable(noStatsKept(found.player())));
+        };
+    }
+
+    private ToolAnswer<Answer> trend(ToolAnswer<Stored> read, StatTrend.Stat stat) {
+        if (read.facts() == null) {
+            return ToolAnswer.unavailable(read.unavailable());
+        }
+        Stored stored = read.facts();
+        PlayerStatsEvidence.Subject subject = stored.subject();
+        if (stat != StatTrend.Stat.FANTASY_POINTS) {
+            return ToolAnswer.of(new Answer(subject.name(), StatTrend.ofShare(stat, subject,
+                    stored.usage(), stored.schedule())));
+        }
+        return ToolAnswer.from(loader.league(), league -> {
+            LeagueScoring scoring = new LeagueScoring(league.scoringSettings());
+            if (scoring.isEmpty()) {
+                return ToolAnswer.unavailable("Sleeper sent no scoring settings for "
+                        + league.name());
+            }
+            return ToolAnswer.of(new Answer(subject.name(), StatTrend.ofPoints(subject,
+                    points(subject, scoring, stored.usage()), league.name(), stored.usage(),
+                    stored.schedule())));
+        });
+    }
+
+    private record Stored(PlayerStatsEvidence.Subject subject, MatchupSources opened,
+            PlayerUsage usage, Schedule schedule) {
+    }
+
+    private ToolAnswer<Stored> stored(DirectoryPlayer player, Position position, StatsSpan span,
+            String asked, Set<Position> comparison) {
         MatchupSources opened = sources.open();
         Optional<PlayerUsage> usage = opened.usage();
         Optional<Schedule> schedule = opened.store().schedule();
@@ -213,15 +280,12 @@ public class PlayerStatsAnswers {
         if (window.facts() == null) {
             return ToolAnswer.unavailable(window.unavailable());
         }
-        PlayerStatsEvidence.Subject subject = subject(player, gsisId.get(), position.get(),
+        PlayerStatsEvidence.Subject subject = subject(player, gsisId.get(), position,
                 team, window.facts(), usage.get(), games, asked, comparison);
         if (subject.games().isEmpty()) {
             return ToolAnswer.unavailable(nothingPlayed(subject));
         }
-        Optional<EvidenceItem> points = fantasyPoints
-                ? Optional.of(leaguePoints(subject, league, usage.get(), now))
-                : Optional.empty();
-        return written(subject, points, opened, usage.get().season(), league, now, delivery);
+        return ToolAnswer.of(new Stored(subject, opened, usage.get(), schedule.get()));
     }
 
     private EvidenceItem leaguePoints(PlayerStatsEvidence.Subject subject,
@@ -230,10 +294,15 @@ public class PlayerStatsAnswers {
         if (scoring.isEmpty()) {
             return LeaguePointsEvidence.unscored(subject, league.name(), now);
         }
-        LeaguePoints.Report report = leaguePoints.read(new LeaguePoints.Request(scoring,
+        return LeaguePointsEvidence.item(subject, points(subject, scoring, usage), league.name(),
+                scoring, now);
+    }
+
+    private LeaguePoints.Report points(PlayerStatsEvidence.Subject subject,
+            LeagueScoring scoring, PlayerUsage usage) {
+        return leaguePoints.read(new LeaguePoints.Request(scoring,
                 usage.season(), !usage.priorSeasonFinal(), subject.player(), subject.team(),
                 subject.window().weeks()));
-        return LeaguePointsEvidence.item(subject, report, league.name(), scoring, now);
     }
 
     private static PlayerStatsEvidence.Subject subject(DirectoryPlayer player, String gsisId,
@@ -269,6 +338,11 @@ public class PlayerStatsAnswers {
                         List.of(new Candidate(player.playerId(), player.fullName(), true,
                                 "the player the user asked about")), "write-up"), now, delivery)
                 .answer(message -> new Answer(subject.name(), message), fallbacks(player));
+    }
+
+    private static String noStatsKept(DirectoryPlayer player) {
+        return ("I keep usage stats for quarterbacks, running backs, receivers and tight ends, "
+                + "and %s plays %s").formatted(player.fullName(), player.position());
     }
 
     private static String nothingPlayed(PlayerStatsEvidence.Subject subject) {

@@ -31,7 +31,9 @@ import com.fasterxml.jackson.databind.JsonNode;
         NEVER(arguments -> false),
 
         /** Fantasy points, which each league scores its own way, when the call asks for them. */
-        FANTASY_POINTS_ASKED(arguments -> arguments.path("fantasyPoints").asBoolean(false)),
+        FANTASY_POINTS_ASKED(arguments -> arguments.path("fantasyPoints").asBoolean(false)
+                || StatTrend.Stat.parse(arguments.path("trend").asText(""))
+                        .filter(StatTrend.Stat.FANTASY_POINTS::equals).isPresent()),
 
         /** A rank counted in fantasy points, such as points allowed. */
         RANKED_IN_FANTASY_POINTS(arguments -> LeagueRankLookup.ranksFantasyPoints(

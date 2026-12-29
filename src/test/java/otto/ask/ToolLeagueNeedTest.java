@@ -34,6 +34,7 @@ class ToolLeagueNeedTest {
     @ParameterizedTest
     @CsvSource({
             "FANTASY_POINTS_ASKED, fantasyPoints",
+            "FANTASY_POINTS_ASKED, trend",
             "RANKED_IN_FANTASY_POINTS, stat"})
     void aNeedReadFromAnArgumentNamesOneEveryToolDeclaringItTakes(LeagueNeed.When when,
             String argument) {
@@ -70,7 +71,8 @@ class ToolLeagueNeedTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"get_roster_status", "recommend_lineup", "whatif_lineup",
-            "compare_players", "rank_waiver_targets", "manage_waiver_preferences",
+            "compare_players", "get_game_outlook", "rank_waiver_targets",
+            "manage_waiver_preferences",
             "get_player_ceiling", "get_standings", "analyze_playoff_race", "get_team_roster",
             "review_habits", "get_team_weaknesses", "get_team_directions",
             "manage_team_direction", "evaluate_trade", "suggest_trades", "get_market_value",
@@ -84,6 +86,8 @@ class ToolLeagueNeedTest {
     @CsvSource(delimiter = '|', value = {
             "{\"player\":\"Isaiah Likely\",\"fantasyPoints\":true} | true",
             "{\"player\":\"Isaiah Likely\",\"fantasyPoints\":false} | false",
+            "{\"player\":\"Isaiah Likely\",\"trend\":\"fantasy_points\"} | true",
+            "{\"player\":\"Isaiah Likely\",\"trend\":\"snap_share\"} | false",
             "{\"player\":\"Isaiah Likely\",\"asked\":\"fantasy points\"} | false",
             "{\"player\":\"Isaiah Likely\"} | false"})
     void aPlayersStatsNeedALeagueOnlyWhenTheCallAsksForFantasyPoints(String arguments,
