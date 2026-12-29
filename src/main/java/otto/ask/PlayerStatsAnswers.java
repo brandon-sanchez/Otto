@@ -76,6 +76,8 @@ public class PlayerStatsAnswers {
             don't have it and give the reason the evidence states, and never say you cannot
             see a stat the evidence holds. Add at most one short line of reason or context,
             never a paragraph.
+            Routes, targets per route (TPRR) and yards per route (YPRR) are estimates: say
+            "about" and "estimated" beside them.
             When the evidence holds a league-points item and the user asked for fantasy
             points, the first line is its "%s" fact word for word, or its "%s" fact for a
             per-game average; add its "%s" fact, word for word, when the user asks where

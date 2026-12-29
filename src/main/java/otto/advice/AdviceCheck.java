@@ -27,31 +27,32 @@ import otto.format.TelegramHtml;
 import otto.storage.OttoJson;
 
 /**
- * Holds a model-written answer to its evidence bundle before anything is
- * sent. It checks player identities and names, every number, every rank
- * written as an ordinal such as "3rd", every comparison, the recommended
- * move against the legal moves, any dollar amount against the verified
- * budget, the chosen roster plan against the legal plans and the
- * players it moves, that the advice is conditional on every unknown,
- * that every claim cites evidence that supports it, and the message's
- * voice: no "lock", no confidence labels, no evidence id written out,
- * the kickoff phrase when one is required, the length limit,
+ * Holds a model-written answer to its evidence bundle before anything is sent.
+ * It checks player identities and names, every number, every rank written as an
+ * ordinal such as "3rd", every comparison, the recommended move against the
+ * legal moves, any dollar amount against the verified budget, the chosen roster
+ * plan against the legal plans and the players it moves, that the advice is
+ * conditional on every unknown, that every claim cites evidence that supports
+ * it, and the message's voice: no "lock", no confidence labels, no evidence id
+ * written out, the kickoff phrase when one is required, the length limit,
  * matchups written in words with every defense rank dotted
- * ({@link MatchupWording}), and figures below expected said to be below
- * ({@link SignWording}). It
- * reads the words the user sees: the message with its formatting tags
- * and emoji removed, so bold or a coloured dot never fails a check and
- * never counts toward the length.
+ * ({@link MatchupWording}), figures below expected said to be below
+ * ({@link SignWording}), and estimated figures called estimates
+ * ({@link EstimateWording}).
  *
- * <p>Some things a model writes are read for what they mean instead
- * of failed. A player written by exact full name where an id belongs is
- * read as that player ({@link NamedIds}). A bracketed list of evidence
- * ids in the text is taken out as the citation it is ({@link Citations}).
- * A week the evidence covers, as in "in Week 10", is a label and not a
- * stated number ({@link WeekMentions}).
+ * <p>It reads the words the user sees: the message with its formatting tags and
+ * emoji removed, so bold or a coloured dot never fails a check and never counts
+ * toward the length.
  *
- * <p>Each failure is written for the model to read, because the
- * correction attempt hands the failures back to it.
+ * <p>Some things a model writes are read for what they mean instead of failed.
+ * A player written by exact full name where an id belongs is read as that
+ * player ({@link NamedIds}). A bracketed list of evidence ids in the text is
+ * taken out as the citation it is ({@link Citations}). A week the evidence
+ * covers, as in "in Week 10", is a label and not a stated number
+ * ({@link WeekMentions}).
+ *
+ * <p>Each failure is written for the model to read, because the correction
+ * attempt hands the failures back to it.
  */
 @Component
 public class AdviceCheck {
@@ -216,6 +217,7 @@ public class AdviceCheck {
         checkBudget(bundle, answer, failures);
         checkVoice(bundle, answer, failures);
         failures.addAll(MatchupWording.failures(written.message()));
+        failures.addAll(EstimateWording.failures(bundle, answer.message()));
         failures.addAll(SignWording.failures(bundle, answer.message()));
         return failures;
     }
@@ -395,8 +397,8 @@ public class AdviceCheck {
     }
 
     /**
-     * Returns the numbers a sentence about several players puts beside the
-     * wrong one, as failures written for the model. A number must be in the
+     * Returns a failure, written for the model, for each number that a sentence
+     * about several players puts beside the wrong one. A number must be in the
      * evidence about the player named last before it or next after it.
      */
     public static List<String> misattributed(EvidenceBundle bundle, AdviceAnswer answer) {

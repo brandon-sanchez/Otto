@@ -77,9 +77,10 @@ public class PlayerTools {
             his share of third-down, two-minute and goal-line work,
             play-action targets, under-center carries, yards a carry
             against loaded boxes, expected fantasy points against actual,
-            his Next Gen Stats, a quarterback's EPA per dropback and
-            completion percentage over expected and, for a running back,
-            PFR's contact figures, his
+            estimated routes run, targets per route (TPRR) and yards per
+            route (YPRR), his Next Gen Stats, a quarterback's EPA per
+            dropback and completion percentage over expected and, for a
+            running back, PFR's contact figures, his
             fantasy points in the user's league scoring with his rank at
             his position when fantasyPoints is set, each with
             its sample and his season rank at his position, already written
