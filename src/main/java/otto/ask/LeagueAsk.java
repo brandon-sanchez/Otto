@@ -19,6 +19,7 @@ import otto.followed.FollowedLeague;
 import otto.followed.FollowedLeagues;
 import otto.followed.LeagueListChat;
 import otto.scope.LeagueScope;
+import otto.traces.Trace;
 
 /**
  * The chat's front door: decides which league a message is about, then
@@ -65,6 +66,8 @@ public class LeagueAsk {
     /**
      * Answers one chat message.
      *
+     * <p>Everything done for the message is one {@link Trace}.
+     *
      * <p>Side effects: the Ask loop's, once per league answered; the
      * league list's write when the message changes it; and one write of
      * the chat's league when the message settles or unsettles it.
@@ -73,6 +76,10 @@ public class LeagueAsk {
      *         or one alone when the answer is the same in every league
      */
     public List<Reply> answer(String message) {
+        return Trace.of(() -> answerTraced(message));
+    }
+
+    private List<Reply> answerTraced(String message) {
         Optional<String> listReply = leagueList.reply(message);
         if (listReply.isPresent()) {
             return List.of(new Reply(Optional.empty(), listReply.get()));
@@ -152,10 +159,11 @@ public class LeagueAsk {
      * take three Ask deadlines and outlast the webhook's timeout.
      */
     private List<Reply> everyLeague(List<FollowedLeague> each, String question) {
+        Trace trace = Trace.current();
         try (ExecutorService answering = Executors.newVirtualThreadPerTaskExecutor()) {
             List<Future<Reply>> answers = each.stream()
-                    .map(league -> answering.submit(
-                            () -> answerIn(league, question, true, LeaguePick.CHOSEN)))
+                    .map(league -> answering.submit(trace.carried(
+                            () -> answerIn(league, question, true, LeaguePick.CHOSEN))))
                     .toList();
             List<Reply> replies = new ArrayList<>();
             for (int index = 0; index < each.size(); index++) {

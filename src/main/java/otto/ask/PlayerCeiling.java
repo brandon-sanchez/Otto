@@ -79,7 +79,7 @@ public class PlayerCeiling {
         this.lookup = lookup;
         this.nflverse = nflverse;
         this.advice = advice;
-        this.form = AdviceForm.of(INSTRUCTIONS, check::check);
+        this.form = AdviceForm.of("player-ceiling", INSTRUCTIONS, check::check);
     }
 
     /**

@@ -22,9 +22,13 @@ public record Versions(String data, String code, String prompt, String model) {
 
     /** Returns the versions of a run made by this build of the code. */
     public static Versions ofThisBuild(String data, String prompt, String model) {
-        String code = Objects.requireNonNullElse(
+        return new Versions(data, thisBuild(), prompt, model);
+    }
+
+    /** Returns the version of this build of the code. */
+    public static String thisBuild() {
+        return Objects.requireNonNullElse(
                 OttoApplication.class.getPackage().getImplementationVersion(), UNPACKAGED);
-        return new Versions(data, code, prompt, model);
     }
 
     /** Returns the versions of a run by this build that asked no model. */

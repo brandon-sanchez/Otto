@@ -96,7 +96,7 @@ class StartSitReasons {
     StartSitReasons(PlayerAnalytics analytics, CheckedAdvice advice, AdviceCheck check) {
         this.analytics = analytics;
         this.advice = advice;
-        this.form = AdviceForm.of(INSTRUCTIONS, (bundle, reply) -> {
+        this.form = AdviceForm.of("start-sit-reasons", INSTRUCTIONS, (bundle, reply) -> {
             AdviceCheck.Verdict<AdviceAnswer> verdict = check.check(bundle, reply);
             return verdict instanceof AdviceCheck.Verdict.Passed<AdviceAnswer> passed
                     ? AdviceCheck.Verdict.checked(passed.answer(),

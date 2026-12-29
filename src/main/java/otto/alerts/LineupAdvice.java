@@ -290,7 +290,7 @@ public class LineupAdvice {
             AdviceForm<AdviceAnswer> form = kind == RunKind.PLAYER_DECISION
                     ? writer.playerDecision()
                     : writer.lineup();
-            AdviceResult<AdviceAnswer> result = writer.write(draft.bundle(), form);
+            AdviceResult<AdviceAnswer> result = writer.write(draft.bundle(), form, runId);
             return Optional.of(DecisionRecord.forRun(runId, kind, now, userId, leagueId,
                             OttoJson.MAPPER.valueToTree(leagueWeek.league()))
                     .roster(new RosterContext(OttoJson.MAPPER.valueToTree(roster),

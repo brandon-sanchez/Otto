@@ -247,7 +247,7 @@ public class TradeIdeas {
      * an offer can never ask for a player the partner doesn't have.
      */
     private AdviceForm<AdviceAnswer> form(List<Offer> found) {
-        return AdviceForm.of(INSTRUCTIONS, (bundle, reply) -> {
+        return AdviceForm.of("trade-ideas", INSTRUCTIONS, (bundle, reply) -> {
             AdviceCheck.Verdict<AdviceAnswer> verdict =
                     QuietHabits.failHabitMentions(check.check(bundle, reply));
             Optional<AdviceAnswer> answer = switch (verdict) {

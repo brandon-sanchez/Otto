@@ -92,7 +92,7 @@ public class MarketValueAnswers {
         this.valuation = valuation;
         this.keeperCosts = keeperCosts;
         this.writer = writer;
-        this.form = AdviceForm.of(INSTRUCTIONS, check::check);
+        this.form = AdviceForm.of("market-value", INSTRUCTIONS, check::check);
         this.records = records;
         this.userId = properties.userId();
         this.clock = clock;
@@ -147,7 +147,8 @@ public class MarketValueAnswers {
 
     private ToolAnswer<Reply> explained(Priced priced, Optional<DraftPick> pick, Instant now) {
         EvidenceBundle bundle = MarketValueEvidence.bundle(priced.quote(), pick, now);
-        AdviceResult<AdviceAnswer> result = writer.write(bundle, form);
+        String runId = RunIds.stable("market-value-", now.toString(), priced.quote().id());
+        AdviceResult<AdviceAnswer> result = writer.write(bundle, form, runId);
         Outcome outcome = switch (result) {
             case AdviceResult.Approved<AdviceAnswer> approved ->
                     new Outcome.Sent(approved.answer().message());
@@ -157,7 +158,7 @@ public class MarketValueAnswers {
             case AdviceResult.Unavailable<AdviceAnswer> unavailable ->
                     new Outcome.WithheldWithNotice(unavailable.reason(), MODEL_UNAVAILABLE);
         };
-        recordBestEffort(priced, bundle, result, outcome, now);
+        recordBestEffort(runId, priced, bundle, result, outcome, now);
         boolean askedForKeeperRule = priced.quote().keeper()
                 .flatMap(MarketQuote.Keeper::cost)
                 .flatMap(KeeperCost::question)
@@ -174,11 +175,10 @@ public class MarketValueAnswers {
         };
     }
 
-    private void recordBestEffort(Priced priced, EvidenceBundle bundle,
+    private void recordBestEffort(String runId, Priced priced, EvidenceBundle bundle,
             AdviceResult<AdviceAnswer> result, Outcome outcome, Instant now) {
         String leagueId = priced.league().leagueId();
-        DecisionRecord record = DecisionRecord.forRun(
-                        RunIds.stable("market-value-", now.toString(), priced.quote().id()),
+        DecisionRecord record = DecisionRecord.forRun(runId,
                         RunKind.MARKET_VALUE, now, userId, leagueId,
                         OttoJson.MAPPER.valueToTree(priced.league()))
                 .evidence(bundle.recorded())

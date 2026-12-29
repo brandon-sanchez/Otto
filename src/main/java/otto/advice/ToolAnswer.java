@@ -30,6 +30,11 @@ public record ToolAnswer<T>(T facts, String unavailable) {
         return unavailable("%s: %s".formatted(unavailable.source(), unavailable.reason()));
     }
 
+    /** Returns whether a tool answer, as the model gets it, carries only a reason. */
+    public static boolean isUnavailable(String json) {
+        return json != null && json.startsWith("{\"unavailable\":");
+    }
+
     /**
      * Answers from what a source read, or says why the source could not
      * answer.

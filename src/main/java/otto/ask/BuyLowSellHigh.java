@@ -93,7 +93,7 @@ public class BuyLowSellHigh {
         this.lookup = lookup;
         this.reader = reader;
         this.advice = advice;
-        this.form = AdviceForm.of(INSTRUCTIONS, check::check);
+        this.form = AdviceForm.of("buy-low-sell-high", INSTRUCTIONS, check::check);
     }
 
     /** Which players a league-wide answer looks for. */

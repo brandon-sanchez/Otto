@@ -16,8 +16,11 @@ import otto.advice.Sha256;
 import otto.format.TelegramHtml;
 import otto.delivery.DeliveryBasis;
 import otto.model.ModelChain;
+import otto.model.OpenCall;
 import otto.research.PreSendResearch;
 import otto.storage.OttoJson;
+import otto.traces.NoAnswer;
+import otto.traces.PromptId;
 
 /**
  * Words a Recommendation as the outbound Alert text: one single-shot
@@ -47,6 +50,9 @@ public class AlertPhraser {
 
             """ + FriendVoice.RULE;
 
+    private static final PromptId PROMPT = new PromptId("alert-wording",
+            Sha256.hex(SYSTEM).substring(0, 12));
+
     private static final Logger log = LoggerFactory.getLogger(AlertPhraser.class);
 
     private final ModelChain chain;
@@ -71,11 +77,14 @@ public class AlertPhraser {
             return asProse(recommendation);
         }
         return switch (chain.call(ModelChain.CallSite.PHRASING, turn -> {
-            String content = turn.timed(() -> turn.provider().chat().prompt().system(SYSTEM)
-                    .user(facts).call().content());
+            OpenCall call = turn.ask(PROMPT, null, 1, () -> turn.provider().chat().prompt()
+                    .system(SYSTEM).user(facts).call().chatResponse());
+            String content = call.text();
             if (content == null || content.isBlank()) {
+                call.unusable(NoAnswer.EMPTY);
                 throw new ModelChain.UnusableReply("The model answered with nothing.");
             }
+            call.answered();
             return content;
         })) {
             case ModelChain.Result.Answered<String> answered -> answered.value();

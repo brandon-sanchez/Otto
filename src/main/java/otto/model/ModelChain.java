@@ -1,5 +1,6 @@
 package otto.model;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -13,8 +14,12 @@ import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.model.ChatResponse;
 
 import otto.scope.LeagueScope;
+import otto.traces.PromptId;
+import otto.traces.Trace;
+import otto.traces.Traces;
 
 /**
  * The one way Otto asks a model for anything. Providers are tried one
@@ -49,6 +54,10 @@ import otto.scope.LeagueScope;
  * {@link OutOfCheckTime} before asking anyone, and the run is left for
  * the next Check: a run cut short instead would record its advice as
  * withheld, and the next Check would repeat that outcome.
+ *
+ * <p>Every model call leaves one record of how it went, whatever its
+ * end ({@link Traces}). A run belongs to the {@link Trace} its caller
+ * bound, or to one of its own.
  */
 public class ModelChain {
 
@@ -57,6 +66,8 @@ public class ModelChain {
     private final List<ChatProvider> providers;
     private final ProviderBreakers breakers;
     private final ModelProperties.Budgets budgets;
+    private final Traces traces;
+    private final Clock clock;
 
     private final ExecutorService abandonableCalls = Executors.newVirtualThreadPerTaskExecutor();
 
@@ -66,10 +77,12 @@ public class ModelChain {
     private static final ScopedValue<Long> NESTED_RUN_ENDS = ScopedValue.newInstance();
 
     public ModelChain(List<ChatProvider> providers, ProviderBreakers breakers,
-            ModelProperties.Budgets budgets) {
+            ModelProperties.Budgets budgets, Traces traces, Clock clock) {
         this.providers = List.copyOf(providers);
         this.breakers = breakers;
         this.budgets = budgets;
+        this.traces = traces;
+        this.clock = clock;
     }
 
     /** Where a run of the chain comes from, which sets its time budget. */
@@ -92,7 +105,8 @@ public class ModelChain {
 
         /**
          * Asks one provider. Each model call goes through
-         * {@link Turn#timed}, so it stops when the turn's time is up.
+         * {@link Turn#ask}, and other blocking work through
+         * {@link Turn#timed}, so both stop when the turn's time is up.
          *
          * @throws UnusableReply when the provider answered with nothing
          *         the caller can use; the chain moves on
@@ -111,9 +125,12 @@ public class ModelChain {
         private final long untilNanos;
         private final long nestedUntilNanos;
         private final boolean laterProviderRemains;
+        private final Trace trace;
+        private final List<OpenCall> calls = new ArrayList<>();
 
         private Turn(ChatProvider provider, long untilNanos, long nestedUntilNanos,
-                boolean laterProviderRemains) {
+                boolean laterProviderRemains, Trace trace) {
+            this.trace = trace;
             this.provider = provider;
             this.untilNanos = untilNanos;
             this.nestedUntilNanos = nestedUntilNanos;
@@ -131,19 +148,43 @@ public class ModelChain {
         }
 
         /**
-         * Runs one blocking model call within this turn's time. A call
+         * Makes one model call within this turn's time and starts its
+         * record. The caller says how the call ended once it has judged
+         * the response.
+         *
+         * @param prompt the prompt the call is made under
+         * @param runId the Decision Record that will hold the call's
+         *        text; null when none will
+         * @param attempt 1 for a first answer, 2 for its correction
+         * @throws ModelTimeout when the turn's time runs out first
+         */
+        public OpenCall ask(PromptId prompt, String runId, int attempt,
+                Supplier<ChatResponse> call) {
+            OpenCall open = new OpenCall(traces, trace, provider, prompt, runId, attempt,
+                    clock.instant());
+            calls.add(open);
+            open.run(() -> timed(call));
+            return open;
+        }
+
+        private void close() {
+            calls.forEach(OpenCall::endIfOpen);
+        }
+
+        /**
+         * Runs blocking work within this turn's time. Work
          * still running when the time is up is abandoned: its thread is
-         * interrupted and its answer, if one comes, is dropped.
+         * interrupted and its result, if one comes, is dropped.
          *
          * @throws ModelTimeout when the turn's time runs out first
          */
-        public <R> R timed(Supplier<R> call) {
+        public <R> R timed(Supplier<R> work) {
             long remaining = untilNanos - System.nanoTime();
             if (remaining <= 0) {
                 throw new ModelTimeout();
             }
-            Future<R> future = abandonableCalls.submit(LeagueScope.carried(() ->
-                    ScopedValue.where(NESTED_RUN_ENDS, nestedUntilNanos).call(call::get)));
+            Future<R> future = abandonableCalls.submit(LeagueScope.carried(trace.carried(() ->
+                    ScopedValue.where(NESTED_RUN_ENDS, nestedUntilNanos).call(work::get))));
             try {
                 return future.get(remaining, TimeUnit.NANOSECONDS);
             } catch (TimeoutException e) {
@@ -269,6 +310,7 @@ public class ModelChain {
         long reserve = budget.reserve().toNanos();
         long reservedFallbacks = Math.max(0, (deadline - started) / reserve - 1);
         List<Skip> skipped = new ArrayList<>();
+        Trace trace = Trace.current();
         for (int index = 0; index < providers.size(); index++) {
             ChatProvider provider = providers.get(index);
             long later = providers.subList(index + 1, providers.size()).stream()
@@ -284,8 +326,9 @@ public class ModelChain {
                 continue;
             }
             reservedFallbacks = Math.max(0, reservedFallbacks - 1);
+            Turn turn = new Turn(provider, until, until - reserve, later > 0, trace);
             try {
-                T value = call.call(new Turn(provider, until, until - reserve, later > 0));
+                T value = call.call(turn);
                 breakers.succeeded(provider.name());
                 return new Result.Answered<>(provider, value, skipped);
             } catch (UnusableReply e) {
@@ -300,6 +343,8 @@ public class ModelChain {
                     Thread.currentThread().interrupt();
                     break;
                 }
+            } finally {
+                turn.close();
             }
         }
         return new Result.Exhausted<>(skipped);

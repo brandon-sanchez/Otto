@@ -15,6 +15,7 @@ import otto.nflverse.NflverseFeedService;
 import otto.research.ResearchDiscovery;
 import otto.research.TeamReports;
 import otto.storage.JsonStore;
+import otto.traces.Traces;
 import otto.weather.GameWeatherRefresh;
 
 /**
@@ -55,7 +56,8 @@ public class ScheduledHandler implements RequestHandler<Map<String, Object>, Str
     public String handleRequest(Map<String, Object> event, Context context) {
         String job = String.valueOf(event.getOrDefault(JOB, ScheduledJob.CHECK.jobName()));
         ScheduledJob scheduled = ScheduledJob.of(job);
-        return StoredRun.storing(OttoRuntime.bean(JsonStore.class), () -> run(scheduled));
+        return StoredRun.storing(OttoRuntime.bean(JsonStore.class),
+                OttoRuntime.bean(Traces.class), () -> run(scheduled));
     }
 
     private String run(ScheduledJob job) {

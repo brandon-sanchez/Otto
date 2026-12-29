@@ -30,7 +30,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.ClassUtils;
 
 import otto.advice.FriendVoice;
+import otto.advice.Sha256;
 import otto.model.ModelChain;
+import otto.model.OpenCall;
+import otto.traces.CallEnding;
+import otto.traces.NoAnswer;
+import otto.traces.PromptId;
 
 /**
  * Lane A: the Ask loop. Free text goes to a tool-calling agent loop
@@ -273,7 +278,7 @@ public class AskService {
     /** What the model and its tools came to in one run of the loop. */
     private sealed interface Loop {
 
-        /** @param text the reply; null or blank when the model said nothing */
+        /** @param text the reply, never blank */
         record Said(String text, ToolUse tools) implements Loop {
         }
 
@@ -361,13 +366,9 @@ public class AskService {
     }
 
     private ModelChain.Result<Loop> run(List<Message> messages, Mode mode) {
-        return chain.call(ModelChain.CallSite.ASK, turn -> {
-            Loop loop = turn.timed(() -> converse(turn.provider().chat(), messages, mode));
-            if (loop instanceof Loop.Said said && (said.text() == null || said.text().isBlank())) {
-                throw new ModelChain.UnusableReply("The model answered with no content.");
-            }
-            return loop;
-        });
+        PromptId prompt = new PromptId("chat",
+                Sha256.hex(messages.getFirst().getText()).substring(0, 12));
+        return chain.call(ModelChain.CallSite.ASK, turn -> converse(turn, prompt, messages, mode));
     }
 
     /**
@@ -377,40 +378,57 @@ public class AskService {
      * answer goes out as it is depends on what else the model called, so
      * the loop runs here.
      */
-    private Loop converse(ChatClient chat, List<Message> start, Mode mode) {
+    private Loop converse(ModelChain.Turn turn, PromptId prompt, List<Message> start, Mode mode)
+            throws ModelChain.UnusableReply {
+        ChatClient chat = turn.provider().chat();
         List<Message> history = start;
         ToolUse tools = ToolUse.NONE;
         while (true) {
-            ChatResponse response = chat.prompt()
-                    .messages(history)
+            List<Message> sent = history;
+            OpenCall call = turn.ask(prompt, null, 1, () -> chat.prompt()
+                    .messages(sent)
                     .tools(toolCallbacks)
                     .advisors(AdvisorParams.toolCallingAdvisorAutoRegister(false))
                     .call()
-                    .chatResponse();
+                    .chatResponse());
+            ChatResponse response = call.response();
             if (response == null || !response.hasToolCalls()) {
-                return new Loop.Said(response == null ? null
-                        : response.getResult().getOutput().getText(), tools);
+                String text = call.text();
+                if (text == null || text.isBlank()) {
+                    call.unusable(NoAnswer.EMPTY);
+                    throw new ModelChain.UnusableReply("The model answered with no content.");
+                }
+                call.answered();
+                return new Loop.Said(text, tools);
             }
             List<AssistantMessage.ToolCall> calls = toolCalls(response);
             boolean needsLeague = calls.stream()
-                    .anyMatch(call -> leagueNeed.needsLeague(call.name(), call.arguments()));
+                    .anyMatch(asked -> leagueNeed.needsLeague(asked.name(), asked.arguments()));
             if (mode.stopsAt(needsLeague)) {
+                call.calledTools(CallEnding.CALLED_TOOLS, List.of());
                 return new Loop.LeagueNeeded();
             }
             CheckedAnswers round = CheckedAnswers.forRound(
                     tools == ToolUse.NONE && calls.size() == 1);
             tools = tools.and(needsLeague);
-            ToolExecutionResult executed = toolCalling.executeToolCalls(
-                    new Prompt(history, ToolCallingChatOptions.builder()
-                            .toolCallbacks(toolCallbacks)
-                            .toolContext(mode.toolContext(round))
-                            .build()),
-                    response);
-            Optional<String> checked = round.answerToSendAsIs();
-            if (checked.isPresent()) {
-                return new Loop.Said(checked.get(), tools);
+            ToolRuns runs = new ToolRuns();
+            Prompt withTools = new Prompt(history, ToolCallingChatOptions.builder()
+                    .toolCallbacks(runs.timing(toolCallbacks))
+                    .toolContext(mode.toolContext(round))
+                    .build());
+            CallEnding ending = CallEnding.CALLED_TOOLS;
+            try {
+                ToolExecutionResult executed =
+                        turn.timed(() -> toolCalling.executeToolCalls(withTools, response));
+                Optional<String> checked = round.answerToSendAsIs();
+                if (checked.isPresent()) {
+                    ending = CallEnding.ANSWERED_BY_TOOL;
+                    return new Loop.Said(checked.get(), tools);
+                }
+                history = executed.conversationHistory();
+            } finally {
+                call.calledTools(ending, runs.ended());
             }
-            history = executed.conversationHistory();
         }
     }
 
