@@ -37,6 +37,7 @@ public class LeagueDocumentNaming implements DocumentNaming {
             "habit-weeks",
             "starter-points",
             "role-slips",
+            "roster-moves",
             "watchlist-observations");
 
     /**

@@ -43,6 +43,12 @@ public record AlertCandidate(
          * both off, while a Mute can silence role slips alone.
          */
         ROLE_SLIP(Trigger.STATUS_TRANSITION, "class:role-slip", true),
+        /**
+         * An NFL trade or injury that changes what to do with the user's
+         * team. The switch for status changes covers it, and a Mute can
+         * silence it alone.
+         */
+        ROSTER_MOVE(Trigger.STATUS_TRANSITION, "class:roster-move", true),
         LEGALITY(Trigger.LINEUP_LEGALITY, "class:legality", false),
         EDGE(Trigger.BENCH_EDGE, "class:edge", false),
         WATCHLIST(Trigger.WATCHLIST, "class:watchlist", true),

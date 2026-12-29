@@ -50,4 +50,8 @@ public sealed interface AlertText {
      */
     record Written(DeliveryBasis basis, Supplier<String> text) implements AlertText {
     }
+
+    /** A whole message code wrote, its first line included, so no headline goes above it. */
+    record Complete(DeliveryBasis basis, String text) implements AlertText {
+    }
 }

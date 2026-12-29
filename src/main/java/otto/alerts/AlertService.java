@@ -16,8 +16,10 @@ import java.util.function.Supplier;
 
 import org.springframework.stereotype.Component;
 
+import otto.advice.Sha256;
 import otto.check.WeekFacts;
 import otto.delivery.AlertDeliveryOutbox;
+import otto.delivery.DeliveryBasis;
 import otto.directory.PlayerHealth;
 import otto.events.Event;
 import otto.events.EventLog;
@@ -40,8 +42,10 @@ import otto.snapshot.SnapshotDiffer;
  *
  * Candidates about the same player merge into one outbound message per
  * Check - a starter ruled Out is one problem, even when the status
- * transition and the now-illegal lineup both detect it. Every merged
- * candidate's key is recorded in both, so neither detector re-fires later.
+ * transition and the now-illegal lineup both detect it. An NFL roster
+ * move keeps its own message, because its advice is about a trade or a
+ * pickup rather than that problem. Every merged candidate's key is
+ * recorded in both, so neither detector re-fires later.
  *
  * The Lock Ladder governs timing: one Alert on detect, one final
  * warning inside the half hour before the player's game lock (see
@@ -83,6 +87,7 @@ public class AlertService {
     private final LineupAdvice lineupAdvice;
     private final RoleSlipAdvice roleSlipAdvice;
     private final RoleSlipDetector roleSlipDetector;
+    private final RosterMoveDetector rosterMoveDetector;
     private final LockLadder lockLadder;
     private final TradeAlert tradeAlert;
 
@@ -95,7 +100,7 @@ public class AlertService {
             AlertDeliveryOutbox outbox, Clock clock,
             PreSendResearch preSendResearch, LineupAdvice lineupAdvice,
             RoleSlipAdvice roleSlipAdvice, RoleSlipDetector roleSlipDetector,
-            LockLadder lockLadder, TradeAlert tradeAlert) {
+            RosterMoveDetector rosterMoveDetector, LockLadder lockLadder, TradeAlert tradeAlert) {
         this.transitionDetector = transitionDetector;
         this.officialUpdateDetector = officialUpdateDetector;
         this.legalityDetector = legalityDetector;
@@ -112,6 +117,7 @@ public class AlertService {
         this.lineupAdvice = lineupAdvice;
         this.roleSlipAdvice = roleSlipAdvice;
         this.roleSlipDetector = roleSlipDetector;
+        this.rosterMoveDetector = rosterMoveDetector;
         this.lockLadder = lockLadder;
         this.tradeAlert = tradeAlert;
     }
@@ -138,6 +144,7 @@ public class AlertService {
             candidates.addAll(legalityDetector.detect(roster, week));
             candidates.addAll(edgeDetector.detect(roster, week, now));
             candidates.addAll(roleSlipDetector.detect(roster, now));
+            candidates.addAll(rosterMoveDetector.detect(leagueWeek, roster, now));
         });
 
         List<AlertCandidate> standing = cancelSuperseded(candidates, userRoster);
@@ -258,7 +265,7 @@ public class AlertService {
         GameWeek games = week.games().get();
         return switch (candidate.source()) {
             case TRANSITION, ROLE_SLIP -> games.underway(candidate.team(), now);
-            case LEGALITY, EDGE -> games.locked(candidate.team(), now);
+            case LEGALITY, EDGE, ROSTER_MOVE -> games.locked(candidate.team(), now);
             // Who may hold a player at all is not a lineup slot, and no
             // kickoff settles it.
             case TRADE, COMMISSIONER_EDIT, DROP, WATCHLIST -> false;
@@ -270,7 +277,8 @@ public class AlertService {
             Optional<RosterSnapshot> userRoster, Instant now) {
         Map<String, List<AlertCandidate>> groups = new LinkedHashMap<>();
         for (AlertCandidate candidate : sendable) {
-            String groupKey = candidate.playerId() != null
+            boolean ownMessage = candidate.source() == AlertCandidate.Source.ROSTER_MOVE;
+            String groupKey = candidate.playerId() != null && !ownMessage
                     ? "player:" + candidate.playerId()
                     : "key:" + candidate.key();
             groups.computeIfAbsent(groupKey, key -> new ArrayList<>()).add(candidate);
@@ -308,20 +316,23 @@ public class AlertService {
                             alertFacts(candidate, research, written.get())))
                     .toList();
             sent.addAll(outbox.deliver(written.get().basis(),
-                    compose(AlertHeadline.of(leading(primary, unalerted, userRoster)),
-                            written.get()), templates));
+                    compose(leading(primary, unalerted, userRoster), written.get()), templates));
         }
         return sent;
     }
 
-    /** The Alert as sent: its headline above the checked, phrased or code-written text. */
-    private Supplier<String> compose(String headline, AlertText written) {
+    private Supplier<String> compose(AlertCandidate leading, AlertText written) {
         return switch (written) {
-            case AlertText.Advised advised -> () -> headline + "\n\n" + advised.text();
-            case AlertText.Phrased phrased -> () -> headline + "\n\n"
-                    + phraser.phrase(phrased.facts(), phrased.recommendation());
-            case AlertText.Written text -> () -> headline + "\n\n" + text.text().get();
+            case AlertText.Advised advised -> () -> headed(leading, advised.text());
+            case AlertText.Phrased phrased -> () -> headed(leading,
+                    phraser.phrase(phrased.facts(), phrased.recommendation()));
+            case AlertText.Written text -> () -> headed(leading, text.text().get());
+            case AlertText.Complete complete -> complete::text;
         };
+    }
+
+    private static String headed(AlertCandidate leading, String text) {
+        return AlertHeadline.of(leading) + "\n\n" + text;
     }
 
     private Map<String, String> alertFacts(AlertCandidate candidate,
@@ -343,6 +354,7 @@ public class AlertService {
         LINEUP_PROBLEM,
         /** A trade in the league: code writes who receives what, with checked reasoning. */
         TRADE,
+        ROSTER_MOVE,
         /** Anything else: the phrasing model words the Recommendation. */
         PHRASED
     }
@@ -374,6 +386,9 @@ public class AlertService {
         }
         if (primary.source() == AlertCandidate.Source.TRADE) {
             return Route.TRADE;
+        }
+        if (primary.source() == AlertCandidate.Source.ROSTER_MOVE) {
+            return Route.ROSTER_MOVE;
         }
         return LINEUP_PROBLEMS.contains(primary.source()) ? Route.LINEUP_PROBLEM : Route.PHRASED;
     }
@@ -408,6 +423,11 @@ public class AlertService {
                     .map(AlertText.class::cast);
             case TRADE -> Optional.of(tradeAlert.text(keys, primary, diffEvents, leagueWeek,
                     now));
+            case ROSTER_MOVE -> {
+                String message = primary.recommendation().action();
+                yield Optional.of(new AlertText.Complete(
+                        DeliveryBasis.of(Sha256.hex(message)).plus(keys), message));
+            }
             case PHRASED -> Optional.of(phrased(keys, primary, research));
         };
     }

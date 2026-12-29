@@ -39,6 +39,8 @@ When OpenAI is down, Otto asks Anthropic Claude, then Google Gemini. When all th
 | A bench player projects at least 1 point more than a starter (you can change the margin) | Yes, when the swap holds up |
 | A team's own injury report says something Sleeper doesn't show yet | Yes |
 | A healthy player's role shrinks, in the news or in his snaps | Yes |
+| A running back, receiver or tight end on your roster is traded to another NFL team | Yes, right after the trade, after his first game there, and if it clearly helps or hurts him |
+| A player on your roster goes on injured reserve and a free agent takes over his work | Yes, once his team has played without him |
 | It is the evening before waiver claims are due | Yes, the waiver board |
 | Another manager claims, or drops, a player on your watchlist | Yes |
 | Anyone in the league trades, including commissioner edits | Yes |
