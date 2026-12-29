@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.stream.Collectors;
 
@@ -41,10 +42,16 @@ public record Schedule(
      * @param awayQuarterback the same for the away team
      * @param homeCoach the home team's head coach, or null when unnamed
      * @param awayCoach the away team's head coach, or null when unnamed
+     * @param line the betting line, read by {@link #favoredBy} and
+     *        {@link #impliedTotal}; null reads as {@link Line#NONE}
      */
     public record Game(String gameId, String season, int week, Instant kickoff, String home,
             String away, boolean finished, String homeQuarterback, String awayQuarterback,
-            String homeCoach, String awayCoach) {
+            String homeCoach, String awayCoach, Line line) {
+
+        public Game {
+            line = line == null ? Line.NONE : line;
+        }
 
         /** Returns the quarterback who started for one side, empty when unnamed. */
         public Optional<String> quarterback(String team) {
@@ -55,6 +62,53 @@ public record Schedule(
         public Optional<String> coach(String team) {
             return Optional.ofNullable(team.equals(home) ? homeCoach : awayCoach);
         }
+
+        public String opponent(String team) {
+            return team.equals(home) ? away : home;
+        }
+
+        /** Returns whether the game is over or its listed kickoff has passed. */
+        public boolean started(Instant now) {
+            return finished || (kickoffListed() && !now.isBefore(kickoff));
+        }
+
+        /**
+         * Returns the points one side is favored by, negative for an underdog;
+         * empty with no spread.
+         */
+        public OptionalDouble favoredBy(String team) {
+            return line.spread() == null ? OptionalDouble.empty()
+                    : OptionalDouble.of(team.equals(home) ? line.spread() : -line.spread());
+        }
+
+        /**
+         * Returns the points the betting line expects one side to score: half
+         * the total, moved by half the spread toward the favorite. Empty
+         * without both numbers.
+         */
+        public OptionalDouble impliedTotal(String team) {
+            OptionalDouble favoredBy = favoredBy(team);
+            return line.total() == null || favoredBy.isEmpty() ? OptionalDouble.empty()
+                    : OptionalDouble.of((line.total() + favoredBy.getAsDouble()) / 2);
+        }
+
+        /** The feed reads a game with no time listed as midnight Eastern, when no game kicks off. */
+        private boolean kickoffListed() {
+            return !kickoff.atZone(ScheduleFeed.EASTERN).toLocalTime().equals(LocalTime.MIDNIGHT);
+        }
+    }
+
+    /**
+     * What betting markets expect of a game.
+     *
+     * @param spread the points the home team is favored by, negative when
+     *        the away team is favored; null when no spread is posted
+     * @param total the points both teams are expected to score between
+     *        them; null when no total is posted
+     */
+    public record Line(Double spread, Double total) {
+
+        public static final Line NONE = new Line(null, null);
     }
 
     record Window(Instant start, Instant end) {
@@ -75,6 +129,11 @@ public record Schedule(
                 .filter(game -> game.season().equals(season) && game.week() == week)
                 .sorted(Comparator.comparing(Game::kickoff).thenComparing(Game::gameId))
                 .toList();
+    }
+
+    /** Returns one week's games of the current season in kickoff order. */
+    public List<Game> week(int week) {
+        return games(season, week);
     }
 
     /** Returns one team's finished games of a season, oldest first. */
@@ -102,13 +161,9 @@ public record Schedule(
         if (games.stream().allMatch(Game::finished)) {
             return Optional.of(true);
         }
-        Instant lastKickoff = games.getLast().kickoff();
-        // The feed reads a game with no time listed as midnight Eastern,
-        // which no game kicks off at.
-        boolean timeUnlisted = lastKickoff.atZone(ScheduleFeed.EASTERN).toLocalTime()
-                .equals(LocalTime.MIDNIGHT);
-        return timeUnlisted ? Optional.empty()
-                : Optional.of(!now.isBefore(lastKickoff.plus(GAME_LENGTH)));
+        Game last = games.getLast();
+        return !last.kickoffListed() ? Optional.empty()
+                : Optional.of(!now.isBefore(last.kickoff().plus(GAME_LENGTH)));
     }
 
     boolean anyFinal(String season) {

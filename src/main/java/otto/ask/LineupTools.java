@@ -17,7 +17,8 @@ import otto.waivers.WaiverScorer;
 /**
  * The chat tools for the user's own lineup and waiver claims: his roster,
  * the recommended lineup, a what-if change, a head-to-head call, the
- * waiver board and his waiver preference.
+ * betting lines on his players' games, the waiver board and his waiver
+ * preference.
  */
 @Component
 public class LineupTools {
@@ -30,17 +31,19 @@ public class LineupTools {
     private final LineupPlanner planner;
     private final LineupAnswers lineups;
     private final ComparisonAnswers comparisons;
+    private final GameOutlook games;
     private final WaiverScorer waivers;
     private final WaiverPreferences waiverPreferences;
     private final Clock clock;
 
     LineupTools(UserWeekLoader loader, LineupPlanner planner, LineupAnswers lineups,
-            ComparisonAnswers comparisons, WaiverScorer waivers,
+            ComparisonAnswers comparisons, GameOutlook games, WaiverScorer waivers,
             WaiverPreferences waiverPreferences, Clock clock) {
         this.loader = loader;
         this.planner = planner;
         this.lineups = lineups;
         this.comparisons = comparisons;
+        this.games = games;
         this.waivers = waivers;
         this.waiverPreferences = waiverPreferences;
         this.clock = clock;
@@ -110,6 +113,24 @@ public class LineupTools {
         CheckedAnswers answers = CheckedAnswers.of(context);
         return answers.offer(comparisons.compare(first, second, clock.instant(),
                 answers.delivery()), PlayerAnalysis.Comparison::message);
+    }
+
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
+    @Tool(name = "get_game_outlook", description = """
+            This week's NFL games that have yet to start, highest betting
+            total first: each game's total, the points each team is
+            implied to score, and the user's players in it, already
+            written. Send its message word for word. Call this for "which
+            of my games has the highest total?", over/unders, spreads,
+            implied team totals and which games should be high scoring.""")
+    public ToolAnswer<GameOutlook.Report> getGameOutlook(
+            @ToolParam(required = false, description = """
+                    True for every NFL game this week. Leave it out for only
+                    the games the user has players in.""")
+            Boolean everyGame, ToolContext context) {
+        return CheckedAnswers.of(context).offer(ToolAnswer.from(loader.load(),
+                        team -> games.of(team, Boolean.TRUE.equals(everyGame), clock.instant())),
+                GameOutlook.Report::message);
     }
 
     @LeagueNeed(LeagueNeed.When.ALWAYS)

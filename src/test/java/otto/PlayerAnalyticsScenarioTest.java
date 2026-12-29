@@ -212,7 +212,7 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
                     assertThat(item.facts()).containsOnlyKeys("subject", "usage", "usageRanks",
                             "usageTrend", "targetsWhenBlitzed", "lastSeasonDropbackShare",
                             "efficiency", "expectedPoints", "nextGenStats", "ftnCharting",
-                            "matchup", "restOfSeasonSchedule");
+                            "matchup", "bettingLine", "restOfSeasonSchedule");
                     assertThat(item.facts()).allSatisfy((fact, value) -> assertThat(value)
                             .startsWith(fact.equals("subject") ? "Isaiah Likely" : "unknown: "));
                 });

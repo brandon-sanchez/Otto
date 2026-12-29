@@ -87,9 +87,19 @@ final class ScheduleFeed implements FeedSpec<Schedule.Game, Schedule> {
                     named(row.text("home_qb_id")),
                     named(row.text("away_qb_id")),
                     named(row.text("home_coach")),
-                    named(row.text("away_coach"))));
+                    named(row.text("away_coach")),
+                    new Schedule.Line(points(row.text("spread_line")),
+                            points(row.text("total_line")))));
         });
         return games;
+    }
+
+    private static Double points(String value) {
+        try {
+            return blankOrNa(value) ? null : Double.valueOf(value);
+        } catch (NumberFormatException unreadable) {
+            return null;
+        }
     }
 
     private static String named(String value) {
@@ -111,10 +121,15 @@ final class ScheduleFeed implements FeedSpec<Schedule.Game, Schedule> {
         }
     }
 
-    /** A result arriving is not a schedule correction; a moved kickoff is. */
+    /** A result arriving or a line moving is not a schedule correction; a moved kickoff is. */
     @Override
     public Object content(Schedule.Game game) {
         return List.of(game.gameId(), game.week(), game.kickoff(), game.home(), game.away());
+    }
+
+    @Override
+    public int contentVersion() {
+        return 2;
     }
 
     @Override

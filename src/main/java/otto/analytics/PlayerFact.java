@@ -22,6 +22,7 @@ public sealed interface PlayerFact {
         NEXT_GEN("nextGenStats"),
         FTN_CHARTING("ftnCharting"),
         MATCHUP("matchup"),
+        GAME("bettingLine"),
         SCHEDULE("restOfSeasonSchedule");
 
         private final String everything;

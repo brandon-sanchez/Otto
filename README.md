@@ -84,7 +84,7 @@ A pickup stands out this week, and a receiver is worth a claim behind him.
 
 ## Ask it anything
 
-The chat model picks from 28 tools, each one a piece of Java that computes the answer. Answers lead with exactly what you asked.
+The chat model picks from 29 tools, each one a piece of Java that computes the answer. Answers lead with exactly what you asked.
 
 ```text
 you:  where does Bucky Irving rank
@@ -162,6 +162,7 @@ You can ask about:
 - **Buy low, sell high.** Players whose usage held while their points slumped, players scoring above what their usage is worth, and whether to trade for an injured player.
 - **Players and stats.** News, ceiling and floor, snap share, target share, air yards, Next Gen Stats, where a player ranks, the top 10 (or up to 50) at any stat, and a team's usage by position.
 - **Matchups.** How a defense ranks against a position, which of its starters are out, and how hard a team's remaining schedule is.
+- **Game totals.** Which of your games betting markets expect to be high scoring, and how many points each team is implied for.
 - **The league.** Standings, the playoff race, and another manager's roster.
 - **Your habits.** Points you left on your bench, and how following or overriding Otto's advice turned out. Otto only brings this up when you ask.
 - **Keeper costs.** What keeping a player costs next season, using the keeper rule you tell it.
@@ -186,7 +187,7 @@ It handles redraft, keeper and dynasty leagues, Superflex and two-quarterback li
 Every source is free.
 
 - **Sleeper.** Leagues, rosters, matchups, transactions, projections, stats, player news and trending adds.
-- **nflverse.** Play-by-play, snap counts, depth charts, weekly rosters and the schedule, plus the Next Gen Stats, Pro Football Reference and FTN charting files it publishes. Snap counts come from its `snap_counts_new` file, not the one built from Pro Football Reference.
+- **nflverse.** Play-by-play, snap counts, depth charts, weekly rosters and the schedule with its betting lines, plus the Next Gen Stats, Pro Football Reference and FTN charting files it publishes. Snap counts come from its `snap_counts_new` file, not the one built from Pro Football Reference.
 - **FantasyCalc.** Trade-market values from real trades, read once a day, with **DynastyProcess** as the backup.
 - **NFL team sites.** Each team's own injury reports and inactives, read from its news feed.
 

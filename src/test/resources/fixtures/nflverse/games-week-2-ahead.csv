@@ -1,0 +1,33 @@
+game_id,season,game_type,week,gameday,gametime,away_team,home_team,location,result,spread_line,total_line,roof,temp,wind,away_qb_id,home_qb_id,away_coach,home_coach,stadium_id,stadium
+2026_01_NE_SEA,2026,REG,1,2026-09-09,20:20,NE,SEA,Home,3,3,44.5,outdoors,74,6,00-0039851,00-0034869,Mike Vrabel,Mike Macdonald,SEA00,Lumen Field
+2026_01_SF_LA,2026,REG,1,2026-09-10,20:35,SF,LA,Neutral,-20,3.5,47.5,dome,57,4,00-0037834,00-0026498,Kyle Shanahan,Sean McVay,MEL00,Melbourne Cricket Ground
+2026_01_CHI_CAR,2026,REG,1,2026-09-13,13:00,CHI,CAR,Home,-22,-3,47.5,outdoors,89,2,00-0039918,00-0039150,Ben Johnson,Dave Canales,CAR00,Bank of America Stadium
+2026_01_TB_CIN,2026,REG,1,2026-09-13,13:00,TB,CIN,Home,6,3.5,50.5,outdoors,85,7,00-0034855,00-0036442,Todd Bowles,Zac Taylor,CIN00,Paycor Stadium
+2026_01_NO_DET,2026,REG,1,2026-09-13,13:00,NO,DET,Home,1,7,49.5,dome,,,00-0040743,00-0033106,Kellen Moore,Dan Campbell,DET00,Ford Field
+2026_01_BUF_HOU,2026,REG,1,2026-09-13,13:00,BUF,HOU,Home,-5,-1.5,44.5,closed,,,00-0034857,00-0039163,Joe Brady,DeMeco Ryans,HOU00,Reliant Stadium
+2026_01_BAL_IND,2026,REG,1,2026-09-13,13:00,BAL,IND,Home,-18,-3,48.5,closed,,,00-0034796,00-0035710,Jesse Minter,Shane Steichen,IND00,Lucas Oil Stadium
+2026_01_CLE_JAX,2026,REG,1,2026-09-13,13:00,CLE,JAX,Home,24,8.5,40.5,outdoors,89,3,00-0033537,00-0036971,Todd Monken,Liam Coen,JAX00,EverBank Stadium
+2026_01_ATL_PIT,2026,REG,1,2026-09-13,13:00,ATL,PIT,Home,7,6.5,40.5,outdoors,77,4,00-0033662,00-0023459,Kevin Stefanski,Mike McCarthy,PIT00,Acrisure Stadium
+2026_01_NYJ_TEN,2026,REG,1,2026-09-13,13:00,NYJ,TEN,Home,-13,1.5,39.5,outdoors,90,2,00-0030565,00-0040676,Aaron Glenn,Robert Saleh,NAS00,Nissan Stadium
+2026_01_ARI_LAC,2026,REG,1,2026-09-13,16:25,ARI,LAC,Home,-12,8.5,47.5,dome,,,00-0033119,00-0036355,Mike LaFleur,Jim Harbaugh,LAX01,SoFi Stadium
+2026_01_MIA_LV,2026,REG,1,2026-09-13,16:25,MIA,LV,Home,14,3,40.5,dome,,,00-0038128,00-0029604,Jeff Hafley,Klint Kubiak,VEG00,Allegiant Stadium
+2026_01_GB_MIN,2026,REG,1,2026-09-13,16:25,GB,MIN,Home,17,1.5,46.5,dome,,,00-0036264,00-0035228,Matt LaFleur,Kevin O'Connell,MIN01,U.S. Bank Stadium
+2026_01_WAS_PHI,2026,REG,1,2026-09-13,16:25,WAS,PHI,Home,2,6,43.5,outdoors,82,7,00-0039910,00-0036389,Dan Quinn,Nick Sirianni,PHI00,Lincoln Financial Field
+2026_01_DAL_NYG,2026,REG,1,2026-09-13,20:20,DAL,NYG,Home,8,-3,47.5,outdoors,80,7,00-0033077,00-0040691,Brian Schottenheimer,John Harbaugh,NYC01,MetLife Stadium
+2026_01_DEN_KC,2026,REG,1,2026-09-14,20:15,DEN,KC,Home,21,2.5,42.5,outdoors,91,13,00-0039732,00-0033873,Sean Payton,Andy Reid,KAN00,GEHA Field at Arrowhead Stadium
+2026_02_DET_BUF,2026,REG,2,2026-09-17,20:15,DET,BUF,Home,,5.5,54.5,outdoors,,,00-0033106,00-0034857,Dan Campbell,Joe Brady,BUF00,Highmark Stadium
+2026_02_CAR_ATL,2026,REG,2,2026-09-20,13:00,CAR,ATL,Home,,-2.5,43.5,closed,,,00-0039150,00-0036212,Dave Canales,Kevin Stefanski,ATL97,Mercedes-Benz Stadium
+2026_02_NO_BAL,2026,REG,2,2026-09-20,13:00,NO,BAL,Home,,8.5,45.5,outdoors,,,00-0040743,00-0034796,Kellen Moore,Jesse Minter,BAL00,M&T Bank Stadium
+2026_02_MIN_CHI,2026,REG,2,2026-09-20,13:00,MIN,CHI,Home,,,,outdoors,,,00-0032950,00-0039918,Kevin O'Connell,Ben Johnson,CHI98,Soldier Field
+2026_02_CIN_HOU,2026,REG,2,2026-09-20,13:00,CIN,HOU,Home,,3,45.5,closed,,,00-0036442,00-0039163,Zac Taylor,DeMeco Ryans,HOU00,Reliant Stadium
+2026_02_PIT_NE,2026,REG,2,2026-09-20,13:00,PIT,NE,Home,,4.5,41.5,outdoors,,,00-0023459,00-0039851,Mike McCarthy,Mike Vrabel,BOS00,Gillette Stadium
+2026_02_GB_NYJ,2026,REG,2,2026-09-20,13:00,GB,NYJ,Home,,-3.5,44.5,outdoors,,,00-0036264,00-0030565,Matt LaFleur,Aaron Glenn,NYC01,MetLife Stadium
+2026_02_CLE_TB,2026,REG,2,2026-09-20,13:00,CLE,TB,Home,,8.5,41.5,outdoors,,,00-0033537,00-0034855,Todd Monken,Todd Bowles,TAM00,Raymond James Stadium
+2026_02_PHI_TEN,2026,REG,2,2026-09-20,13:00,PHI,TEN,Home,,-7,39.5,outdoors,,,00-0036389,00-0040676,Nick Sirianni,Robert Saleh,NAS00,Nissan Stadium
+2026_02_JAX_DEN,2026,REG,2,2026-09-20,16:05,JAX,DEN,Home,,2.5,45.5,outdoors,,,00-0036971,00-0039732,Liam Coen,Sean Payton,DEN00,Empower Field at Mile High
+2026_02_LV_LAC,2026,REG,2,2026-09-20,16:05,LV,LAC,Home,,6.5,43.5,dome,,,00-0029604,00-0036355,Klint Kubiak,Jim Harbaugh,LAX01,SoFi Stadium
+2026_02_SEA_ARI,2026,REG,2,2026-09-20,16:25,SEA,ARI,Home,,-3.5,40.5,closed,,,00-0035704,00-0033119,Mike Macdonald,Mike LaFleur,PHO00,State Farm Stadium
+2026_02_WAS_DAL,2026,REG,2,2026-09-20,16:25,WAS,DAL,Home,,3.5,51.5,closed,,,00-0039910,00-0033077,Dan Quinn,Brian Schottenheimer,DAL00,AT&T Stadium
+2026_02_MIA_SF,2026,REG,2,2026-09-20,16:25,MIA,SF,Home,,12.5,44.5,outdoors,,,00-0038128,00-0037834,Jeff Hafley,Kyle Shanahan,SFO01,Levi's Stadium
+2026_02_IND_KC,2026,REG,2,2026-09-20,20:20,IND,KC,Home,,6,46.5,outdoors,,,00-0035710,00-0033873,Shane Steichen,Andy Reid,KAN00,GEHA Field at Arrowhead Stadium
+2026_02_NYG_LA,2026,REG,2,2026-09-21,20:15,NYG,LA,Home,,6.5,47.5,dome,,,00-0040691,00-0026498,John Harbaugh,Sean McVay,LAX01,SoFi Stadium
