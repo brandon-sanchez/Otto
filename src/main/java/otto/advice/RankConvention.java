@@ -12,7 +12,7 @@ public final class RankConvention {
     public static final String DIRECTION = """
             Ranks follow the analyst's convention: among defenses 1st is the toughest \
             matchup and the last the easiest, for a remaining schedule 1st is the hardest, \
-            and for a player's own stat 1st is the most.""";
+            and for a player's own stat or a team's pass rate 1st is the most.""";
 
     /**
      * How a rank's meaning for the fantasy player is written: in words,

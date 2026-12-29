@@ -192,6 +192,7 @@ public record Ranking(RankedStat stat, Position position, Weeks weeks, Populatio
         boolean firstIsGood = switch (stat) {
             case DefenseStat _, ScheduleStat _ -> false;
             case PlayerStat player -> player.direction() == Direction.HIGHER_IS_BETTER;
+            case OffenseStat _ -> passingHelps();
         };
         return Tone.of(placement.rank(), placement.rankFromBottom(), population.size(),
                 firstIsGood);
@@ -202,11 +203,15 @@ public record Ranking(RankedStat stat, Position position, Weeks weeks, Populatio
      * defense or remaining schedule by its {@link Dot#matchup} band, a
      * player stat by {@link Dot#positionStat} within one position and by
      * {@link Dot#quarter} across positions, counted from
-     * the end that is good for his fantasy output.
+     * the end that is good for his fantasy output. A team stat takes its
+     * quarter of the league: a pass-heavy offense is good news for every
+     * position but running back.
      */
     public Dot dot(Placement placement) {
         return switch (stat) {
             case DefenseStat _, ScheduleStat _ -> Dot.matchup(placement.rank());
+            case OffenseStat _ -> Dot.quarter(passingHelps() ? placement.rank()
+                    : placement.rankFromBottom(), population.size());
             case PlayerStat player -> {
                 int fantasyRank = player.direction() == Direction.HIGHER_IS_BETTER
                         ? placement.rank()
@@ -215,6 +220,10 @@ public record Ranking(RankedStat stat, Position position, Weeks weeks, Populatio
                         : Dot.positionStat(fantasyRank, population.size());
             }
         };
+    }
+
+    private boolean passingHelps() {
+        return position != Position.RB;
     }
 
     private static List<Placement> placements(List<Measurement> inOrder) {
@@ -244,7 +253,7 @@ public record Ranking(RankedStat stat, Position position, Weeks weeks, Populatio
     private static String group(RankedStat stat, Position position) {
         return switch (stat) {
             case DefenseStat _ -> "defenses";
-            case ScheduleStat _ -> "teams";
+            case ScheduleStat _, OffenseStat _ -> "teams";
             case PlayerStat _ -> position.plural();
         };
     }

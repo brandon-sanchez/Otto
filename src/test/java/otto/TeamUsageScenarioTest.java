@@ -156,4 +156,23 @@ class TeamUsageScenarioTest extends WireSeamTest {
         assertThat(backs.table()).contains("- Keaton Mitchell").doesNotContain("Z.Unlisted");
         assertThat(report("LAC", null).table()).contains("- RB:");
     }
+
+    @Test
+    void theSplitSaysHowPassHeavyTheTeamIsAndWhatThatMeansForThePosition() {
+        assertThat(report("LAC", "WR").table()).endsWith("""
+                Pass rate over expected: -4.9% on 22 neutral plays, 🟢 <b>1st</b> most \
+                pass-heavy offense of 2
+                (week 4 of 2026, neutral plays have a win probability of 20% to 80% and more \
+                than 2 minutes left in the half)
+                """);
+        assertThat(report("LAC", "RB").table())
+                .as("passing more than anyone is bad news for a running back")
+                .contains("🟠 <b>1st</b> most pass-heavy offense");
+    }
+
+    @Test
+    void aTeamWithNoStoredPlaysHasNoPassRateRatherThanZero() {
+        assertThat(report("DET", "WR").table())
+                .contains("Pass rate over expected: missing - no stored neutral play");
+    }
 }

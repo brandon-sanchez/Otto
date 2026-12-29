@@ -24,6 +24,8 @@ import otto.matchup.RankedStat;
 import otto.matchup.Ranking;
 import otto.matchup.ScheduleStat;
 import otto.matchup.TeamNames;
+import otto.matchup.OffenseStat;
+import otto.matchup.WeekSpan;
 
 /**
  * Answers "where does he rank" for any stat {@link LeagueRankings} ranks:
@@ -64,8 +66,8 @@ public class LeagueRankLookup {
      * @param sample how much the value rests on, such as "41 dropbacks"
      * @param quoted a player's rank as it is quoted, with its sample for a
      *        per-attempt stat, such as "1st in yards before contact per
-     *        carry, on 2 carries"; for a defense or a schedule, its rank
-     *        with its matchup dot, such as "🔴 <b>1st</b> against RBs"
+     *        carry, on 2 carries"; for a defense, schedule or offense, its
+     *        rank with its dot, such as "🔴 <b>1st</b> against RBs"
      */
     public record Entry(String name, String value, String rank, String rankFromBottom,
             String matchup, String sample, String quoted) {
@@ -107,7 +109,7 @@ public class LeagueRankLookup {
      * @param stat a stat's name, such as "target_share" or "pressure rate"
      * @param position QB, RB, WR or TE
      * @param who a player's name or surname, in any case or punctuation, or a team as
-     *        a person writes it for a defense or schedule stat; null or blank for the
+     *        a person writes it for a defense, schedule or team stat; null or blank for the
      *        table alone
      * @return the ranking, or why there is none in words fit to show the user
      */
@@ -136,6 +138,7 @@ public class LeagueRankLookup {
             }
             case PlayerStat player -> ranking = rankings.players(player, at);
             case ScheduleStat schedule -> ranking = rankings.schedules(schedule, at);
+            case OffenseStat offense -> ranking = rankings.teams(offense, at, WeekSpan.SEASON);
         }
         if (ranking.isEmpty()) {
             return ToolAnswer.unavailable("I have no stored figures to rank %s on yet."
@@ -283,7 +286,8 @@ public class LeagueRankLookup {
     }
 
     private static Stream<RankedStat> all() {
-        return Stream.of(PlayerStat.values(), DefenseStat.values(), ScheduleStat.values())
+        return Stream.of(PlayerStat.values(), DefenseStat.values(), ScheduleStat.values(),
+                        OffenseStat.values())
                 .flatMap(Arrays::stream);
     }
 }

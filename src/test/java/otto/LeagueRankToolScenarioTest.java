@@ -132,4 +132,18 @@ class LeagueRankToolScenarioTest extends WireSeamTest {
                 .withRequestBody(containing("1st from the bottom"))
                 .withRequestBody(containing("a tough matchup for running backs")));
     }
+
+    @Test
+    void aTeamsPassRateOverExpectedIsRankedByTheNamePeopleUse() {
+        SleeperStubs.healthyInSeason(sleeper);
+        NflverseStubs.chargersUsage(nflverse);
+        feeds.updateIfDue();
+
+        LeagueRankLookup.Entry chargers = tools.getLeagueRank("pass rate over expected", "WR",
+                "Chargers").facts().asked();
+
+        assertThat(chargers.value()).isEqualTo("-4.9%");
+        assertThat(chargers.quoted()).isEqualTo("🟢 <b>1st</b> most pass-heavy offense");
+        assertThat(chargers.sample()).isEqualTo("22 neutral plays");
+    }
 }

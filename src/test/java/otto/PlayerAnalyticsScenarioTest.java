@@ -210,7 +210,7 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
         assertThat(evidence(LIKELY, "Isaiah Likely", "TE")).singleElement()
                 .satisfies(item -> {
                     assertThat(item.facts()).containsOnlyKeys("subject", "usage", "usageRanks",
-                            "usageTrend", "situations", "targetsWhenBlitzed",
+                            "usageTrend", "situations", "teamPassRate", "targetsWhenBlitzed",
                             "lastSeasonDropbackShare", "efficiency", "quarterbackEfficiency",
                             "bigPlays", "expectedPoints", "nextGenStats", "ftnCharting", "matchup",
                             "bettingLine", "restOfSeasonSchedule");
@@ -799,5 +799,20 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
         assertThat(facts(evidence("4881", "Lamar Jackson", "QB"), "situations-4881"))
                 .containsEntry("goalLineCarries", "2 of his team's 4 (50%)")
                 .doesNotContainKey("thirdDownTargets");
+    }
+
+    @Test
+    void howPassHeavyHisTeamIsIsGivenForTheSeasonAndTheLastFourWeeks() {
+        ravensSeasonPublished();
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "team-pass-rate-8150"))
+                .containsEntry("passRateOverExpected", "+16.2% on 26 neutral plays")
+                .containsEntry("passRateOverExpectedRank", "1st of 1 teams")
+                .containsEntry("passRateOverExpectedLastFourWeeks", "+22.4% on 19 neutral plays")
+                .containsEntry("weeks", "weeks 1 to 5 of 2026")
+                .containsEntry("lastFourWeeks", "weeks 2 to 5")
+                .hasEntrySatisfying("meaning", meaning -> assertThat(meaning)
+                        .contains("win probability of 20% to 80%"));
     }
 }

@@ -326,3 +326,9 @@ until a fifth week is played, because until then they are the season.
   share is ranked once he averages one such target every two weeks. The
   inside-10 and inside-5 stats rank by count, because so few of them
   happen that a share would put a player with one of one on top.
+- **Pass rate over expected.** A team's passes, sacks and scrambles less
+  the sum of nflverse's `xpass`, over its plays in a neutral game script.
+  A play is neutral when the offense's win probability is from 20% to 80%
+  and more than two minutes are left in the half. Every down counts,
+  because `xpass` already allows for down and distance. Rank 1 is the most
+  pass-heavy team, which is good news for every position but running back.
