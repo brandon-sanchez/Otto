@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 import org.springframework.stereotype.Component;
@@ -15,6 +16,7 @@ import otto.matchup.Position;
 import otto.matchup.RankedStat;
 import otto.nflverse.FeedId;
 import otto.nflverse.NflverseStore;
+import otto.nflverse.PlayerUsage;
 
 /**
  * Everything Otto holds about a player for one week's recommendation,
@@ -80,8 +82,8 @@ public class PlayerAnalytics {
          */
         public PlayerFacts about(String playerId, String name, String position, String team) {
             List<PlayerFact> facts = Position.of(position)
-                    .map(known -> new Subject(playerId, name, known, team, matchup, opened,
-                            now))
+                    .map(known -> new Subject(playerId, name, known, team, season(playerId),
+                            matchup, opened, now))
                     .map(subject -> providers.stream()
                             .flatMap(provider -> provider.about(subject).stream())
                             .filter(PlayerAnalytics::mayReachAModel)
@@ -89,6 +91,24 @@ public class PlayerAnalytics {
                     .orElseGet(() -> nothingKept(position == null ? "Otto doesn't know his position"
                             : "Otto keeps analytics only for QB, RB, WR and TE"));
             return new PlayerFacts(playerId, name, facts, now);
+        }
+
+        private Subject.Season season(String playerId) {
+            Optional<PlayerUsage> usage = opened.usage();
+            if (usage.isEmpty()) {
+                return new Subject.Season.NoGames("Otto has no weekly stats stored");
+            }
+            Optional<String> gsisId = opened.store().playerIds()
+                    .flatMap(ids -> ids.gsisFor(playerId));
+            if (gsisId.isEmpty()) {
+                return new Subject.Season.NoGames(MatchupFactProvider.UNMATCHED);
+            }
+            List<PlayerUsage.Game> games = usage.get().games(gsisId.get());
+            return games.isEmpty()
+                    ? new Subject.Season.NoGames("no stored source lists a game for him in "
+                            + usage.get().season())
+                    : new Subject.Season.Played(usage.get().season(),
+                            usage.get().priorSeasonFinal(), games);
         }
     }
 
