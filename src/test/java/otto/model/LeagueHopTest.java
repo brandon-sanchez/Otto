@@ -1,5 +1,6 @@
 package otto.model;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -9,7 +10,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import otto.harness.MutableClock;
+import otto.harness.RecordedTraces;
 import otto.scope.LeagueScope;
+import otto.traces.Traces;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -20,13 +23,13 @@ class LeagueHopTest {
     private final ModelProperties.Budgets budgets =
             new ModelProperties.Budgets(budget, budget, budget, Duration.ofSeconds(30));
     private final ModelChain chain = new ModelChain(
-            List.of(new ChatProvider("openai", "m", null)),
+            List.of(new ChatProvider("openai", "m", "none", null)),
             new ProviderBreakers(
                     new MutableClock(Instant.parse("2026-09-15T17:00:00Z"), ZoneOffset.UTC),
                     new ModelProperties(List.of("openai"),
                             new ModelProperties.Breaker(3, Duration.ofMinutes(5)), budgets,
                             null, null)),
-            budgets);
+            budgets, new Traces(new RecordedTraces(), "777001"), Clock.systemUTC());
 
     @Test
     void aModelCallRunsForTheLeagueItsCallerWasWorkingFor() {

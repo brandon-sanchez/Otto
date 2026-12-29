@@ -12,6 +12,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 import otto.harness.MutableClock;
+import otto.harness.RecordedTraces;
+import otto.traces.Traces;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,8 +30,9 @@ class ProviderBreakersTest {
             new ModelProperties.Budgets(budget, budget, budget, Duration.ofMinutes(4)), null,
             null));
     private final ModelChain chain = new ModelChain(
-            List.of(new ChatProvider("down", "m", null)), breakers,
-            new ModelProperties.Budgets(budget, budget, budget, Duration.ofMinutes(4)));
+            List.of(new ChatProvider("down", "m", "none", null)), breakers,
+            new ModelProperties.Budgets(budget, budget, budget, Duration.ofMinutes(4)),
+            new Traces(new RecordedTraces(), "777001"), clock);
 
     @Test
     void onlyOneTrialCallReachesAProviderWhenItsCooldownEnds() throws Exception {

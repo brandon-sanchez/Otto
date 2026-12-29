@@ -1,5 +1,6 @@
 package otto.model;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -9,6 +10,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 import otto.harness.MutableClock;
+import otto.harness.RecordedTraces;
+import otto.traces.Traces;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -26,7 +29,8 @@ class CheckDeadlineTest {
             new ModelProperties(List.of("openai"), new ModelProperties.Breaker(3,
                     Duration.ofMinutes(5)), budgets, null, null));
     private final ModelChain chain = new ModelChain(
-            List.of(new ChatProvider("openai", "m", null)), breakers, budgets);
+            List.of(new ChatProvider("openai", "m", "none", null)), breakers, budgets,
+            new Traces(new RecordedTraces(), "777001"), Clock.systemUTC());
 
     @Test
     void aRunWhoseWholeBudgetNoLongerFitsTheCheckIsNotStarted() {

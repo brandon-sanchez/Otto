@@ -17,6 +17,7 @@ import otto.account.RecordsEraser;
 import otto.alerts.OperatorAlerts;
 import otto.records.RecordObjects;
 import otto.storage.DocumentBackend;
+import otto.traces.TraceObjects;
 
 /**
  * The wires the deployed assistant has and the laptop does not. The
@@ -32,7 +33,7 @@ public class AwsConfig {
     private static final Duration ATTEMPT_TIMEOUT = Duration.ofSeconds(5);
 
     /**
-     * Covers the account-deletion function's 30-second timeout in
+     * Covers the account-deletion function's 40-second timeout in
      * {@code OttoStack} plus a cold start, which Lambda does not count
      * against it, and stays under the webhook's 60. OttoStackTest pins
      * both.
@@ -93,6 +94,11 @@ public class AwsConfig {
     @Bean
     RecordObjects s3RecordObjects(S3Client s3, OttoProperties properties) {
         return new S3RecordObjects(s3, properties.aws().recordsBucket());
+    }
+
+    @Bean
+    TraceObjects s3TraceObjects(S3Client s3, OttoProperties properties) {
+        return new S3TraceObjects(s3, properties.aws().tracesBucket());
     }
 
     private static ClientOverrideConfiguration timeouts(Duration call, Duration attempt) {

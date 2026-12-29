@@ -79,7 +79,7 @@ public class PlayerCeiling {
         this.lookup = lookup;
         this.nflverse = nflverse;
         this.advice = advice;
-        this.form = AdviceForm.of(INSTRUCTIONS, check::check);
+        this.form = AdviceForm.of("player-ceiling", INSTRUCTIONS, check::check);
     }
 
     /**
@@ -173,11 +173,8 @@ public class PlayerCeiling {
                                 + "this league's scoring",
                         "hugeWeekChance", "%d%%".formatted(
                                 Math.round(100 * ceiling.boomChance())),
-                        "typicalWeek", "%d to %d points in the middle half of his weeks"
-                                .formatted(Math.round(ceiling.typicalLow()),
-                                        Math.round(ceiling.typicalHigh())),
-                        "badWeek", "%d points or fewer about one week in ten"
-                                .formatted(Math.round(ceiling.floor())),
+                        "typicalWeek", typicalWeek(ceiling),
+                        "badWeek", badWeek(ceiling),
                         "bigWeek", "%d points or more about one week in ten"
                                 .formatted(Math.round(ceiling.bigWeek())))));
         history(player, ceiling.boomLine(), scoring).ifPresent(evidence::add);
@@ -194,6 +191,21 @@ public class PlayerCeiling {
                 Optional.empty(),
                 List.of(),
                 List.of());
+    }
+
+    private static String typicalWeek(Ceiling ceiling) {
+        long low = Math.round(ceiling.typicalLow());
+        long high = Math.round(ceiling.typicalHigh());
+        return low == 0
+                ? "0 to %d points in about three weeks in four".formatted(high)
+                : "%d to %d points in the middle half of his weeks".formatted(low, high);
+    }
+
+    private static String badWeek(Ceiling ceiling) {
+        long floor = Math.round(ceiling.floor());
+        return floor == 0
+                ? "0 points or fewer at least one week in ten"
+                : "%d points or fewer about one week in ten".formatted(floor);
     }
 
     private Optional<EvidenceItem> history(DirectoryPlayer player, BoomLine line,

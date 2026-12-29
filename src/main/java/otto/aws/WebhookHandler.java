@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 
 import otto.storage.ConcurrentDocumentChange;
 import otto.storage.JsonStore;
+import otto.traces.Traces;
 import otto.webhook.TelegramWebhook;
 import otto.webhook.WebhookResult;
 
@@ -48,7 +49,8 @@ public class WebhookHandler
     public APIGatewayV2HTTPResponse handleRequest(APIGatewayV2HTTPEvent request,
             Context context) {
         try {
-            return StoredRun.storing(OttoRuntime.bean(JsonStore.class), () -> {
+            return StoredRun.storing(OttoRuntime.bean(JsonStore.class),
+                    OttoRuntime.bean(Traces.class), () -> {
                 WebhookResult result = OttoRuntime.bean(TelegramWebhook.class)
                         .handle(secretToken(request).orElse(null), body(request));
                 return answer(result == WebhookResult.OK ? 200 : 403);

@@ -9,11 +9,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import otto.records.RecordsPurge;
+import otto.traces.TracesPurge;
 
 /**
  * The one entry point that may delete a Decision Record. The webhook
  * invokes it once the user confirms, with {@code {"userId": "..."}}, and
- * it calls {@link RecordsPurge#deleteUser}. Its role is the only one
+ * it calls {@link RecordsPurge#deleteUser} and
+ * {@link TracesPurge#deleteUser}. Its role is the only one
  * granted delete and governance-bypass rights on the records bucket, and
  * the bucket policy lets only it and the account root through, so the
  * functions that run every day cannot delete a record whatever goes
@@ -28,6 +30,7 @@ public class AccountDeletionHandler implements RequestHandler<Map<String, Object
     static final String USER_ID = "userId";
 
     private static final String RECORDS_BUCKET = "OTTO_RECORDS_BUCKET";
+    private static final String TRACES_BUCKET = "OTTO_TRACES_BUCKET";
 
     static {
         // Without Spring Boot to configure it, logback logs everything at
@@ -40,28 +43,36 @@ public class AccountDeletionHandler implements RequestHandler<Map<String, Object
 
     private static final Logger log = LoggerFactory.getLogger(AccountDeletionHandler.class);
 
-    private final RecordsPurge purge;
+    private final RecordsPurge records;
+    private final TracesPurge traces;
 
-    /** Deletes from the bucket the stack names in {@code OTTO_RECORDS_BUCKET}. */
+    /**
+     * Deletes from the buckets the stack names in
+     * {@code OTTO_RECORDS_BUCKET} and {@code OTTO_TRACES_BUCKET}.
+     */
     public AccountDeletionHandler() {
-        this(new RecordsPurge(new S3RecordObjects(AwsConfig.newS3Client(), recordsBucket())));
+        this(new RecordsPurge(new S3RecordObjects(AwsConfig.newS3Client(),
+                        bucket(RECORDS_BUCKET))),
+                new TracesPurge(new S3TraceObjects(AwsConfig.newS3Client(),
+                        bucket(TRACES_BUCKET))));
     }
 
-    private static String recordsBucket() {
-        String bucket = System.getenv(RECORDS_BUCKET);
+    AccountDeletionHandler(RecordsPurge records, TracesPurge traces) {
+        this.records = records;
+        this.traces = traces;
+    }
+
+    private static String bucket(String variable) {
+        String bucket = System.getenv(variable);
         if (bucket == null || bucket.isBlank()) {
-            throw new IllegalStateException(RECORDS_BUCKET + " is not set");
+            throw new IllegalStateException(variable + " is not set");
         }
         return bucket;
     }
 
-    AccountDeletionHandler(RecordsPurge purge) {
-        this.purge = purge;
-    }
-
     /**
-     * Deletes every record, outcome record and stored article text of
-     * the user the request names, every version included.
+     * Deletes every record, outcome record, stored article text and
+     * trace of the user the request names, every version included.
      *
      * @return {@code "deleted"} once nothing of the user's is left
      * @throws IllegalArgumentException when the request names no usable
@@ -75,12 +86,13 @@ public class AccountDeletionHandler implements RequestHandler<Map<String, Object
             throw new IllegalArgumentException("The request names no user whose records to delete");
         }
         try {
-            purge.deleteUser(userId);
+            records.deleteUser(userId);
+            traces.deleteUser(userId);
         } catch (RuntimeException e) {
-            log.error("Could not delete every Decision Record of one user", e);
+            log.error("Could not delete every Decision Record and trace of one user", e);
             throw e;
         }
-        log.info("Deleted every Decision Record of one user");
+        log.info("Deleted every Decision Record and trace of one user");
         return "deleted";
     }
 }

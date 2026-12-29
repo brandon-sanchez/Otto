@@ -284,7 +284,8 @@ public class WaiverBoardService {
                 new BidCheck(screen.bidding().policy(), screen.user(),
                         league.league().activeRosterSpots(), screen.candidates(),
                         screen.drops()));
-        AdviceResult<BoardAnswer> result = writer.write(screen.bundle(), form);
+        AdviceResult<BoardAnswer> result = writer.write(screen.bundle(), form,
+                round.boardRunId(boardTry));
         if (result instanceof AdviceResult.Unavailable<BoardAnswer> unavailable
                 && !round.inFallbackBuffer() && !dryRun) {
             log.info("The waiver board waits for the model: {}", unavailable.reason());

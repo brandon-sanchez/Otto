@@ -19,8 +19,12 @@ import org.springframework.stereotype.Component;
 
 import otto.model.ChatProvider;
 import otto.model.ModelChain;
+import otto.model.OpenCall;
 import otto.records.ModelExchange;
 import otto.storage.OttoJson;
+import otto.traces.CallEnding;
+import otto.traces.NoAnswer;
+import otto.traces.PromptId;
 
 /**
  * Gets advice the model writes from an evidence bundle, checked before
@@ -117,9 +121,9 @@ public class AdviceWriter {
     /** Asks models through {@code chain} and checks answers with {@code check}. */
     public AdviceWriter(ModelChain chain, AdviceCheck check) {
         this.chain = chain;
-        this.lineup = answerForm(GROUNDING + VOICE + LINEUP_SHAPE, check);
-        this.playerDecision = answerForm(GROUNDING + PLAYER_DECISION + VOICE + DECISION_SHAPE,
-                check);
+        this.lineup = AdviceForm.of("lineup-advice", GROUNDING + VOICE + LINEUP_SHAPE, check::check);
+        this.playerDecision = AdviceForm.of("player-decision",
+                GROUNDING + PLAYER_DECISION + VOICE + DECISION_SHAPE, check::check);
     }
 
     /**
@@ -147,13 +151,16 @@ public class AdviceWriter {
      * provider that wrote the failed answer. The last provider the chain
      * can ask gets a correction for an unreadable reply too, since no
      * one is left to skip to.
+     *
+     * @param runId the run the exchanges will be recorded under, which
+     *        links each call's trace to its Decision Record
      */
-    public <T> AdviceResult<T> write(EvidenceBundle bundle, AdviceForm<T> form) {
+    public <T> AdviceResult<T> write(EvidenceBundle bundle, AdviceForm<T> form, String runId) {
         List<ModelExchange> exchanges = new ArrayList<>();
         ModelChain.ProviderCall<AdviceResult<T>> turns = new ModelChain.ProviderCall<>() {
             @Override
             public AdviceResult<T> call(ModelChain.Turn turn) throws ModelChain.UnusableReply {
-                return converse(turn, bundle, form, exchanges);
+                return converse(turn, bundle, form, runId, exchanges);
             }
 
             @Override
@@ -175,22 +182,26 @@ public class AdviceWriter {
      * checks, the one correction.
      */
     private <T> AdviceResult<T> converse(ModelChain.Turn turn, EvidenceBundle bundle,
-            AdviceForm<T> form, List<ModelExchange> exchanges) throws ModelChain.UnusableReply {
+            AdviceForm<T> form, String runId, List<ModelExchange> exchanges) throws ModelChain.UnusableReply {
         ChatProvider provider = turn.provider();
         List<Message> conversation = opening(bundle);
+        PromptId prompt = new PromptId(form.name(), form.promptVersion());
         List<String> failures = List.of();
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
             JsonNode request = request(form, conversation);
-            String reply;
+            OpenCall call;
             try {
-                reply = turn.timed(() -> provider.chat().prompt().system(form.instructions())
-                        .messages(conversation).call().content());
+                call = turn.ask(prompt, runId, attempt, () -> provider.chat().prompt()
+                        .system(form.instructions()).messages(conversation).call()
+                        .chatResponse());
             } catch (RuntimeException e) {
                 exchanges.add(exchange(provider, attempt, request, NullNode.getInstance(),
                         List.of(ModelChain.unreachable(e))));
                 throw e;
             }
+            String reply = call.text();
             if (reply == null || reply.isBlank()) {
+                call.unusable(NoAnswer.EMPTY);
                 String reason = "The model answered with nothing.";
                 exchanges.add(exchange(provider, attempt, request, TextNode.valueOf(""),
                         List.of(reason)));
@@ -199,14 +210,22 @@ public class AdviceWriter {
             AdviceCheck.Verdict<T> verdict = form.check(bundle, reply);
             exchanges.add(exchange(provider, attempt, request, response(reply),
                     verdict.messages()));
+            List<String> brokenRules = verdict.failures().stream()
+                    .map(failure -> failure.rule().code())
+                    .distinct()
+                    .toList();
             if (verdict instanceof AdviceCheck.Verdict.Passed<T> passed) {
+                call.judged(CallEnding.PASSED, brokenRules);
                 return new AdviceResult.Approved<>(passed.answer(), exchanges);
             }
             failures = verdict.messages();
             if (verdict instanceof AdviceCheck.Verdict.Failed<T> failed
                     && failed.answer().isEmpty() && turn.laterProviderRemains()) {
+                call.unreadable(brokenRules);
                 throw new ModelChain.UnusableReply(String.join(" ", failures));
             }
+            call.judged(attempt < ATTEMPTS ? CallEnding.SENT_BACK : CallEnding.REJECTED,
+                    brokenRules);
             log.info("Advice attempt {} from {} failed its checks: {}", attempt,
                     provider.name(), failures);
             conversation.add(new AssistantMessage(reply));
@@ -225,20 +244,6 @@ public class AdviceWriter {
             JsonNode response, List<String> failures) {
         return new ModelExchange(attempt, request, response, failures, provider.name(),
                 provider.model());
-    }
-
-    private static AdviceForm<AdviceAnswer> answerForm(String instructions, AdviceCheck check) {
-        return new AdviceForm<>() {
-            @Override
-            public String instructions() {
-                return instructions;
-            }
-
-            @Override
-            public AdviceCheck.Verdict<AdviceAnswer> check(EvidenceBundle bundle, String reply) {
-                return check.check(bundle, reply);
-            }
-        };
     }
 
     private static String correction(List<String> failures) {

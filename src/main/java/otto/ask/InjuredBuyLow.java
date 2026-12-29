@@ -84,7 +84,7 @@ public class InjuredBuyLow {
         this.injuredPlayers = injuredPlayers;
         this.injuredValues = injuredValues;
         this.advice = advice;
-        this.form = AdviceForm.of(INSTRUCTIONS, check::check);
+        this.form = AdviceForm.of("injured-buy-low", INSTRUCTIONS, check::check);
     }
 
     /**

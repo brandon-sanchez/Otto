@@ -161,7 +161,7 @@ public class TeamWeaknesses {
         this.tradeWindows = tradeWindows;
         this.analytics = analytics;
         this.advice = advice;
-        this.form = AdviceForm.of(INSTRUCTIONS, (bundle, reply) ->
+        this.form = AdviceForm.of("team-weaknesses", INSTRUCTIONS, (bundle, reply) ->
                 QuietHabits.failHabitMentions(check.check(bundle, reply)));
     }
 

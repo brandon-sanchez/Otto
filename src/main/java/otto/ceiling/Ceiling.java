@@ -13,8 +13,8 @@ import otto.lineup.LeagueScoring;
  *
  * @param projection the projected points for one game, in league scoring
  * @param boomChance the chance, from 0 to 1, that a week reaches the boom line
- * @param floor the score one week in ten falls below
- * @param typicalLow the score a quarter of weeks fall below
+ * @param floor the score one week in ten falls to or below
+ * @param typicalLow the score a quarter of weeks fall to or below
  * @param typicalHigh the score a quarter of weeks rise above
  * @param bigWeek the score one week in ten rises above
  */
@@ -28,11 +28,6 @@ public record Ceiling(
         double typicalHigh,
         double bigWeek) {
 
-    private static final double FLOOR = 0.10;
-    private static final double TYPICAL_LOW = 0.25;
-    private static final double TYPICAL_HIGH = 0.75;
-    private static final double BIG_WEEK = 0.90;
-
     /**
      * Returns the estimate for a projection, or empty when the position
      * has no boom line or spread, or the projection is not above zero.
@@ -43,9 +38,9 @@ public record Ceiling(
                 .around(position, projection)
                 .map(range -> new Ceiling(position, projection, line,
                         range.chanceOfAtLeast(line.points()),
-                        range.percentile(FLOOR),
-                        range.percentile(TYPICAL_LOW),
-                        range.percentile(TYPICAL_HIGH),
-                        range.percentile(BIG_WEEK))));
+                        range.floor(),
+                        range.typicalLow(),
+                        range.typicalHigh(),
+                        range.bigWeek())));
     }
 }

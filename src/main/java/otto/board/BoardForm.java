@@ -186,6 +186,11 @@ final class BoardForm implements AdviceForm<BoardAnswer> {
     }
 
     @Override
+    public String name() {
+        return "waiver-board";
+    }
+
+    @Override
     public String instructions() {
         return INSTRUCTIONS;
     }

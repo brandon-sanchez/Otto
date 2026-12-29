@@ -280,7 +280,8 @@ which the webhook invokes and waits for. Its role is the only one
 granted `s3:ListBucketVersions`, `s3:DeleteObject`,
 `s3:DeleteObjectVersion` and `s3:BypassGovernanceRetention` on the
 bucket, and the only role besides the account root that the bucket
-policy lets delete. It cannot read or write a record. The webhook gets
+policy lets delete. It cannot read or write a record. It deletes the
+user's traces too ([ADR-0015](0015-model-call-traces.md)). The webhook gets
 only `lambda:InvokeFunction` on it, so the function that faces the
 internet can ask for one user's records to be deleted and can do
 nothing else destructive. The scheduled function can do neither.
