@@ -37,6 +37,13 @@ class RosterMoveDetector {
         return new AlertCandidate(AlertCandidate.Source.ROSTER_MOVE, move.key(), move.playerId(),
                 move.team(), new Recommendation(move.playerId(), move.player(),
                         move.message(), Confidence.MEDIUM, List.of(), List.of()),
-                Map.of(WHY, move.why()));
+                facts(move));
+    }
+
+    private static Map<String, String> facts(RosterMove move) {
+        return move.swap() == null ? Map.of(WHY, move.why())
+                : Map.of(WHY, move.why(),
+                        BenchEdgeDetector.BENCH_ID, move.swap().starting(),
+                        BenchEdgeDetector.STARTER_ID, move.swap().sitting());
     }
 }

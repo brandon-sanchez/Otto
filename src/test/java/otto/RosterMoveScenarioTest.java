@@ -18,6 +18,8 @@ import otto.harness.RosterMoveLeague;
 import otto.harness.WireSeamTest;
 import otto.nflverse.NflverseFeedService;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class RosterMoveScenarioTest extends WireSeamTest {
@@ -64,52 +66,95 @@ class RosterMoveScenarioTest extends WireSeamTest {
         assertThat(Spacing.breathe(why)).isEqualTo(why);
     }
 
+    private long messagesSent() {
+        return telegram.findAll(postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH)))
+                .size();
+    }
+
     @Test
-    void aStarterWhoWasJustTradedIsWorthBenchingUntilHePlays() {
+    void aStarterWhoWasJustTradedSitsForABenchPlayerWhoProjectsAsWell() {
         check(week(6, AFTER_THE_TRADE).startingHarrison());
 
         onlyMoveReads("""
-                🔁 <b>Bench Marvin Harrison Jr. this week if you can.</b> Houston just traded for \
-                him, and I can't tell yet how much they'll use him.
+                🔁 <b>Start Josh Jacobs over Marvin Harrison Jr. this week.</b> Houston just \
+                traded for Harrison, and I can't tell yet how much they'll use him.
 
-                Don't drop him. I'll check again after his first game there.""",
-                "Players traded mid-season usually get less work at first. Since 2017 they've "
-                        + "gone from about 10 targets and carries a game to 7 in their first two "
-                        + "games.");
+                Don't drop Harrison. I'll text you if he's worth starting again.""", """
+                Players traded mid-season usually get less work at first. Since 2017 they've gone \
+                from about 10 targets and carries a game to 7 in their first two games.
+
+                This week, Jacobs is projected for 12.5 points and Harrison for 11.5.""");
     }
 
     @Test
-    void aBenchedPlayerWhoWasJustTradedStaysOnTheBench() {
+    void theSwapIsSentOnceEvenWhenProjectionsAloneCallForIt() {
+        check(week(6, AFTER_THE_TRADE).startingHarrison());
+
+        assertThat(eventLog.all()).filteredOn(event -> event.type() == EventType.ALERT_SENT)
+                .extracting(Event::key)
+                .contains("alert:edge:2026-w6:5850-over-11628");
+        assertThat(messagesSent()).isEqualTo(1);
+    }
+
+    @Test
+    void aTradedStarterNobodyOnTheBenchCanMatchSendsNothing() {
+        check(week(6, AFTER_THE_TRADE).startingHarrison()
+                .projecting(RosterMoveLeague.HARRISON, 140));
+
+        assertThat(moves()).isEmpty();
+    }
+
+    @Test
+    void aTradedPlayerAlreadyOnTheBenchSendsNothing() {
         check(week(6, AFTER_THE_TRADE).benchingHarrison());
 
-        assertThat(moves()).singleElement().satisfies(event -> assertThat(event.facts().get("text"))
-                .startsWith("🔁 <b>Keep Marvin Harrison Jr. on your bench this week.</b> Houston"));
+        assertThat(moves()).isEmpty();
     }
 
     @Test
-    void theFirstGameForHisNewTeamBringsTheCheckTheAlertPromised() {
+    void aPoorFirstGameForHisNewTeamSitsHim() {
         check(week(7, AFTER_THE_TRADE.plus(Duration.ofDays(7))).startingHarrison());
 
         onlyMoveReads("""
-                🔁 <b>Bench Marvin Harrison Jr. for now.</b> He didn't get enough work in his \
-                first game for Houston to trust him yet.
+                🔁 <b>Start Josh Jacobs over Marvin Harrison Jr. this week.</b> Harrison didn't \
+                get enough work in his first game for Houston to trust him yet.
 
                 Don't drop him yet. That was only one game.""", """
-                He had 4 targets and scored 6.4 points in his first game for Houston.
+                Harrison had 4 targets and scored 6.4 points in his first game for Houston.
 
-                He averaged 3 targets and 4.9 points a game in Arizona.""");
+                He averaged 3 targets and 4.9 points a game in Arizona.
+
+                This week, Jacobs is projected for 12.5 points and Harrison for 11.5.""");
     }
 
     @Test
-    void aTradeThatIsWorkingOutSaysToKeepStartingHim() {
-        check(week(13, Instant.parse("2026-12-01T18:00:00Z")).startingHarrison());
+    void aTradeThatIsWorkingOutStartsHimOverTheStarterHeBeats() {
+        check(week(13, Instant.parse("2026-12-01T18:00:00Z")).benchingHarrison()
+                .projecting(RosterMoveLeague.HARRISON, 150));
 
-        onlyMoveReads("🔁 <b>Keep starting Marvin Harrison Jr.</b> He's scoring about twice as "
-                + "much since the trade to Houston.", """
+        onlyMoveReads("🔁 <b>Start Marvin Harrison Jr. over James Cook this week.</b> Harrison is "
+                + "scoring about twice as much since the trade to Houston.", """
                 He went from 3 targets a game in Arizona to 4 in Houston, and from 4.9 points a \
                 game to 8.6.
 
-                He's had 4.0 and 16.3 in his last two.""");
+                He's had 4.0 and 16.3 in his last two.
+
+                This week, Harrison is projected for 15.0 points and Cook for 13.0.""");
+        assertThat(messagesSent()).isEqualTo(1);
+    }
+
+    @Test
+    void aTradeThatIsWorkingOutSendsNothingWhenHeAlreadyStarts() {
+        check(week(13, Instant.parse("2026-12-01T18:00:00Z")).startingHarrison());
+
+        assertThat(moves()).isEmpty();
+    }
+
+    @Test
+    void aTradeThatIsWorkingOutSendsNothingWhenEveryStarterIsBetter() {
+        check(week(13, Instant.parse("2026-12-01T18:00:00Z")).benchingHarrison());
+
+        assertThat(moves()).isEmpty();
     }
 
     @Test
@@ -121,11 +166,36 @@ class RosterMoveScenarioTest extends WireSeamTest {
                 play again this regular season.
 
                 Move Barkley to your IR spot, then use his roster spot on Bigsby. The Eagles \
-                split the work without Barkley, and Bigsby did more with it.""", """
+                split the work without Barkley, and Bigsby did more with it.
+
+                This week he's projected for more points than Dallas Goedert on your bench.""", """
                 Last week AJ Dillon had 14 carries and 4 targets for 7.8 points. Bigsby had 12 \
                 carries and 2 targets for 13.7.
 
-                That's only one game, so the split could change.""");
+                That's only one game, so the split could change.
+
+                This week, Bigsby is projected for 11.6 points and Goedert for 10.5.""");
+    }
+
+    @Test
+    void aFreeAgentWhoBarelyBeatsTheBenchIsNotWorthAdding() {
+        check(week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster()
+                .projecting(RosterMoveLeague.BIGSBY, 108)
+                .projecting(RosterMoveLeague.DILLON, 108));
+
+        assertThat(moves()).isEmpty();
+    }
+
+    @Test
+    void aFreeAgentWhoWouldStartSaysSo() {
+        check(week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster()
+                .projecting(RosterMoveLeague.BIGSBY, 160));
+
+        assertThat(moves()).singleElement().satisfies(event -> {
+            assertThat(event.facts().get("text")).endsWith("\n\nHe'd start for you this week.");
+            assertThat(event.facts().get("why"))
+                    .endsWith("\n\nThis week, Bigsby is projected for 16.0 points.");
+        });
     }
 
     @Test
@@ -160,7 +230,7 @@ class RosterMoveScenarioTest extends WireSeamTest {
 
         assertThat(moves()).singleElement().satisfies(event -> assertThat(event.facts().get("text"))
                 .startsWith("➕ <b>Pick up AJ Dillon.</b>")
-                .endsWith("The Eagles split the work without Barkley, and Dillon is still "
+                .contains("The Eagles split the work without Barkley, and Dillon is still "
                         + "available."));
     }
 

@@ -32,60 +32,58 @@ final class MoveWording {
         OPEN_SPOT, HURT_PLAYER_TO_IR, DROP_HURT_PLAYER, DROP_SOMEONE
     }
 
-    static Text justTraded(TradeEffect trade, boolean starting, boolean willCheckAgain) {
-        String action = starting
-                ? bold("Bench %s this week if you can.", trade.player())
-                : bold("Keep %s on your bench this week.", trade.player());
-        String next = "Don't drop him." + (willCheckAgain
-                ? " I'll check again after his first game there."
-                : "");
-        return new Text(TRADE + action + " %s just traded for him, and I can't tell yet how much "
-                .formatted(subject(trade.to())) + "they'll use him." + PARAGRAPH + next,
-                "Players traded mid-season usually get less work at first. Since 2017 they've gone "
-                        + "from about 10 targets and carries a game to 7 in their first two games.");
+    /** The lineup change a trade message asks for, with each player's projection this week. */
+    record Swap(String in, double inPoints, String out, double outPoints) {
     }
 
-    static Text firstGame(TradeEffect trade, boolean starting, TradeEffect.FirstGame verdict) {
-        String player = trade.player();
+    static Text justTraded(TradeEffect trade, Swap swap) {
+        String player = surname(trade.player());
+        String next = "Don't drop %s.".formatted(player) + (trade.comparable()
+                ? " I'll text you if he's worth starting again."
+                : "");
+        return trade(swap, "%s just traded for %s, and I can't tell yet how much they'll use him."
+                        .formatted(subject(trade.to()), player) + PARAGRAPH + next,
+                "Players traded mid-season usually get less work at first. Since 2017 they've "
+                        + "gone from about 10 targets and carries a game to 7 in their first "
+                        + "two games.");
+    }
+
+    static Text firstGame(TradeEffect trade, TradeEffect.FirstGame verdict, Swap swap) {
+        String player = surname(trade.player());
         String oldTeam = at(trade.from());
         String newTeam = "his first game for " + object(trade.to());
-        String message = switch (verdict) {
-            case MORE_WORK -> start(player, starting)
-                    + " He got more work in %s than he did %s.".formatted(newTeam, oldTeam);
-            case SAME_WORK -> start(player, starting)
-                    + " He got about as much work in %s as he did %s.".formatted(newTeam, oldTeam);
-            case LESS_WORK -> bench(player, starting)
-                    + " He got less work in %s than he did %s.".formatted(newTeam, oldTeam)
-                    + PARAGRAPH + "Don't drop him yet. That was only one game.";
-            case TOO_LITTLE_WORK -> bench(player, starting)
-                    + " He didn't get enough work in %s to trust him yet.".formatted(newTeam)
+        String reason = switch (verdict) {
+            case MORE_WORK -> "%s got more work in %s than he did %s.".formatted(player, newTeam,
+                    oldTeam);
+            case SAME_WORK -> "%s got about as much work in %s as he did %s.".formatted(player,
+                    newTeam, oldTeam);
+            case LESS_WORK -> "%s got less work in %s than he did %s.".formatted(player, newTeam,
+                    oldTeam) + PARAGRAPH + "Don't drop him yet. That was only one game.";
+            case TOO_LITTLE_WORK -> "%s didn't get enough work in %s to trust him yet."
+                    .formatted(player, newTeam)
                     + PARAGRAPH + "Don't drop him yet. That was only one game.";
         };
         Workload.Line game = trade.after().latest();
         Workload.Line before = trade.before().perGame();
         boolean back = trade.before().runningBack();
-        return new Text(TRADE + message, "He had %s and scored %s in %s.".formatted(
+        return trade(swap, reason, "%s had %s and scored %s in %s.".formatted(player,
                 work(game, back), points(game.points()), newTeam) + PARAGRAPH
                 + "He averaged %s and %s a game %s.".formatted(work(before, back),
                         points(before.points()), oldTeam));
     }
 
-    private static String start(String player, boolean starting) {
-        return bold(starting ? "Keep starting %s." : "You can start %s again.", player);
+    static Text settled(TradeEffect trade, Swap swap) {
+        return trade(swap, "%s is scoring %s since the trade to %s.".formatted(
+                surname(trade.player()), howMuch(trade.pointsAfterOverBefore()),
+                object(trade.to())), beforeAndAfter(trade));
     }
 
-    private static String bench(String player, boolean starting) {
-        return bold(starting ? "Bench %s for now." : "Keep %s on your bench for now.", player);
-    }
-
-    static Text settled(TradeEffect trade, boolean starting) {
-        double ratio = trade.pointsAfterOverBefore();
-        String action = ratio > 1
-                ? bold(starting ? "Keep starting %s." : "Think about starting %s.", trade.player())
-                : bold(starting ? "Look for someone to start over %s." : "Keep %s on your bench.",
-                        trade.player());
-        return new Text(TRADE + action + " He's scoring %s since the trade to %s.".formatted(
-                howMuch(ratio), object(trade.to())), beforeAndAfter(trade));
+    private static Text trade(Swap swap, String reason, String why) {
+        String action = TelegramHtml.bold("Start %s over %s this week.".formatted(swap.in(),
+                swap.out()));
+        return new Text(TRADE + action + " " + reason, why + PARAGRAPH
+                + "This week, %s is projected for %s and %s for %s.".formatted(surname(swap.in()),
+                        points(swap.inPoints()), surname(swap.out()), number(swap.outPoints())));
     }
 
     private static String howMuch(double ratio) {
@@ -139,7 +137,11 @@ final class MoveWording {
         String message = PICKUP + bold("Pick up %s.", backfill.pickup().player())
                 + " %s is on injured reserve and %s".formatted(
                         TelegramHtml.escape(backfill.hurt()), out)
-                + PARAGRAPH + makeRoom + " " + split(backfill, hurt, pickup);
+                + PARAGRAPH + makeRoom + " " + split(backfill, hurt, pickup)
+                + PARAGRAPH + backfill.beats()
+                        .map(bench -> "This week he's projected for more points than %s on your "
+                                .formatted(TelegramHtml.escape(bench.player())) + "bench.")
+                        .orElse("He'd start for you this week.");
         return new Text(message, backfillWhy(backfill, pickup));
     }
 
@@ -165,7 +167,13 @@ final class MoveWording {
                         number(his.points())))
                 .orElseGet(() -> "%s %s had %s for %s.".formatted(when, pickup, work(his, back),
                         points(his.points())));
-        return games + PARAGRAPH + "That's only one game, so the split could change.";
+        return games + PARAGRAPH + "That's only one game, so %s could change.".formatted(
+                backfill.other().isPresent() ? "the split" : "his role")
+                + PARAGRAPH + "This week, %s is projected for %s%s.".formatted(pickup,
+                        points(backfill.projected()), backfill.beats()
+                                .map(bench -> " and %s for %s".formatted(surname(bench.player()),
+                                        number(bench.projected())))
+                                .orElse(""));
     }
 
     private static String work(Workload.Line line, boolean back) {

@@ -44,8 +44,9 @@ import otto.snapshot.SnapshotDiffer;
  * Check - a starter ruled Out is one problem, even when the status
  * transition and the now-illegal lineup both detect it. An NFL roster
  * move keeps its own message, because its advice is about a trade or a
- * pickup rather than that problem. Every merged candidate's key is
- * recorded in both, so neither detector re-fires later.
+ * pickup rather than that problem, except that a bench edge starting the
+ * same player joins it. Every merged candidate's key is recorded in
+ * both, so neither detector re-fires later.
  *
  * The Lock Ladder governs timing: one Alert on detect, one final
  * warning inside the half hour before the player's game lock (see
@@ -277,11 +278,8 @@ public class AlertService {
             Optional<RosterSnapshot> userRoster, Instant now) {
         Map<String, List<AlertCandidate>> groups = new LinkedHashMap<>();
         for (AlertCandidate candidate : sendable) {
-            boolean ownMessage = candidate.source() == AlertCandidate.Source.ROSTER_MOVE;
-            String groupKey = candidate.playerId() != null && !ownMessage
-                    ? "player:" + candidate.playerId()
-                    : "key:" + candidate.key();
-            groups.computeIfAbsent(groupKey, key -> new ArrayList<>()).add(candidate);
+            groups.computeIfAbsent(groupKey(candidate, sendable), key -> new ArrayList<>())
+                    .add(candidate);
         }
 
         List<Event> sent = new ArrayList<>();
@@ -293,13 +291,16 @@ public class AlertService {
                     .filter(candidate -> candidate.source() != AlertCandidate.Source.ROLE_SLIP
                             || roleSlipAdvice.slipOpen(candidate))
                     .toList();
-            if (unalerted.isEmpty()) {
+            if (unalerted.isEmpty() || startAlreadySent(group)) {
                 continue;
             }
             List<String> keys = unalerted.stream()
                     .map(candidate -> "alert:" + candidate.key())
                     .toList();
-            AlertCandidate primary = unalerted.stream().min(BY_CONFIDENCE).orElseThrow();
+            AlertCandidate primary = unalerted.stream()
+                    .min(Comparator.comparing((AlertCandidate candidate) -> !rosterMove(candidate))
+                            .thenComparing(BY_CONFIDENCE))
+                    .orElseThrow();
             Map<String, String> research = primary.playerId() == null
                     ? Map.of()
                     : preSendResearch.factsFor(primary.playerId());
@@ -319,6 +320,39 @@ public class AlertService {
                     compose(leading(primary, unalerted, userRoster), written.get()), templates));
         }
         return sent;
+    }
+
+    private static String groupKey(AlertCandidate candidate, List<AlertCandidate> sendable) {
+        if (rosterMove(candidate)) {
+            return "key:" + candidate.key();
+        }
+        return rosterMoveStartingSamePlayer(candidate, sendable)
+                .map(move -> "key:" + move.key())
+                .orElseGet(() -> candidate.playerId() == null ? "key:" + candidate.key()
+                        : "player:" + candidate.playerId());
+    }
+
+    private static Optional<AlertCandidate> rosterMoveStartingSamePlayer(AlertCandidate candidate,
+            List<AlertCandidate> sendable) {
+        String starts = candidate.facts().get(BenchEdgeDetector.BENCH_ID);
+        if (candidate.source() != AlertCandidate.Source.EDGE || starts == null) {
+            return Optional.empty();
+        }
+        return sendable.stream()
+                .filter(AlertService::rosterMove)
+                .filter(move -> starts.equals(move.facts().get(BenchEdgeDetector.BENCH_ID)))
+                .findFirst();
+    }
+
+    private static boolean rosterMove(AlertCandidate candidate) {
+        return candidate.source() == AlertCandidate.Source.ROSTER_MOVE;
+    }
+
+    private boolean startAlreadySent(List<AlertCandidate> group) {
+        return group.stream().anyMatch(AlertService::rosterMove)
+                && group.stream().anyMatch(
+                        candidate -> candidate.source() == AlertCandidate.Source.EDGE
+                                && outbox.alreadySent("alert:" + candidate.key()));
     }
 
     private Supplier<String> compose(AlertCandidate leading, AlertText written) {

@@ -23,7 +23,11 @@ record TradeEffect(String player, String from, String to, Workload before, Workl
     private static final double STARTERS_WORK_RECEIVER = 5;
 
     enum FirstGame {
-        MORE_WORK, SAME_WORK, LESS_WORK, TOO_LITTLE_WORK
+        MORE_WORK, SAME_WORK, LESS_WORK, TOO_LITTLE_WORK;
+
+        boolean good() {
+            return this == MORE_WORK || this == SAME_WORK;
+        }
     }
 
     boolean comparable() {
