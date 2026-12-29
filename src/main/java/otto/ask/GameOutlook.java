@@ -22,12 +22,17 @@ import otto.matchup.BettingLine;
 import otto.matchup.TeamNames;
 import otto.nflverse.NflverseStore;
 import otto.nflverse.Schedule;
+import otto.weather.Forecast;
+import otto.weather.GameWeather;
 
-/** Lists this week's games by how many points betting markets expect in them. */
+/**
+ * Lists this week's games by how many points betting markets expect in them,
+ * then the weather that could change them.
+ */
 @Component
 class GameOutlook {
 
-    private static final DateTimeFormatter LINES_READ = DateTimeFormatter
+    private static final DateTimeFormatter READ_AT = DateTimeFormatter
             .ofPattern("EEE MMM d, h:mm a 'ET'", Locale.US).withZone(ZoneId.of("America/New_York"));
 
     private static final Comparator<Schedule.Game> HIGHEST_TOTAL_FIRST =
@@ -36,9 +41,11 @@ class GameOutlook {
                     .thenComparing(Schedule.Game::gameId);
 
     private final NflverseStore nflverse;
+    private final GameWeather weather;
 
-    GameOutlook(NflverseStore nflverse) {
+    GameOutlook(NflverseStore nflverse, GameWeather weather) {
         this.nflverse = nflverse;
+        this.weather = weather;
     }
 
     /** @param message the games as Telegram HTML, highest total first */
@@ -47,7 +54,7 @@ class GameOutlook {
 
     /**
      * Returns the week's games that have yet to start, highest total first,
-     * each with the user's players in it.
+     * each with the user's players in it, and any weather that matters.
      *
      * @param everyGame true for every NFL game, false for only the games
      *        with a starter or bench player of the user's
@@ -85,9 +92,45 @@ class GameOutlook {
         listed("Already started", games.stream().filter(game -> game.started(now)))
                 .ifPresent(parts::add);
         if (!priced.isEmpty()) {
-            parts.add("Lines as of " + LINES_READ.format(schedule.get().assetUpdatedAt()));
+            parts.add("Lines as of " + READ_AT.format(schedule.get().assetUpdatedAt()));
         }
+        parts.add(weather(ahead, now));
         return ToolAnswer.of(new Report(week, String.join("\n\n", parts)));
+    }
+
+    private String weather(List<Schedule.Game> ahead, Instant now) {
+        List<String> bad = new ArrayList<>();
+        List<Instant> read = new ArrayList<>();
+        Map<String, List<String>> unknown = new LinkedHashMap<>();
+        for (Schedule.Game game : ahead) {
+            switch (weather.of(game, now)) {
+                case GameWeather.Outlook.Indoors _ -> {
+                }
+                case GameWeather.Outlook.Unknown(String reason) ->
+                        unknown.computeIfAbsent(reason, _ -> new ArrayList<>()).add(name(game));
+                case GameWeather.Outlook.Known(Forecast forecast) -> {
+                    read.add(forecast.retrievedAt());
+                    if (!forecast.thatMatters().isEmpty()) {
+                        bad.add("%s: %s".formatted(name(game),
+                                String.join(", ", forecast.thatMatters().values())));
+                    }
+                }
+            }
+        }
+        List<String> lines = new ArrayList<>();
+        if (!bad.isEmpty()) {
+            lines.add(TelegramHtml.bold("Weather to plan for"));
+            lines.addAll(bad);
+        } else if (!read.isEmpty()) {
+            lines.add("No wind, rain, snow or cold worth worrying about in the forecast.");
+        } else if (unknown.isEmpty()) {
+            lines.add("Weather won't matter: every game is indoors.");
+        }
+        unknown.forEach((reason, games) -> lines.add("No forecast for %s: %s"
+                .formatted(String.join(", ", games), reason)));
+        read.stream().max(Comparator.naturalOrder()).ifPresent(at ->
+                lines.add("Forecast by Open-Meteo.com, " + READ_AT.format(at)));
+        return String.join("\n", lines);
     }
 
     private static String lines(Schedule.Game game, Map<String, List<String>> players) {

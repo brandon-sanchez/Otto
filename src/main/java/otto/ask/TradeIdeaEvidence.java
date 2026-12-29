@@ -44,7 +44,7 @@ final class TradeIdeaEvidence {
     private static final String SOURCE = "otto:trade-offers";
 
     private static final Set<PlayerFact.Kind> OUTLASTING_ONE_WEEK = EnumSet.complementOf(
-            EnumSet.of(PlayerFact.Kind.MATCHUP));
+            EnumSet.of(PlayerFact.Kind.MATCHUP, PlayerFact.Kind.GAME, PlayerFact.Kind.WEATHER));
 
     private TradeIdeaEvidence() {
     }

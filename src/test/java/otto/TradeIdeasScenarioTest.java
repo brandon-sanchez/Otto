@@ -621,7 +621,10 @@ class TradeIdeasScenarioTest extends WireSeamTest {
         Map<String, Map<String, String>> evidence = evidence(RunKind.TRADE_IDEAS);
         assertThat(evidence.get("usage-trend-" + BARKLEY)).containsEntry("carryShare",
                 "67% in week 3, up from 27% in weeks 1 to 2");
-        assertThat(evidence).doesNotContainKey("matchup-opponent-" + BARKLEY);
+        assertThat(evidence).doesNotContainKeys("matchup-opponent-" + BARKLEY,
+                "matchup-betting-line-" + BARKLEY);
+        assertThat(evidence.get("unknown-" + BARKLEY)).doesNotContainKeys("bettingLine",
+                "gameWeather");
         theUserReads(growing);
     }
 

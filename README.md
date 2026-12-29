@@ -164,6 +164,7 @@ You can ask about:
 - **Trends.** A player's snap share, target share, carry share or fantasy points week by week, with byes marked, and whether his role is growing or it's too early to say.
 - **Matchups.** How a defense ranks against a position, which of its starters are out, and how hard a team's remaining schedule is.
 - **Game totals.** Which of your games betting markets expect to be high scoring, and how many points each team is implied for.
+- **Weather.** Which of your outdoor games has wind, heavy rain, snow or extreme cold in the forecast. Otto reads it hourly in the last day before kickoff.
 - **The league.** Standings, the playoff race, and another manager's roster.
 - **Your habits.** Points you left on your bench, and how following or overriding Otto's advice turned out. Otto only brings this up when you ask.
 - **Keeper costs.** What keeping a player costs next season, using the keeper rule you tell it.
@@ -190,6 +191,7 @@ Every source is free.
 - **Sleeper.** Leagues, rosters, matchups, transactions, projections, stats, player news and trending adds.
 - **nflverse.** Play-by-play, snap counts, depth charts, weekly rosters and the schedule with its betting lines, plus the Next Gen Stats, Pro Football Reference and FTN charting files it publishes. Snap counts come from its `snap_counts_new` file, not the one built from Pro Football Reference.
 - **FantasyCalc.** Trade-market values from real trades, read once a day, with **DynastyProcess** as the backup.
+- **Open-Meteo.** [Weather data by Open-Meteo.com](https://open-meteo.com/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its free API is for non-commercial use.
 - **NFL team sites.** Each team's own injury reports and inactives, read from its news feed.
 
 ## Set it up
@@ -249,4 +251,4 @@ mvn test                    # the app
 mvn -f infra/pom.xml test   # the stack, read back off the template it synthesizes
 ```
 
-No test in the normal build touches the network or spends a token. Stub servers play Sleeper, Telegram, nflverse, the team sites, FantasyCalc and the model.
+No test in the normal build touches the network or spends a token. Stub servers play Sleeper, Telegram, nflverse, the team sites, FantasyCalc, Open-Meteo and the model.

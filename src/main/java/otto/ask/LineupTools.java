@@ -119,10 +119,12 @@ public class LineupTools {
     @Tool(name = "get_game_outlook", description = """
             This week's NFL games that have yet to start, highest betting
             total first: each game's total, the points each team is
-            implied to score, and the user's players in it, already
-            written. Send its message word for word. Call this for "which
-            of my games has the highest total?", over/unders, spreads,
-            implied team totals and which games should be high scoring.""")
+            implied to score, the user's players in it, and any wind,
+            rain, snow or cold bad enough to matter, already written.
+            Send its message word for word. Call this for "which of my
+            games has the highest total?", over/unders, spreads, implied
+            team totals, which games should be high scoring and "will
+            weather affect any of my games?".""")
     public ToolAnswer<GameOutlook.Report> getGameOutlook(
             @ToolParam(required = false, description = """
                     True for every NFL game this week. Leave it out for only
