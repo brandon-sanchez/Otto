@@ -38,7 +38,7 @@ class PlayoffPitchTest {
             for (int game = 0; game < teams.size(); game += 2) {
                 rows.add(new Schedule.Game("2026_%d_%d".formatted(15 + index, game), "2026",
                         15 + index, NOW, teams.get(game + 1), teams.get(game), false, null,
-                        null, null, null, null));
+                        null, null, null, null, null));
             }
         }
         return new Schedule("2026", NOW, NOW, null, rows);

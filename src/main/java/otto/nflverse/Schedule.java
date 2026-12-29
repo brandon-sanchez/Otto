@@ -44,13 +44,15 @@ public record Schedule(
      * @param awayCoach the away team's head coach, or null when unnamed
      * @param line the betting line, read by {@link #favoredBy} and
      *        {@link #impliedTotal}; null reads as {@link Line#NONE}
+     * @param venue where it is played; null reads as {@link Venue#UNLISTED}
      */
     public record Game(String gameId, String season, int week, Instant kickoff, String home,
             String away, boolean finished, String homeQuarterback, String awayQuarterback,
-            String homeCoach, String awayCoach, Line line) {
+            String homeCoach, String awayCoach, Line line, Venue venue) {
 
         public Game {
             line = line == null ? Line.NONE : line;
+            venue = venue == null ? Venue.UNLISTED : venue;
         }
 
         /** Returns the quarterback who started for one side, empty when unnamed. */
@@ -92,8 +94,11 @@ public record Schedule(
                     : OptionalDouble.of((line.total() + favoredBy.getAsDouble()) / 2);
         }
 
-        /** The feed reads a game with no time listed as midnight Eastern, when no game kicks off. */
-        private boolean kickoffListed() {
+        /**
+         * Returns whether the schedule names a kickoff time. The feed reads a
+         * game without one as midnight Eastern, when no game kicks off.
+         */
+        public boolean kickoffListed() {
             return !kickoff.atZone(ScheduleFeed.EASTERN).toLocalTime().equals(LocalTime.MIDNIGHT);
         }
     }
@@ -109,6 +114,20 @@ public record Schedule(
     public record Line(Double spread, Double total) {
 
         public static final Line NONE = new Line(null, null);
+    }
+
+    /**
+     * Where a game is played.
+     *
+     * @param stadiumId nflverse's id for the stadium, or null when unlisted
+     * @param roof the roof on the day, such as "closed"; null when
+     *        unlisted, as it is before a game under a roof that opens
+     * @param neutral true when neither team is at home. nflverse often
+     *        gives such a game the home team's own stadium id.
+     */
+    public record Venue(String stadiumId, String roof, boolean neutral) {
+
+        public static final Venue UNLISTED = new Venue(null, null, false);
     }
 
     record Window(Instant start, Instant end) {

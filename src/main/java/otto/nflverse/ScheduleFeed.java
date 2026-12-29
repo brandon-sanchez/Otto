@@ -89,7 +89,9 @@ final class ScheduleFeed implements FeedSpec<Schedule.Game, Schedule> {
                     named(row.text("home_coach")),
                     named(row.text("away_coach")),
                     new Schedule.Line(points(row.text("spread_line")),
-                            points(row.text("total_line")))));
+                            points(row.text("total_line"))),
+                    new Schedule.Venue(named(row.text("stadium_id")), named(row.text("roof")),
+                            "Neutral".equals(row.text("location")))));
         });
         return games;
     }
@@ -129,7 +131,7 @@ final class ScheduleFeed implements FeedSpec<Schedule.Game, Schedule> {
 
     @Override
     public int contentVersion() {
-        return 2;
+        return 3;
     }
 
     @Override

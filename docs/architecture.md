@@ -27,6 +27,7 @@ flowchart LR
         sleeper["Sleeper API<br/>leagues, rosters, projections, news"]
         nflverse["nflverse on GitHub<br/>play-by-play, snaps, Next Gen Stats"]
         market["FantasyCalc and DynastyProcess<br/>trade-market values"]
+        weather["Open-Meteo<br/>game-day weather"]
         teams["NFL team sites<br/>injury reports"]
     end
 
@@ -200,9 +201,9 @@ One CDK stack in Java, [`OttoStack`](../infra/src/main/java/otto/infra/OttoStack
 | Scheduled function | Runs the Check and the data jobs. Java 25 on arm64, 1024 MB with Java's heap capped at 512 MB, 300-second timeout, one run at a time. |
 | Webhook function | Answers Telegram through a Lambda function URL. 60-second timeout. |
 | Account deletion function | Deletes a user's Decision Records when `/deleteaccount` is confirmed. It is the only role that can. |
-| EventBridge Scheduler | The Check every minute, nflverse feeds every hour, defense-versus-position rankings every night at 3:30 a.m. Pacific, news every 10 minutes, team injury reports every 5 minutes, and market values every hour. |
+| EventBridge Scheduler | The Check every minute, nflverse feeds every hour, defense-versus-position rankings every night at 3:30 a.m. Pacific, news every 10 minutes, team injury reports every 5 minutes, and market values and game-day weather every hour. |
 | S3 documents bucket | Documents that grow with the season, such as snapshots, the player directory and the event log, plus the nflverse feeds. Versioned, with old versions kept for 7 days. |
-| DynamoDB table | Small records, one item each, such as settings, the watchlist, the conversation, alert deliveries, the news cache and market values. Pay per request, with point-in-time recovery. |
+| DynamoDB table | Small records, one item each, such as settings, the watchlist, the conversation, alert deliveries, the news cache, market values and game-day forecasts. Pay per request, with point-in-time recovery. |
 | S3 Decision Records bucket | One record per recommendation run. Object Lock in governance mode, and writes that can only create, never replace. Copied article text expires after 3 seasons by default. |
 | Parameter Store | The bot token, chat id, webhook secret and model keys, as SecureStrings read once at startup. |
 | CloudWatch alarms | An error alarm on `ERROR` log lines, and a heartbeat alarm that fires if the Check stops logging for 15 minutes. Both email the owner. Logs are kept for 14 days. |
@@ -235,7 +236,7 @@ flowchart LR
 
 ## How it's tested
 
-The tests run the real application. Each scenario test boots the full Spring context and calls the same entry points production uses: the Check, the webhook and the scheduled jobs. WireMock servers stand in for Sleeper, Telegram, nflverse, the team sites, FantasyCalc and the model, replaying recorded responses. Storage goes to a fresh temporary directory, and the clock is fixed, so a test of "30 minutes before kickoff" moves the clock instead of waiting.
+The tests run the real application. Each scenario test boots the full Spring context and calls the same entry points production uses: the Check, the webhook and the scheduled jobs. WireMock servers stand in for Sleeper, Telegram, nflverse, the team sites, FantasyCalc, Open-Meteo and the model, replaying recorded responses. Storage goes to a fresh temporary directory, and the clock is fixed, so a test of "30 minutes before kickoff" moves the clock instead of waiting.
 
 - `mvn test` runs about 1,050 tests in the app and makes no network calls.
 - `mvn -f infra/pom.xml test` synthesizes the CDK template and checks what it promises: the schedules, the alarms, the bucket rules and the things that must be absent.
@@ -246,7 +247,7 @@ The tests run the real application. Each scenario test boots the full Spring con
 
 - **AWS.** The Budget alerts at $20 a month. What actually limits the spend is the one-at-a-time limit on the scheduled function, the 14-day log retention and the 7-day limit on old document versions. Most Sleeper reads in a Check return `304 Not Modified`.
 - **Models.** Otto calls a model only when an alert or a waiver board is about to go out, or when you ask a question. League choice, the `/leagues` commands and the league heading are code. An alert resent after a failure reuses the text it already wrote. The main model runs with reasoning turned off, because the thinking is done in Java.
-- **Data.** Every source is free. FantasyCalc and DynastyProcess are each asked at most once a day ([ADR-0011](adr/0011-player-market-values.md)).
+- **Data.** Every source is free. FantasyCalc and DynastyProcess are each asked at most once a day ([ADR-0011](adr/0011-player-market-values.md)). Open-Meteo is asked at most once an hour ([ADR-0014](adr/0014-game-day-weather.md)).
 
 ## Where things live in the code
 

@@ -23,6 +23,7 @@ public sealed interface PlayerFact {
         FTN_CHARTING("ftnCharting"),
         MATCHUP("matchup"),
         GAME("bettingLine"),
+        WEATHER("gameWeather"),
         SCHEDULE("restOfSeasonSchedule");
 
         private final String everything;

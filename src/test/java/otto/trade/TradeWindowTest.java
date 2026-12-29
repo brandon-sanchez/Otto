@@ -48,7 +48,7 @@ class TradeWindowTest {
 
     private static Schedule.Game game(String id, int week, Instant kickoff, boolean finished) {
         return new Schedule.Game(id, "2026", week, kickoff, "WAS", "NYG", finished, null, null,
-                null, null, null);
+                null, null, null, null);
     }
 
     private static TradeWindow assess(SleeperAdapter.League league,

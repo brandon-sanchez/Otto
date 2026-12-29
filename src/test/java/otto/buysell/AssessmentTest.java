@@ -140,6 +140,6 @@ class AssessmentTest {
     private static Schedule.Game game(int week, String quarterback) {
         return new Schedule.Game("2026_0%d_DAL_NYG".formatted(week), "2026", week,
                 KICKOFF.plusSeconds(604_800L * (week - 1)), "NYG", "DAL", true, "QBX",
-                quarterback, "Coach A", "Coach B", null);
+                quarterback, "Coach A", "Coach B", null, null);
     }
 }

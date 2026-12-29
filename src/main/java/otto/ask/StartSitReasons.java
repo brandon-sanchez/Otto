@@ -38,7 +38,8 @@ import otto.sleeper.SleeperAdapter;
 
 /**
  * Explains start-over-sit calls that code has already made, from everything
- * {@link PlayerAnalytics} holds about both players. The model can't change a call.
+ * {@link PlayerAnalytics} holds about both players. The model can't change a
+ * call.
  */
 @Component
 class StartSitReasons {
@@ -63,9 +64,10 @@ class StartSitReasons {
 
             """ + AdvicePrompt.DECIDING_FACTS + """
             Explain each call with the one fact that best separates the two players, such
-            as a growing role, a bigger share of his team's work, a much easier matchup or a
-            team implied for far more points, and say what it means for this week. Add a second fact only when it changes
-            how safe the call is, such as a strong reason to start the player who sits.
+            as a growing role, a bigger share of his team's work, a much easier matchup, a
+            team implied for far more points or bad weather in one game, and say what it
+            means for this week. Add a second fact only when it changes how safe the call
+            is, such as a strong reason to start the player who sits.
             When nothing beyond the projection stands out, say so. Never mention a game
             the schedule doesn't list.
             These examples show how to choose; never use them as facts.
@@ -114,13 +116,13 @@ class StartSitReasons {
     /**
      * Has the model explain the calls.
      *
-     * <p>Side effects: with at least one call and readable facts, one or
-     * two model calls and one Decision Record of the given kind whatever
-     * the outcome.
+     * <p>Side effects: with at least one call and readable facts, one or two
+     * model calls and one Decision Record of the given kind, whatever the
+     * outcome.
      *
-     * @return each reason as Telegram HTML by the id of the player it
-     *         starts; empty when the stored facts can't be read, no model
-     *         answered or the reasons failed their checks
+     * @return each reason as Telegram HTML by the id of the player it starts;
+     *        empty when the stored facts can't be read, no model answered or
+     *        the reasons failed their checks
      */
     Map<String, String> explain(List<Call> calls, RunKind kind, SleeperAdapter.League league,
             OptionalInt week, Instant now, AnswerDelivery delivery) {

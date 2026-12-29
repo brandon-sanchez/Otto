@@ -108,7 +108,9 @@ public class PlayerAnalytics {
 
         /**
          * As {@link #about}, for advice that goes out whether or not the
-         * stored sources can be read.
+         * stored sources can be read. The weather is left out, because a
+         * forecast that changes every hour would have the same advice
+         * written again every hour.
          *
          * @return his facts as evidence; when a source can't be read, one
          *         item saying so, with the failure logged as an error
@@ -116,7 +118,7 @@ public class PlayerAnalytics {
         public List<EvidenceItem> evidenceAbout(String playerId, String name, String position,
                 String team) {
             return evidenceAbout(playerId, name, position, team,
-                    EnumSet.allOf(PlayerFact.Kind.class));
+                    EnumSet.complementOf(EnumSet.of(PlayerFact.Kind.WEATHER)));
         }
 
         /** As {@link #evidenceAbout(String, String, String, String)}, for some kinds of fact. */
@@ -187,7 +189,7 @@ public class PlayerAnalytics {
 
     private static Stream<PlayerFact> nothingKept(String reason) {
         return Arrays.stream(PlayerFact.Kind.values())
-                .filter(kind -> kind != PlayerFact.Kind.GAME)
+                .filter(kind -> kind != PlayerFact.Kind.GAME && kind != PlayerFact.Kind.WEATHER)
                 .map(kind -> new PlayerFact.Unknown(kind, reason));
     }
 }
