@@ -446,16 +446,20 @@ public class AskService {
         List<Message> messages = new ArrayList<>();
         messages.add(new SystemMessage(SYSTEM + (wantsDepth(question) ? DEEP : BRIEF)
                 + mode.instructions()));
+        List<RosterMoveAnswers.Message> sent = mode instanceof Mode.LeagueInScope
+                ? rosterMoves.recent(now) : List.of();
+        int next = 0;
         for (ConversationStore.Turn turn : window) {
+            while (next < sent.size() && !sent.get(next).at().isAfter(turn.at())) {
+                messages.add(new AssistantMessage(sent.get(next++).text()));
+            }
             messages.add(switch (turn.role()) {
                 case USER -> new UserMessage(turn.text());
                 case ASSISTANT -> new AssistantMessage(turn.text());
             });
         }
-        if (mode instanceof Mode.LeagueInScope) {
-            rosterMoves.sentSince(window.isEmpty() ? Instant.MIN : window.getLast().at(), now)
-                    .ifPresent(sent -> messages.add(new AssistantMessage(sent)));
-        }
+        sent.stream().skip(next)
+                .forEach(message -> messages.add(new AssistantMessage(message.text())));
         messages.add(new UserMessage(question));
         return messages;
     }

@@ -3,6 +3,7 @@ package otto.ask;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -76,12 +77,17 @@ public class RosterMoveAnswers {
     }
 
     /**
-     * Returns the last roster move message sent after a moment and within
-     * the last day, so a chat model can tell what "why?" is about.
+     * Returns the roster move messages sent in the last day, oldest first,
+     * so a chat model can tell what "why?" is about.
      */
-    Optional<String> sentSince(Instant since, Instant now) {
-        return last(sent(now).filter(event -> event.at().isAfter(since)))
-                .map(event -> event.facts().get("text"));
+    List<Message> recent(Instant now) {
+        return sent(now)
+                .map(event -> new Message(event.at(), event.facts().get("text")))
+                .sorted(Comparator.comparing(Message::at))
+                .toList();
+    }
+
+    record Message(Instant at, String text) {
     }
 
     private Stream<Event> sent(Instant now) {

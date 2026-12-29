@@ -167,7 +167,7 @@ final class MoveWording {
     static Text pickup(Backfill backfill, Room room) {
         String hurt = surname(backfill.hurt());
         String pickup = surname(backfill.pickup().player());
-        String out = backfill.seasonOver()
+        String out = backfill.outForSeason()
                 ? "can't play again this regular season."
                 : "has to miss at least four games.";
         String makeRoom = switch (room) {
@@ -191,7 +191,14 @@ final class MoveWording {
 
     private static String split(Backfill backfill, String hurt, String pickup) {
         if (backfill.other().isEmpty()) {
-            return "%s got most of the work without %s.".formatted(pickup, hurt);
+            return backfill.most()
+                    ? "%s got most of the work without %s.".formatted(pickup, hurt)
+                    : "%s got more work than any other %s %s without %s.".formatted(pickup,
+                            TeamNames.nickname(backfill.team()), switch (backfill.position()) {
+                                case "RB" -> "back";
+                                case "TE" -> "tight end";
+                                default -> "receiver";
+                            }, hurt);
         }
         String shared = "The %s split the work without %s, and %s ".formatted(
                 TeamNames.nickname(backfill.team()), hurt, pickup);

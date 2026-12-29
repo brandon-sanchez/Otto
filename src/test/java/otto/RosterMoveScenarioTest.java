@@ -15,6 +15,7 @@ import otto.events.Event;
 import otto.events.EventLog;
 import otto.events.EventType;
 import otto.format.Spacing;
+import otto.harness.Fixtures;
 import otto.harness.NflverseStubs;
 import otto.harness.OutboundStubs;
 import otto.harness.RosterMoveLeague;
@@ -24,7 +25,9 @@ import otto.storage.OttoJson;
 import otto.webhook.TelegramWebhook;
 import otto.webhook.WebhookResult;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
@@ -306,6 +309,41 @@ class RosterMoveScenarioTest extends WireSeamTest {
         llm.verify(postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
                 .withRequestBody(matchingJsonPath("$.messages[?(@.role == 'assistant')].content",
                         containing("Pick up Tank Bigsby."))));
+    }
+
+    @Test
+    void whyStillMeansTheMessageAfterAnotherChatTurn() {
+        check(week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster());
+        clock.advance(Duration.ofMinutes(5));
+        llm.resetAll();
+        OutboundStubs.llmPhrases(llm, "You're welcome.");
+        webhook.handle(WEBHOOK_SECRET, OutboundStubs.textMessage("thanks"));
+        clock.advance(Duration.ofMinutes(5));
+        llm.resetAll();
+
+        ask("why?", """
+                {"player": "Saquon Barkley", "why": true}""");
+
+        llm.verify(postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                .withRequestBody(matchingJsonPath("$.messages[1].content",
+                        containing("Pick up Tank Bigsby.")))
+                .withRequestBody(matchingJsonPath("$.messages[2].content", containing("thanks"))));
+    }
+
+    @Test
+    void aPlayerTradedBackIsNotJudgedByHisOldGamesThere() {
+        RosterMoveLeague league = week(17, AFTER_WEEK_16);
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.TRANSACTIONS_2026_PATH))
+                .willReturn(aResponse().withBody(Fixtures.read("nflverse/transactions-2026.csv")
+                        .stripTrailing() + "\n2026,2026-12-22,trades,TR01,Traded,00-0039849,HAR,"
+                        + "Marvin Harrison Jr.,Marvin,Harrison,HOU,ARI\n")));
+        check(league);
+        llm.resetAll();
+
+        String answer = ask("how has Harrison done since the trade?", """
+                {"player": "Marvin Harrison Jr."}""");
+
+        assertThat(answer).startsWith("<b>Marvin Harrison Jr. hasn't played for Arizona yet.</b>");
     }
 
     @Test
