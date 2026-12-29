@@ -104,7 +104,7 @@ If the latest week's stats are late, the board waits. Three hours before the dea
 
 ## The Ask loop, when you send a message
 
-A chat answer is a tool-calling loop. The model chooses from 28 tools, and each tool is Java that reads stored data and computes the answer.
+A chat answer is a tool-calling loop. The model chooses from 29 tools, and each tool is Java that reads stored data and computes the answer.
 
 ```mermaid
 sequenceDiagram
@@ -256,7 +256,7 @@ Packages under `src/main/java/otto` are grouped by feature.
 | --- | --- |
 | `check`, `snapshot`, `events` | The Check loop, snapshots and the diff between them |
 | `alerts`, `delivery`, `settings` | The detectors, alert sending, the outbox, mutes and settings |
-| `ask` | The Ask loop and its 28 tools |
+| `ask` | The Ask loop and its 29 tools |
 | `advice`, `records` | Evidence bundles, the Advice Check and Decision Records |
 | `board`, `waivers`, `claims` | The waiver board, FAAB bids and claim rounds |
 | `lineup`, `decisions`, `needs`, `team` | Lineup optimizing, player decisions and roster needs |
