@@ -57,7 +57,7 @@ import software.constructs.Construct;
  * deployable with a different handler, and both run on a published
  * version through an alias, because SnapStart restores versions and
  * never $LATEST. A third function, from the same deployable, deletes a
- * user's Decision Records when the webhook asks it to; it is the only
+ * user's Decision Records and traces when the webhook asks it to; it is the only
  * role that may.
  *
  * <p>Deliberately absent, and each for a reason: API Gateway (a
@@ -99,7 +99,7 @@ public class OttoStack extends Stack {
     /** A webhook answer is one model call and one message out. */
     private static final Duration WEBHOOK_TIMEOUT = Duration.seconds(60);
 
-    private static final Duration ACCOUNT_DELETION_TIMEOUT = Duration.seconds(30);
+    private static final Duration ACCOUNT_DELETION_TIMEOUT = Duration.seconds(40);
 
     private static final Number ACCOUNT_DELETION_MEMORY_MB = 512;
 
@@ -130,6 +130,12 @@ public class OttoStack extends Stack {
      */
     private static final String TEAM_REPORTS_PREFIX = "team-reports/";
 
+    /**
+     * The prefix the record of each model call is stored under in the
+     * traces bucket. The app spells it too, in {@code TraceKeys}.
+     */
+    private static final String CALLS_PREFIX = "calls/";
+
     private static final int DAYS_PER_SEASON = 365;
 
     /** The values {@code otto.sent-waiver-board} accepts; mirrors the app's SentWaiverBoard. */
@@ -148,8 +154,11 @@ public class OttoStack extends Stack {
         Table records = recordsTable();
         Bucket decisionRecords = decisionRecordsBucket(articleTextDays());
 
+        Bucket traces = tracesBucket();
+
         LogGroup accountDeletionLogs = logGroup("AccountDeletionLogs");
-        Function accountDeletion = accountDeletionFunction(decisionRecords, accountDeletionLogs);
+        Function accountDeletion = accountDeletionFunction(decisionRecords, traces,
+                accountDeletionLogs);
 
         Topic alarms = alarmTopic(alertEmail);
 
@@ -158,6 +167,7 @@ public class OttoStack extends Stack {
                 "OTTO_BUCKET", documents.getBucketName(),
                 "OTTO_TABLE", records.getTableName(),
                 "OTTO_RECORDS_BUCKET", decisionRecords.getBucketName(),
+                "OTTO_TRACES_BUCKET", traces.getBucketName(),
                 "OTTO_PARAMETER_PATH", parameterPath,
                 "OTTO_SENT_WAIVER_BOARD", sentWaiverBoard(),
                 "OTTO_ACCOUNT_DELETION_FUNCTION", accountDeletion.getFunctionName(),
@@ -178,6 +188,8 @@ public class OttoStack extends Stack {
         readWriteStorage(documents, records, webhook);
         new DecisionRecordsAccess(this, "DecisionRecordsAccess", decisionRecords,
                 List.of(scheduled, webhook), accountDeletion, recordReaderArns());
+        writeTraces(traces, List.of(scheduled, webhook));
+        deleteTraces(traces, accountDeletion);
         accountDeletion.grantInvoke(webhook);
         readSecrets(scheduled, parameterPath);
         readSecrets(webhook, parameterPath);
@@ -215,6 +227,10 @@ public class OttoStack extends Stack {
         CfnOutput.Builder.create(this, "DecisionRecordsBucket")
                 .value(decisionRecords.getBucketName())
                 .description("One immutable Decision Record per recommendation run")
+                .build();
+        CfnOutput.Builder.create(this, "TracesBucket")
+                .value(traces.getBucketName())
+                .description("How each model call went; objects expire")
                 .build();
     }
 
@@ -348,6 +364,48 @@ public class OttoStack extends Stack {
                 .build();
     }
 
+    /**
+     * Traces, in a bucket of their own. A Decision Record is locked for
+     * years, and a trace must go on schedule and at once when the user
+     * asks, so this bucket has no lock and keeps no versions: an expired
+     * or deleted object is gone.
+     */
+    private Bucket tracesBucket() {
+        return Bucket.Builder.create(this, "Traces")
+                .encryption(BucketEncryption.S3_MANAGED)
+                .blockPublicAccess(BlockPublicAccess.BLOCK_ALL)
+                .enforceSsl(true)
+                .lifecycleRules(List.of(LifecycleRule.builder()
+                        .id("expire-calls")
+                        .prefix(CALLS_PREFIX)
+                        .expiration(Duration.days(DAYS_PER_SEASON))
+                        .build()))
+                .removalPolicy(RemovalPolicy.RETAIN)
+                .build();
+    }
+
+    /** Lets the app functions add traces, and not read or delete one. */
+    private static void writeTraces(Bucket traces, List<Function> functions) {
+        functions.forEach(function -> function.addToRolePolicy(PolicyStatement.Builder.create()
+                .effect(Effect.ALLOW)
+                .actions(List.of("s3:PutObject"))
+                .resources(List.of(traces.arnForObjects(CALLS_PREFIX + "*")))
+                .build()));
+    }
+
+    private static void deleteTraces(Bucket traces, Function function) {
+        function.addToRolePolicy(PolicyStatement.Builder.create()
+                .effect(Effect.ALLOW)
+                .actions(List.of("s3:ListBucket"))
+                .resources(List.of(traces.getBucketArn()))
+                .build());
+        function.addToRolePolicy(PolicyStatement.Builder.create()
+                .effect(Effect.ALLOW)
+                .actions(List.of("s3:DeleteObject"))
+                .resources(List.of(traces.arnForObjects("*")))
+                .build());
+    }
+
     private Table recordsTable() {
         return Table.Builder.create(this, "Records")
                 .partitionKey(Attribute.builder()
@@ -389,7 +447,8 @@ public class OttoStack extends Stack {
                 .build();
     }
 
-    private Function accountDeletionFunction(Bucket decisionRecords, LogGroup logs) {
+    private Function accountDeletionFunction(Bucket decisionRecords, Bucket traces,
+            LogGroup logs) {
         return Function.Builder.create(this, "AccountDeletion")
                 .runtime(RUNTIME)
                 .architecture(ARCHITECTURE)
@@ -397,7 +456,9 @@ public class OttoStack extends Stack {
                 .code(Code.fromAsset(LAMBDA_ASSET))
                 .memorySize(ACCOUNT_DELETION_MEMORY_MB)
                 .timeout(ACCOUNT_DELETION_TIMEOUT)
-                .environment(Map.of("OTTO_RECORDS_BUCKET", decisionRecords.getBucketName()))
+                .environment(Map.of(
+                        "OTTO_RECORDS_BUCKET", decisionRecords.getBucketName(),
+                        "OTTO_TRACES_BUCKET", traces.getBucketName()))
                 .logGroup(logs)
                 .build();
     }

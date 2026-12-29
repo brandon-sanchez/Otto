@@ -19,6 +19,7 @@ import otto.records.DecisionRecords;
 import otto.records.RecordsPurge;
 import otto.records.RedactedCredentials;
 import otto.storage.OttoJson;
+import otto.traces.TracesPurge;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -34,6 +35,7 @@ class AccountDeletionScenarioOnS3Test {
     private static final String FUNCTION = "OttoStack-AccountDeletion";
 
     private FakeS3 s3;
+    private FakeS3 traces;
     private DecisionRecords records;
     private AccountDeletionHandler deleter;
 
@@ -42,8 +44,14 @@ class AccountDeletionScenarioOnS3Test {
         s3 = new FakeS3().withGovernanceRetention();
         records = new DecisionRecords(new S3RecordObjects(s3, "records-bucket"),
                 new RedactedCredentials(List.of()));
+        traces = new FakeS3();
         deleter = new AccountDeletionHandler(
-                new RecordsPurge(new S3RecordObjects(s3, "records-bucket")));
+                new RecordsPurge(new S3RecordObjects(s3, "records-bucket")),
+                new TracesPurge(new S3TraceObjects(traces, "traces-bucket")));
+        for (String name : List.of("a", "b", "c")) {
+            traces.writeBehindTheCaller("calls/user=777001/" + name + ".json", new byte[0]);
+        }
+        traces.writeBehindTheCaller("calls/user=7770010/d.json", new byte[0]);
         SampleRecords.storeRun(records, OWNER, "league-1", "20261010T153000Z-3f9a1c2e");
         SampleRecords.storeRun(records, OWNER, "league-1", "20261017T153000Z-4b5c6d7e");
         SampleRecords.storeRun(records, OWNER, "league-2", "20261011T090000Z-0b1c2d3e");
@@ -63,6 +71,13 @@ class AccountDeletionScenarioOnS3Test {
                 "records/user=777002/league=league-1/run=20261010T153000Z-77aa88bb.json",
                 "article-text/user=777002/league=league-1/run=20261010T153000Z-77aa88bb.json",
                 "outcomes/user=777002/league=league-1/run=20261010T153000Z-77aa88bb.json");
+    }
+
+    @Test
+    void confirmingLeavesNoTraceOfTheOwner() {
+        new LambdaRecordsEraser(invoking(deleter), FUNCTION).eraseUser(OWNER);
+
+        assertThat(traces.keys()).containsExactly("calls/user=7770010/d.json");
     }
 
     @Test
