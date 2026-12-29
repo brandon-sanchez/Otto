@@ -17,6 +17,8 @@ otto:
   market:
     fantasy-calc-base-url: "https://api.fantasycalc.com"
     dynasty-process-base-url: "https://raw.githubusercontent.com"
+  weather:
+    base-url: "https://api.open-meteo.com"
   team-sites:
     # Where each team's site lives; {host} is the host in OfficialTeams.
     url-template: "https://www.{host}"

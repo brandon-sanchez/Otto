@@ -497,6 +497,8 @@ public class OttoStack extends Stack {
                 "team-reports", 0);
         schedule("MarketValuesSchedule", target, invoker, "rate(1 hour)", null,
                 "market-values", 0);
+        schedule("GameWeatherSchedule", target, invoker, "rate(1 hour)", null,
+                "game-weather", 0);
     }
 
     private void schedule(String id, Alias target, Role invoker, String expression,

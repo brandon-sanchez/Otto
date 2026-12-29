@@ -61,6 +61,7 @@ public class LeagueDocumentNaming implements DocumentNaming {
             "player-directory",
             "defense-versus-position",
             "team-reports",
+            "game-weather",
             "research-index",
             "waiver-preferences",
             "waiver-comparisons",

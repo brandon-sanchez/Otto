@@ -51,6 +51,7 @@ class AwsEntryPointScenarioTest {
         assertThat(ScheduledJob.of("research")).isEqualTo(ScheduledJob.RESEARCH);
         assertThat(ScheduledJob.of("team-reports")).isEqualTo(ScheduledJob.TEAM_REPORTS);
         assertThat(ScheduledJob.of("market-values")).isEqualTo(ScheduledJob.MARKET_VALUES);
+        assertThat(ScheduledJob.of("game-weather")).isEqualTo(ScheduledJob.GAME_WEATHER);
     }
 
     @Test

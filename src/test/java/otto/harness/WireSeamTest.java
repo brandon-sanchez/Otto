@@ -38,10 +38,10 @@ import otto.storage.OttoJson;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The one seam all tests use: boot the real Spring context, invoke entry
- * points directly. Stub HTTP servers play Sleeper, Telegram, nflverse, the
- * team sites, FantasyCalc, and the LLM.
- * Storage goes to a wiped-per-test temp directory. The clock is injected.
+ * The one seam all tests use: boot the real Spring context and invoke entry
+ * points directly. Stub HTTP servers play Sleeper, Telegram, nflverse, the team
+ * sites, FantasyCalc, Open-Meteo and the LLM. Storage goes to a wiped-per-test
+ * temp directory. The clock is injected.
  */
 @SpringBootTest
 @Import(WireSeamTest.HarnessConfig.class)
@@ -61,6 +61,7 @@ public abstract class WireSeamTest {
     protected static final WireMockServer nflverse = newServer();
     protected static final WireMockServer teamSites = newServer();
     protected static final WireMockServer fantasyCalc = newServer();
+    protected static final WireMockServer openMeteo = newServer();
     private static final Path storageDir = newStorageDir();
 
     /** Every document name the store was handed during one test. */
@@ -113,6 +114,7 @@ public abstract class WireSeamTest {
         registry.add("otto.nflverse.player-ids-base-url", nflverse::baseUrl);
         registry.add("otto.market.fantasy-calc-base-url", fantasyCalc::baseUrl);
         registry.add("otto.market.dynasty-process-base-url", nflverse::baseUrl);
+        registry.add("otto.weather.base-url", openMeteo::baseUrl);
         registry.add("otto.team-sites.url-template", () -> teamSites.baseUrl() + "/{host}");
         registry.add("spring.ai.openai.base-url", llm::baseUrl);
         registry.add("spring.ai.openai.api-key", () -> "test-llm-key");
@@ -227,6 +229,7 @@ public abstract class WireSeamTest {
         nflverse.resetAll();
         teamSites.resetAll();
         fantasyCalc.resetAll();
+        openMeteo.resetAll();
         clock.set(TEST_START);
         operator.reset();
         sleeperCache.clear();

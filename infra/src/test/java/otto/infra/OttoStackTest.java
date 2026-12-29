@@ -129,8 +129,8 @@ class OttoStackTest {
     }
 
     @Test
-    void thereAreSixSchedules() {
-        template.resourceCountIs("AWS::Scheduler::Schedule", 6);
+    void thereAreSevenSchedules() {
+        template.resourceCountIs("AWS::Scheduler::Schedule", 7);
         template.hasResourceProperties("AWS::Scheduler::Schedule", Map.of(
                 "ScheduleExpression", "rate(1 minute)",
                 "Target", Match.objectLike(Map.of("Input", "{\"job\":\"check\"}"))));
@@ -151,6 +151,9 @@ class OttoStackTest {
         template.hasResourceProperties("AWS::Scheduler::Schedule", Map.of(
                 "ScheduleExpression", "rate(1 hour)",
                 "Target", Match.objectLike(Map.of("Input", "{\"job\":\"market-values\"}"))));
+        template.hasResourceProperties("AWS::Scheduler::Schedule", Map.of(
+                "ScheduleExpression", "rate(1 hour)",
+                "Target", Match.objectLike(Map.of("Input", "{\"job\":\"game-weather\"}"))));
     }
 
     @Test

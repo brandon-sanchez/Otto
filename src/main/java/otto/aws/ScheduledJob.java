@@ -3,16 +3,15 @@ package otto.aws;
 import java.util.Arrays;
 
 /**
- * The scheduled jobs, named the way an EventBridge schedule
- * names them.
+ * The scheduled jobs, named the way an EventBridge schedule names them.
  *
- * <p>The stack spells the same names in its schedule payloads and
- * cannot import them: the deployable must not carry the CDK libraries,
- * so the two builds are separate. Each side pins its own spelling in a
- * test - {@code OttoStackTest.thereAreSixSchedules} for the payloads,
- * {@code AwsEntryPointScenarioTest.everyScheduleNamesAJobTheBuildHas}
- * for these - so a rename that reaches only one side fails a build
- * rather than a schedule.
+ * <p>The stack spells the same names in its schedule payloads and cannot import
+ * them: the deployable must not carry the CDK libraries, so the two builds are
+ * separate. Each side pins its own spelling in a test,
+ * {@code OttoStackTest.thereAreSevenSchedules} for the payloads and
+ * {@code AwsEntryPointScenarioTest.everyScheduleNamesAJobTheBuildHas} for
+ * these, so a rename that reaches only one side fails a build rather than a
+ * schedule.
  */
 public enum ScheduledJob {
 
@@ -21,7 +20,8 @@ public enum ScheduledJob {
     DEFENSE_VERSUS_POSITION("defense-versus-position"),
     RESEARCH("research"),
     TEAM_REPORTS("team-reports"),
-    MARKET_VALUES("market-values");
+    MARKET_VALUES("market-values"),
+    GAME_WEATHER("game-weather");
 
     private final String jobName;
 

@@ -5,38 +5,32 @@ import java.util.Set;
 import otto.storage.DocumentNaming;
 
 /**
- * Which store a document belongs in: an S3 object of its own, the S3
- * bundle, or DynamoDB.
+ * Which store a document belongs in: an S3 object of its own, the S3 bundle, or
+ * DynamoDB.
  *
- * <p>{@link #FEED} is the nflverse feeds, the expected-points files
- * ffverse publishes beside them, and the team-reports state.
- * Play-by-play and FTN charting run to megabytes a season, so keeping
- * the feeds out of the bundle every Check reads means a feed is fetched
- * only by the code that reads it. The team-reports state is rewritten
- * every few minutes; in the bundle, each rewrite would cost every Check
- * after it a full bundle read in place of a 304.
+ * <p>{@link #FEED} is the nflverse feeds, the expected-points files ffverse
+ * publishes beside them, and the team-reports state. Play-by-play and FTN
+ * charting run to megabytes a season, so keeping the feeds out of the bundle
+ * every Check reads means a feed is fetched only by the code that reads it. The
+ * team-reports state is rewritten every few minutes; in the bundle, each
+ * rewrite would cost every Check after it a full bundle read in place of a 304.
  *
- * <p>{@link #SMALL} is the named list, and everything else is big and
- * goes to the {@link #BUNDLE}. That way round rather than the other
- * because of what each mistake costs. A new document that should have
- * been small and goes to S3 costs a slot in the bundle and nothing
- * else. A new document that should have been big and goes to DynamoDB
- * works until the season makes it pass the 400 KB item limit, which is
- * the middle of a season and not a deployment. So a document nobody
- * has thought about lands in the store that cannot be outgrown.
+ * <p>{@link #SMALL} is the named list, and everything else is big and goes to
+ * the {@link #BUNDLE}, because of what each mistake costs. A small document
+ * that goes to S3 by default costs only a slot in the bundle. A big one that
+ * went to DynamoDB would work until it passed the 400 KB item limit in the
+ * middle of a season.
  *
- * <p>Small means a record whose size is settled by its shape: the
- * user's Settings, Watchlist and Mutes, one conversation trimmed to
- * its newest turns, three markers, the list of followed leagues, the
- * league the chat is about, the data sources that are down, each Alert
- * delivery record, where each
- * waiver board's full list resumes, and the research cache: one
- * player's stories, capped at a fixed count, and the index of when
- * each player was last read. The market values are small too: one day
- * of one format's list is a few hundred players, and the days are kept
- * in a fixed ring of slots. Big means everything that grows with the
- * league, the roster of players or the season - the Snapshots, the
- * Player Directory, defense-versus-position and the Event Log.
+ * <p>Small means a record whose size is settled by its shape: the user's
+ * Settings, Watchlist and Mutes, one conversation trimmed to its newest turns,
+ * three markers, the list of followed leagues, the league the chat is about,
+ * the data sources that are down, the forecasts for one day of games, each
+ * Alert delivery record, where each waiver board's full list resumes, one day
+ * of one format's market values, and the research cache: one player's stories,
+ * capped at a fixed count, and the index of when each player was last read. Big
+ * means everything that grows with the league, the roster of players or the
+ * season: the Snapshots, the Player Directory, defense-versus-position and the
+ * Event Log.
  */
 public enum DocumentPlacement {
 
@@ -65,7 +59,8 @@ public enum DocumentPlacement {
             "account-deletion-request",
             "followed-leagues",
             "chat-league",
-            "source-outages");
+            "source-outages",
+            "game-weather");
 
     private static final Set<String> SMALL_PREFIXES = Set.of(
             "alert-delivery-",
