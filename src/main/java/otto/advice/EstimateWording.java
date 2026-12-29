@@ -29,8 +29,8 @@ final class EstimateWording {
     private EstimateWording() {
     }
 
-    /** Returns one failure, written for the model, or none when the message keeps the rule. */
-    static List<String> failures(EvidenceBundle bundle, String message) {
+    /** Returns one failure, or none when the message keeps the rule. */
+    static List<CheckFailure> failures(EvidenceBundle bundle, String message) {
         Set<Quantity> estimates = Quantity.amountsOf(bundle.evidence().stream()
                 .flatMap(item -> item.facts().values().stream())
                 .filter(value -> value.contains(ESTIMATED))
@@ -40,7 +40,8 @@ final class EstimateWording {
                         && !LABEL.matcher(sentence).find())
                 .flatMap(sentence -> Quantity.in(sentence).stream())
                 .anyMatch(stated -> estimates.contains(stated.quantity()));
-        return unlabelled ? List.of("Routes, per-route figures and personnel groupings are "
-                + "Otto's estimates; say \"estimated\" beside them.") : List.of();
+        return unlabelled ? List.of(AdviceRule.ESTIMATE_WORDING.broken("Routes, per-route "
+                + "figures and personnel groupings are Otto's estimates; say \"estimated\" beside "
+                + "them.")) : List.of();
     }
 }

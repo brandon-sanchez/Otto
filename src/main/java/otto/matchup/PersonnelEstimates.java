@@ -10,7 +10,6 @@ import java.util.function.ToDoubleFunction;
 
 import otto.nflverse.NflverseStore;
 import otto.nflverse.PlayerUsage;
-import otto.nflverse.Schedule;
 import otto.nflverse.SnapCounts;
 
 /**
@@ -20,8 +19,8 @@ import otto.nflverse.SnapCounts;
  *
  * <p>A team's mix comes from how each game's snaps were split between its
  * receivers, tight ends, backs and fullbacks. A game counts half as much as one
- * four games later. The games counted start over at a new head coach's first
- * game, and after a sharp change in the mix.
+ * four games later. The games counted start over after a sharp change in the
+ * mix.
  */
 public final class PersonnelEstimates {
 
@@ -133,22 +132,16 @@ public final class PersonnelEstimates {
         }
     }
 
-    /** Why the games counted start later than the season did. */
-    public sealed interface Restart {
+    /**
+     * A sharp change in a team's mix. Only the games since it are counted.
+     *
+     * @param before the mix in the games ahead of the change
+     * @param beforeWeeks the weeks of those games, oldest first
+     */
+    public record Shift(Mix before, List<Integer> beforeWeeks) {
 
-        /** @param week his first game as the team's head coach */
-        record NewCoach(String name, int week) implements Restart {
-        }
-
-        /**
-         * @param before the mix in the games ahead of the change
-         * @param beforeWeeks the weeks of those games, oldest first
-         */
-        record Shift(Mix before, List<Integer> beforeWeeks) implements Restart {
-
-            public Shift {
-                beforeWeeks = List.copyOf(beforeWeeks);
-            }
+        public Shift {
+            beforeWeeks = List.copyOf(beforeWeeks);
         }
     }
 
@@ -158,12 +151,12 @@ public final class PersonnelEstimates {
          * @param weeks the weeks counted, oldest first
          * @param leagueTwoTightEnds the whole league's rate this season,
          *        to compare {@link Mix#twoTightEnds} with
-         * @param restart empty when every game of the season counts
+         * @param shift empty when every game of the season counts
          * @param snapShare his share of his team's snaps over the counted
          *        games he played, from 0 to 1
          */
         record Shown(List<Integer> weeks, Mix mix, double leagueTwoTightEnds,
-                Optional<Restart> restart, Role role, double snapShare) implements Estimate {
+                Optional<Shift> shift, Role role, double snapShare) implements Estimate {
 
             public Shown {
                 weeks = List.copyOf(weeks);
@@ -178,19 +171,15 @@ public final class PersonnelEstimates {
     private record TeamGame(int week, int snaps, Mix mix) {
     }
 
-    private record Counted(List<TeamGame> games, Optional<Restart> restart) {
+    private record Counted(List<TeamGame> games, Optional<Shift> shift) {
     }
 
     private final Map<String, List<TeamGame>> games;
-    private final Optional<Schedule> schedule;
-    private final String season;
     private final boolean priorSeasonFinal;
     private final double leagueTwoTightEnds;
 
-    private PersonnelEstimates(SnapCounts snaps, Optional<Schedule> schedule) {
+    private PersonnelEstimates(SnapCounts snaps) {
         this.games = teamGames(snaps.rows());
-        this.schedule = schedule;
-        this.season = snaps.season();
         this.priorSeasonFinal = snaps.priorSeasonFinal();
         this.leagueTwoTightEnds = games.values().stream().flatMap(List::stream)
                 .mapToDouble(game -> game.mix().twoTightEnds()).average().orElse(0);
@@ -198,7 +187,7 @@ public final class PersonnelEstimates {
 
     static Optional<PersonnelEstimates> from(NflverseStore store) {
         return store.snapCounts().filter(SnapCounts::listsEveryBack)
-                .map(snaps -> new PersonnelEstimates(snaps, store.schedule()));
+                .map(PersonnelEstimates::new);
     }
 
     private static Map<String, List<TeamGame>> teamGames(List<SnapCounts.SnapLine> rows) {
@@ -240,13 +229,8 @@ public final class PersonnelEstimates {
         }
         Counted counted = counted(team);
         if (counted.games().size() < FEWEST_GAMES) {
-            return new Estimate.Hidden(counted.restart()
-                    .filter(Restart.NewCoach.class::isInstance).map(Restart.NewCoach.class::cast)
-                    .map(coach -> "%s's first game as head coach was week %d, and it takes %d "
-                            .formatted(coach.name(), coach.week(), FEWEST_GAMES)
-                            + "games to estimate the groupings he uses")
-                    .orElse("it takes %d games with complete snap counts to estimate a team's "
-                            .formatted(FEWEST_GAMES) + "groupings"));
+            return new Estimate.Hidden(("it takes %d games with complete snap counts to estimate "
+                    + "a team's groupings").formatted(FEWEST_GAMES));
         }
         List<Integer> weeks = counted.games().stream().map(TeamGame::week).toList();
         List<PlayerUsage.Game> his = played.stream()
@@ -259,39 +243,20 @@ public final class PersonnelEstimates {
         double snapShare = his.stream().mapToInt(game -> game.snaps().offenseSnaps()).sum()
                 / Math.max(1, teamSnaps);
         return new Estimate.Shown(weeks, Mix.average(counted.games()), leagueTwoTightEnds,
-                counted.restart(),
+                counted.shift(),
                 his.size() < FEWEST_GAMES ? Role.UNCLEAR : Role.of(position, snapShare),
                 snapShare);
     }
 
     private Counted counted(String team) {
         List<TeamGame> all = games.getOrDefault(team, List.of());
-        Optional<Restart.NewCoach> coach = newCoach(team);
-        List<TeamGame> underCoach = coach.map(change -> all.stream()
-                .filter(game -> game.week() >= change.week()).toList()).orElse(all);
-        int split = gamesBeforeShift(underCoach);
+        int split = gamesBeforeShift(all);
         if (split == 0) {
-            return new Counted(underCoach, coach.map(Restart.class::cast));
+            return new Counted(all, Optional.empty());
         }
-        List<TeamGame> before = underCoach.subList(0, split);
-        return new Counted(underCoach.subList(split, underCoach.size()),
-                Optional.of(new Restart.Shift(Mix.average(before),
-                        before.stream().map(TeamGame::week).toList())));
-    }
-
-    private Optional<Restart.NewCoach> newCoach(String team) {
-        Restart.NewCoach latest = null;
-        String coach = null;
-        for (Schedule.Game game : schedule.map(held -> held.playedBy(season, team))
-                .orElse(List.of())) {
-            Optional<String> named = game.coach(team);
-            if (named.isEmpty() || named.get().equals(coach)) {
-                continue;
-            }
-            latest = coach == null ? null : new Restart.NewCoach(named.get(), game.week());
-            coach = named.get();
-        }
-        return Optional.ofNullable(latest);
+        List<TeamGame> before = all.subList(0, split);
+        return new Counted(all.subList(split, all.size()), Optional.of(new Shift(
+                Mix.average(before), before.stream().map(TeamGame::week).toList())));
     }
 
     private static int gamesBeforeShift(List<TeamGame> games) {

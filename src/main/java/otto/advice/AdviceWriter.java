@@ -198,11 +198,11 @@ public class AdviceWriter {
             }
             AdviceCheck.Verdict<T> verdict = form.check(bundle, reply);
             exchanges.add(exchange(provider, attempt, request, response(reply),
-                    verdict.failures()));
+                    verdict.messages()));
             if (verdict instanceof AdviceCheck.Verdict.Passed<T> passed) {
                 return new AdviceResult.Approved<>(passed.answer(), exchanges);
             }
-            failures = verdict.failures();
+            failures = verdict.messages();
             if (verdict instanceof AdviceCheck.Verdict.Failed<T> failed
                     && failed.answer().isEmpty() && turn.laterProviderRemains()) {
                 throw new ModelChain.UnusableReply(String.join(" ", failures));

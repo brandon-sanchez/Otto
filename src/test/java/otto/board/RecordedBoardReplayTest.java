@@ -96,14 +96,14 @@ class RecordedBoardReplayTest {
         // The model wrote these replies from evidence that called a
         // matchup red or green, and it echoed the colours. A colour is now
         // the one thing the check sends back; worded, the reply passes.
-        assertThat(form(fixture).check(bundle, recorded).failures()).containsExactly(
+        assertThat(form(fixture).check(bundle, recorded).messages()).containsExactly(
                 "Never describe a matchup by a colour such as red or green; say how tough it "
                         + "is in words: tough, tricky, OK or easy.");
         String reply = COLOUR.matcher(recorded).replaceAll(match ->
                 match.group().equalsIgnoreCase("red") ? "tough" : "easy");
         AdviceCheck.Verdict<BoardAnswer> verdict = form(fixture).check(bundle, reply);
 
-        assertThat(verdict.failures()).isEmpty();
+        assertThat(verdict.messages()).isEmpty();
         BoardAnswer board = ((AdviceCheck.Verdict.Passed<BoardAnswer>) verdict).answer();
         assertThat(board.optional()).isEmpty();
         assertThat(board.picks()).isNotEmpty().allSatisfy(pick -> {

@@ -101,10 +101,14 @@ class PersonnelGroupingsScenarioTest extends WireSeamTest {
 
     private Map<String, String> evidence(String id, String playerId, String name,
             String position) {
+        return item(id, playerId, name, position).facts();
+    }
+
+    private EvidenceItem item(String id, String playerId, String name, String position) {
         List<EvidenceItem> items = analytics.forWeek(OptionalInt.of(8), clock.instant())
                 .about(playerId, name, position, "BAL").evidence();
         return items.stream().filter(item -> item.id().equals(id)).findFirst()
-                .orElseThrow(() -> new AssertionError("no " + id + " in " + items)).facts();
+                .orElseThrow(() -> new AssertionError("no " + id + " in " + items));
     }
 
     private Map<String, String> flowers() {
@@ -130,6 +134,15 @@ class PersonnelGroupingsScenarioTest extends WireSeamTest {
                         + "plays; the league average is about 17% (estimated)")
                 .containsEntry("weeksCounted", "weeks 1 to 4, recent games counting most")
                 .doesNotContainKeys("twoBacks", "extraLineman", "startedOver");
+    }
+
+    @Test
+    void theEstimateNamesOnlyTheSnapCountsAsItsSource() {
+        ravensPlay(LIGHT, LIGHT, LIGHT);
+        feeds.updateIfDue();
+
+        assertThat(item("personnel-" + FLOWERS, FLOWERS, "Zay Flowers", "WR").source())
+                .isEqualTo("nflverse:snap_counts");
     }
 
     @Test
@@ -171,23 +184,14 @@ class PersonnelGroupingsScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void aNewHeadCoachStartsTheWindowOver() {
-        ravensPlay(List.of(HARBAUGH, HARBAUGH, HARBAUGH, "Todd Monken", "Todd Monken",
-                "Todd Monken"), LIGHT, LIGHT, LIGHT, HEAVY, HEAVY, HEAVY);
+    void anInterimHeadCoachKeepsEveryGameCounted() {
+        ravensPlay(List.of(HARBAUGH, HARBAUGH, HARBAUGH, "Todd Monken", "Todd Monken"), LIGHT,
+                LIGHT, LIGHT, LIGHT, LIGHT);
         feeds.updateIfDue();
 
         assertThat(flowers())
-                .containsEntry("startedOver", "only games since Todd Monken's first as head "
-                        + "coach, in week 4, are counted")
-                .containsEntry("weeksCounted", "weeks 4 to 6, recent games counting most")
-                .hasEntrySatisfying("threeReceivers",
-                        words -> assertThat(words).contains("about 15% to 35%"))
-                .hasEntrySatisfying("twoOrMoreTightEnds",
-                        words -> assertThat(words).contains("about 39% to 65%"))
-                .hasEntrySatisfying("twoTightEnds",
-                        words -> assertThat(words).startsWith("unknown: "))
-                .hasEntrySatisfying("twoBacks",
-                        words -> assertThat(words).contains("about 2% to 24%"));
+                .containsEntry("weeksCounted", "weeks 1 to 5, recent games counting most")
+                .doesNotContainKey("startedOver");
     }
 
     @Test
@@ -205,16 +209,6 @@ class PersonnelGroupingsScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void aNewHeadCoachWithTwoGamesHasNoEstimate() {
-        ravensPlay(List.of(HARBAUGH, HARBAUGH, HARBAUGH, "Todd Monken", "Todd Monken"), LIGHT,
-                LIGHT, LIGHT, HEAVY, HEAVY);
-        feeds.updateIfDue();
-
-        assertThat(whyFlowersHasNone()).isEqualTo("unknown: Todd Monken's first game as head "
-                + "coach was week 4, and it takes 3 games to estimate the groupings he uses");
-    }
-
-    @Test
     void aSharpChangeStartsTheWindowOverAndSaysWhatItWas() {
         ravensPlay(LIGHT, LIGHT, LIGHT, HEAVY, HEAVY, HEAVY);
         feeds.updateIfDue();
@@ -225,7 +219,15 @@ class PersonnelGroupingsScenarioTest extends WireSeamTest {
                         + "are counted; in weeks 1 to 3 it was 11 personnel (one back, one tight "
                         + "end, three receivers) on about 62% to 82% of plays "
                         + "(estimated), with two or three tight ends on about 17% (estimated). "
-                        + "Changes this sharp have often faded");
+                        + "Changes this sharp have often faded")
+                .hasEntrySatisfying("threeReceivers",
+                        words -> assertThat(words).contains("about 15% to 35%"))
+                .hasEntrySatisfying("twoOrMoreTightEnds",
+                        words -> assertThat(words).contains("about 39% to 65%"))
+                .hasEntrySatisfying("twoTightEnds",
+                        words -> assertThat(words).startsWith("unknown: "))
+                .hasEntrySatisfying("twoBacks",
+                        words -> assertThat(words).contains("about 2% to 24%"));
     }
 
     @Test

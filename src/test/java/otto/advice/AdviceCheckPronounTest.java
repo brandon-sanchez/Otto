@@ -44,7 +44,8 @@ class AdviceCheckPronounTest {
 
     private List<String> failures(String message) {
         return check.checkAnswer(BUNDLE, new AdviceAnswer(message, Optional.empty(),
-                List.of("10004", "9493"), List.of(), List.of(), Optional.empty(), List.of()));
+                List.of("10004", "9493"), List.of(), List.of(), Optional.empty(), List.of()))
+                .stream().map(CheckFailure::message).toList();
     }
 
     @Test

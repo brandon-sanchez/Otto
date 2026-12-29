@@ -6,7 +6,7 @@ import java.util.Map;
 
 import otto.matchup.PersonnelEstimates.Estimate;
 import otto.matchup.PersonnelEstimates.Mix;
-import otto.matchup.PersonnelEstimates.Restart;
+import otto.matchup.PersonnelEstimates.Shift;
 
 /** Writes a {@link PersonnelEstimates.Estimate} as evidence facts, each labelled as an estimate. */
 public final class PersonnelWords {
@@ -63,7 +63,7 @@ public final class PersonnelWords {
         }
         facts.put("hisPart", hisPart(shown));
         facts.put("weeksCounted", weeks(shown.weeks()) + ", recent games counting most");
-        shown.restart().ifPresent(restart -> facts.put("startedOver", startedOver(restart)));
+        shown.shift().ifPresent(shift -> facts.put("startedOver", startedOver(shift)));
         return facts;
     }
 
@@ -88,16 +88,11 @@ public final class PersonnelWords {
                         + reading;
     }
 
-    private static String startedOver(Restart restart) {
-        return switch (restart) {
-            case Restart.NewCoach coach -> "only games since %s's first as head coach, in week %d, "
-                    .formatted(coach.name(), coach.week()) + "are counted";
-            case Restart.Shift shift -> ("only games since a sharp change in the groupings are "
-                    + "counted; in %s it was %s, with two or three tight ends on about %s "
-                    + "(estimated). Changes this sharp have often faded").formatted(
-                            weeks(shift.beforeWeeks()), eleven(shift.before()),
-                            RankWords.percent(shift.before().twoTightEnds()));
-        };
+    private static String startedOver(Shift shift) {
+        return ("only games since a sharp change in the groupings are counted; in %s it was %s, "
+                + "with two or three tight ends on about %s (estimated). Changes this sharp have "
+                + "often faded").formatted(weeks(shift.beforeWeeks()), eleven(shift.before()),
+                        RankWords.percent(shift.before().twoTightEnds()));
     }
 
     private static String weeks(List<Integer> weeks) {

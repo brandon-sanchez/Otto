@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -31,8 +30,8 @@ final class SignWording {
     private SignWording() {
     }
 
-    /** Returns one failure, written for the model, or none when the message keeps the rule. */
-    static List<String> failures(EvidenceBundle bundle, String message) {
+    /** Returns one failure, or none when the message keeps the rule. */
+    static List<CheckFailure> failures(EvidenceBundle bundle, String message) {
         Set<Quantity> below = Quantity.amountsOf(signed(bundle)
                 .filter(value -> SIGNED.matcher(value).lookingAt())
                 .map(SignWording::firstWord));
@@ -45,9 +44,9 @@ final class SignWording {
                 .map(Quantity.Stated::text)
                 .distinct()
                 .toList();
-        return wrong.isEmpty() ? List.of() : List.of(("The evidence gives %s with a minus sign; "
-                + "say it is below expected, or write the minus sign.").formatted(
-                        wrong.stream().collect(Collectors.joining(", "))));
+        return wrong.isEmpty() ? List.of() : List.of(AdviceRule.SIGN_WORDING.broken(
+                ("The evidence gives %s with a minus sign; say it is below expected, or write the "
+                        + "minus sign.").formatted(String.join(", ", wrong))));
     }
 
     private static Stream<String> signed(EvidenceBundle bundle) {

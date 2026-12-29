@@ -19,7 +19,7 @@ import otto.nflverse.PlayerUsage;
 @Component
 final class PersonnelFactProvider implements FactProvider {
 
-    private static final List<FeedId> FEEDS = List.of(FeedId.SNAP_COUNTS, FeedId.SCHEDULE);
+    private static final List<FeedId> FEEDS = List.of(FeedId.SNAP_COUNTS);
 
     @Override
     public List<PlayerFact> about(Subject subject) {

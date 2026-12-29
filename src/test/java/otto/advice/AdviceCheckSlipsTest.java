@@ -60,7 +60,7 @@ class AdviceCheckSlipsTest {
         AdviceCheck.Verdict<AdviceAnswer> verdict = verdict(bundle(AYOMANOR),
                 "Keep Elic Ayomanor in.", "\"Elic Ayomanor\"", "");
 
-        assertThat(verdict.failures()).isEmpty();
+        assertThat(verdict.messages()).isEmpty();
         assertThat(((AdviceCheck.Verdict.Passed<AdviceAnswer>) verdict).answer().players())
                 .containsExactly("1");
     }
@@ -70,10 +70,10 @@ class AdviceCheckSlipsTest {
         EvidenceBundle twins = bundle(AYOMANOR,
                 new BundlePlayer("9", "Elic Ayomanor", Optional.empty()));
 
-        assertThat(verdict(twins, "Keep Elic Ayomanor in.", "\"Elic Ayomanor\"", "").failures())
+        assertThat(verdict(twins, "Keep Elic Ayomanor in.", "\"Elic Ayomanor\"", "").messages())
                 .contains("Player id Elic Ayomanor is not in the evidence.");
         assertThat(verdict(bundle(AYOMANOR), "Keep Elic Ayomanor in.", "\"Elic Ayo\"", "")
-                .failures()).contains("Player id Elic Ayo is not in the evidence.");
+                .messages()).contains("Player id Elic Ayo is not in the evidence.");
     }
 
     @Test
@@ -82,7 +82,7 @@ class AdviceCheckSlipsTest {
                 "Keep Elic Ayomanor in, he drew 10 targets (usage-1). He played 95% of the "
                         + "snaps. [usage-1, news-1-1]", "\"1\"", "");
 
-        assertThat(verdict.failures()).isEmpty();
+        assertThat(verdict.messages()).isEmpty();
         assertThat(((AdviceCheck.Verdict.Passed<AdviceAnswer>) verdict).answer().message())
                 .isEqualTo("Keep Elic Ayomanor in, he drew 10 targets. He played 95% of the "
                         + "snaps.");
@@ -91,7 +91,7 @@ class AdviceCheckSlipsTest {
     @Test
     void anEvidenceIdLeftInASentenceFailsAsAnIdNotAsANumber() {
         assertThat(verdict(bundle(AYOMANOR), "Keep Elic Ayomanor in, per usage-1 he drew 10 "
-                + "targets.", "\"1\"", "").failures())
+                + "targets.", "\"1\"", "").messages())
                 .singleElement().asString().contains("writes out evidence id usage-1");
     }
 
@@ -99,10 +99,10 @@ class AdviceCheckSlipsTest {
     void aWeekTheEvidenceCoversIsNotAStatedNumberAndAnyOtherWeekIs() {
         assertThat(verdict(bundle(AYOMANOR), "Keep Elic Ayomanor in after Week 10, with "
                 + "Washington next in week 11.", "\"1\"",
-                claim("Elic Ayomanor drew 10 targets in Week 10.", "usage-1")).failures())
+                claim("Elic Ayomanor drew 10 targets in Week 10.", "usage-1")).messages())
                 .isEmpty();
         assertThat(verdict(bundle(AYOMANOR), "Keep Elic Ayomanor in after Week 7.", "\"1\"", "")
-                .failures()).containsExactly("The number 7 is not in the evidence.");
+                .messages()).containsExactly("The number 7 is not in the evidence.");
     }
 
     @Test
@@ -110,23 +110,23 @@ class AdviceCheckSlipsTest {
         String tateOut = "Keep Elic Ayomanor in. Carnell Tate is sidelined.";
 
         assertThat(verdict(bundle(AYOMANOR), tateOut, "\"1\"",
-                claim("Carnell Tate is sidelined.", "news-1-1")).failures()).isEmpty();
-        assertThat(verdict(bundle(AYOMANOR), tateOut + " [news-1-1]", "\"1\"", "").failures())
+                claim("Carnell Tate is sidelined.", "news-1-1")).messages()).isEmpty();
+        assertThat(verdict(bundle(AYOMANOR), tateOut + " [news-1-1]", "\"1\"", "").messages())
                 .isEmpty();
-        assertThat(verdict(bundle(AYOMANOR), tateOut, "\"1\"", "").failures())
+        assertThat(verdict(bundle(AYOMANOR), tateOut, "\"1\"", "").messages())
                 .containsExactly("The message names Carnell Tate, who is not in the evidence.");
         assertThat(verdict(bundle(AYOMANOR), "Keep Elic Ayomanor in. Brock Bowers is out. "
-                + "[news-1-1]", "\"1\"", "").failures())
+                + "[news-1-1]", "\"1\"", "").messages())
                 .containsExactly("The message names Brock Bowers, who is not in the evidence.");
         assertThat(verdict(bundle(AYOMANOR), "Keep Elic Ayomanor in. Carnell Tate drew 10 "
-                + "targets. [news-1-1]", "\"1\"", "").failures())
+                + "targets. [news-1-1]", "\"1\"", "").messages())
                 .containsExactly("The number 10 is not in the evidence about Carnell Tate.");
     }
 
     @Test
     void aSentenceThatOpensWithHeIsAboutThePlayerNamedLast() {
         assertThat(verdict(bundle(AYOMANOR), "Keep Elic Ayomanor in. He drew 10 targets with "
-                + "Carnell Tate sidelined. [news-1-1]", "\"1\"", "").failures()).isEmpty();
+                + "Carnell Tate sidelined. [news-1-1]", "\"1\"", "").messages()).isEmpty();
     }
 
     @Test
@@ -135,9 +135,9 @@ class AdviceCheckSlipsTest {
                 new BundlePlayer("4", "Parker Washington", Optional.empty()));
 
         assertThat(verdict(bundle, "Keep Elic Ayomanor in against Washington.", "\"1\"", "")
-                .failures()).isEmpty();
+                .messages()).isEmpty();
         assertThat(verdict(bundle, "Keep Elic Ayomanor in. Washington drew 10 targets.",
-                "\"1\"", "").failures())
+                "\"1\"", "").messages())
                 .contains("Introduce Parker Washington by full name before using his surname "
                         + "alone.");
     }
@@ -150,7 +150,7 @@ class AdviceCheckSlipsTest {
                 List.of(), true, Optional.empty(), 1000, Optional.empty(), List.of(), List.of());
 
         assertThat(verdict(bundle, "Keep Elic Ayomanor in after Week 7.", "\"1\"", "")
-                .failures())
+                .messages())
                 .containsExactly("The number 7 is not in the evidence about Elic Ayomanor.");
     }
 }
