@@ -1,5 +1,7 @@
 package otto.moves;
 
+import otto.lineup.LineupSwap;
+
 /**
  * An NFL roster move worth one message to the user.
  *
@@ -8,11 +10,13 @@ package otto.moves;
  * @param team the team whose kickoff ends the message's use
  * @param pickupId the free agent the message says to add, or null when
  *        it adds nobody
+ * @param swap the lineup change the message says to make, or null when it
+ *        makes none
  * @param message the message as Telegram HTML: the action, then why
  * @param why the numbers behind it, as Telegram HTML, for a user who asks
  */
 public record RosterMove(String key, String playerId, String player, String team,
-        String pickupId, String message, String why) {
+        String pickupId, LineupSwap swap, String message, String why) {
 
     /** The fact an Alert's Event records {@link #why} under. */
     public static final String WHY_FACT = "why";

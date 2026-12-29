@@ -12,9 +12,16 @@ import java.util.Optional;
  * @param other the teammate who shared the work with him, empty when he
  *        did most of it
  * @param lastWeek whether that game was in the week before this one
+ * @param projected the free agent's points this week
+ * @param beats the user's bench player he improves on, empty when he would
+ *        start for the user instead
  */
 record Backfill(String hurt, String team, boolean seasonOver, boolean runningBack, Teammate pickup,
-        Optional<Teammate> other, int week, boolean lastWeek) {
+        Optional<Teammate> other, int week, boolean lastWeek,
+        double projected, Optional<BenchPlayer> beats) {
+
+    record BenchPlayer(String player, double projected) {
+    }
 
     record Teammate(String player, Workload.Line line) {
     }

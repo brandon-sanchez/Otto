@@ -46,6 +46,7 @@ public final class RosterMoveLeague {
     private final Instant now;
     private final ObjectNode league;
     private final ArrayNode rosters;
+    private final ObjectNode projections = projections();
 
     /**
      * Starts from the healthy league, where the user rosters neither
@@ -66,6 +67,11 @@ public final class RosterMoveLeague {
 
     public RosterMoveLeague benchingHarrison() {
         players(USER).add(HARRISON);
+        return this;
+    }
+
+    public RosterMoveLeague projecting(String playerId, int receivingYards) {
+        projections.putObject(playerId).put("rec_yd", receivingYards);
         return this;
     }
 
@@ -116,7 +122,7 @@ public final class RosterMoveLeague {
         body(SleeperStubs.LEAGUE_PATH, league);
         body(SleeperStubs.ROSTERS_PATH, rosters);
         body(SleeperStubs.PLAYERS_PATH, playersFile());
-        body("/v1/projections/nfl/regular/2026/" + week, projections());
+        body("/v1/projections/nfl/regular/2026/" + week, projections);
         body("/scores/nfl/regular/2026/" + week, games());
         body(SleeperStubs.LEAGUE_PATH + "/transactions/" + week,
                 OttoJson.MAPPER.createArrayNode());
@@ -126,8 +132,14 @@ public final class RosterMoveLeague {
 
     private RosterMoveLeague starting(String playerId, int slot) {
         ArrayNode starters = (ArrayNode) rosters.get(USER).get("starters");
+        String displaced = starters.get(slot).asText();
         starters.set(slot, playerId);
-        players(USER).add(playerId);
+        ArrayNode players = players(USER);
+        for (int index = 0; index < players.size(); index++) {
+            if (displaced.equals(players.get(index).asText())) {
+                players.set(index, playerId);
+            }
+        }
         return this;
     }
 
