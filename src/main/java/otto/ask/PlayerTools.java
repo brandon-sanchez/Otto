@@ -81,8 +81,7 @@ public class PlayerTools {
             route (YPRR), his team's estimated personnel groupings (11,
             12, 21) and whether he stays on the field for them, his Next
             Gen Stats, a quarterback's EPA per dropback and completion
-            percentage over expected and, for a running back, PFR's
-            contact figures, his fantasy points in the user's league
+            percentage over expected, his fantasy points in the user's league
             scoring with his rank at his position when fantasyPoints is
             set, each with its sample and his season rank at his position,
             already written
@@ -228,9 +227,8 @@ public class PlayerTools {
             @ToolParam(description = """
                     The stat: for a player, any stat get_stat_leaders
                     lists, such as target_share, air_yards or
-                    yards_before_contact_per_carry; points_allowed,
-                    rushing_yards_allowed, yards_before_contact_allowed,
-                    pressure_rate, blitz_rate, sack_rate, qb_hit_rate, hit_or_sack_rate,
+                    yards_per_carry; points_allowed,
+                    rushing_yards_allowed, blitz_rate, sack_rate, qb_hit_rate, hit_or_sack_rate,
                     stuff_rate, line_yards_allowed or loaded_box_rate for a
                     defense; sack_rate_allowed, qb_hit_rate_allowed,
                     hit_or_sack_rate_allowed, stuff_rate_allowed or
@@ -257,13 +255,12 @@ public class PlayerTools {
             a number, at one position or across every position, over the
             season or a span of weeks, each with its sample, already
             written. Send its message word for word. Call this for "top
-            10 WRs in air yards", "top 5 RBs in yards before contact" and
+            10 WRs in air yards", "top 5 RBs in yards per carry" and
             "who leads all players in targets?".""")
     public ToolAnswer<StatLeaders.Answer> getStatLeaders(
             @ToolParam(description = """
                     The stat, such as air_yards, targets, target_share,
-                    receiving_yards, yards_per_carry,
-                    yards_before_contact, red_zone_targets,
+                    receiving_yards, yards_per_carry, red_zone_targets,
                     first_read_targets, epa_per_dropback,
                     completion_over_expected, average_depth_of_target
                     for aDOT, explosive_plays_per_game, long_receptions

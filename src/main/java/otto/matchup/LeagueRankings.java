@@ -13,9 +13,7 @@ import java.util.stream.Collectors;
 
 import otto.nflverse.DefenseVersusPosition;
 import otto.nflverse.NflverseStore;
-import otto.nflverse.PfrDefense;
 import otto.nflverse.PlayByPlay;
-import otto.nflverse.RushingAdvancedStats;
 
 /**
  * Ranks players, defenses, remaining schedules, offenses and teams on the stats
@@ -26,10 +24,7 @@ import otto.nflverse.RushingAdvancedStats;
  * <p>Rankings read from one {@link MatchupSources}, and each stat is ranked at
  * most once per position, then kept. {@link Ranking} says which way rank 1 runs
  * and how ties fall. Players are identified by gsis id, and
- * {@link RankedStat#minimumSample} says how small a sample is ranked. A player
- * read from a PFR file is placed at a position through the nflverse player
- * register, and one the register does not list is left out of every population,
- * named in {@link Ranking#unmatched()} and logged.
+ * {@link RankedStat#minimumSample} says how small a sample is ranked.
  */
 public final class LeagueRankings {
 
@@ -74,15 +69,12 @@ public final class LeagueRankings {
      * Ranks every player at the position on the stat over the span.
      *
      * @param position the position the players play
-     * @return empty when no stored source holds the stat in the span, or
-     *         the stat is measured over the season only, as
-     *         {@link PlayerStat#spansWeeks()} says
+     * @return empty when no stored source holds the stat in the span
      */
     public Optional<Ranking> players(PlayerStat stat, Position position, WeekSpan span) {
         return ranked.computeIfAbsent(new RankingKey(stat, position, span),
                 key -> measured(stat, span).map(measured -> Ranking.rank(stat, position,
-                        measured.weeks(), measured.at(Set.of(position)))
-                        .withUnmatched(measured.unmatched())));
+                        measured.weeks(), measured.at(Set.of(position)))));
     }
 
     /**
@@ -100,14 +92,12 @@ public final class LeagueRankings {
      * Ranks every quarterback, running back, receiver and tight end
      * together on the stat over the span.
      *
-     * @return empty when no stored source holds the stat in the span, or
-     *         the stat is measured over the season only
+     * @return empty when no stored source holds the stat in the span
      */
     public Optional<Ranking> allPlayers(PlayerStat stat, WeekSpan span) {
         return ranked.computeIfAbsent(new RankingKey(stat, null, span),
                 key -> measured(stat, span).map(measured -> Ranking.rankAll(stat,
-                        measured.weeks(), measured.at(EnumSet.allOf(Position.class)))
-                        .withUnmatched(measured.unmatched())));
+                        measured.weeks(), measured.at(EnumSet.allOf(Position.class)))));
     }
 
     /** Ranks only the requested positions together, season to date. */
@@ -122,8 +112,7 @@ public final class LeagueRankings {
             return allPlayers(stat);
         }
         return measured(stat, WeekSpan.SEASON).map(measured -> Ranking.rankGroup(stat,
-                RankWords.group(positions), measured.weeks(), measured.at(positions))
-                .withUnmatched(measured.unmatched()));
+                RankWords.group(positions), measured.weeks(), measured.at(positions)));
     }
 
     /**
@@ -175,8 +164,6 @@ public final class LeagueRankings {
                     defense -> defense.byPosition().get(position.name()));
             case RUSHING_YARDS_ALLOWED -> fromTable(stat, position,
                     DefenseVersusPosition.TeamDefense::rushing);
-            case YARDS_BEFORE_CONTACT_ALLOWED -> contactAllowed(position);
-            case PRESSURE_RATE -> pressureRate(position);
             case BLITZ_RATE -> blitzRate(position);
         });
     }
@@ -270,39 +257,6 @@ public final class LeagueRankings {
                 });
     }
 
-    private Optional<Ranking> contactAllowed(Position position) {
-        return store.rushingAdvancedStats().flatMap(stats -> {
-            Map<String, List<RushingAdvancedStats.RushLine>> byDefense = stats.rows().stream()
-                    .collect(Collectors.groupingBy(RushingAdvancedStats.RushLine::opponent));
-            List<Ranking.Measurement> measurements = new ArrayList<>();
-            byDefense.forEach((team, lines) -> {
-                measurements.add(new Ranking.Measurement(team, team,
-                        Ratio.of(yardsBeforeContact(lines), carries(lines)),
-                        (int) lines.stream().map(RushingAdvancedStats.RushLine::week)
-                                .distinct().count()));
-            });
-            IntSummaryStatistics weeks = stats.rows().stream()
-                    .mapToInt(RushingAdvancedStats.RushLine::week).summaryStatistics();
-            return span(weeks, stats.season(), stats.priorSeasonFinal())
-                    .map(span -> Ranking.rank(DefenseStat.YARDS_BEFORE_CONTACT_ALLOWED,
-                            position, span, measurements));
-        });
-    }
-
-    private Optional<Ranking> pressureRate(Position position) {
-        return store.pfrDefense().flatMap(defense -> sources.pressureRates().flatMap(rates -> {
-            List<Ranking.Measurement> measurements = rates.defenses().stream()
-                    .map(rate -> new Ranking.Measurement(rate.team(), rate.team(),
-                            rate.rate(), rate.games()))
-                    .toList();
-            IntSummaryStatistics weeks = defense.rows().stream()
-                    .mapToInt(PfrDefense.GamePressures::week).summaryStatistics();
-            return span(weeks, rates.season(), rates.priorSeasonFinal())
-                    .map(span -> Ranking.rank(DefenseStat.PRESSURE_RATE, position, span,
-                            measurements));
-        }));
-    }
-
     private Optional<Ranking> blitzRate(Position position) {
         return sources.blitzRates().flatMap(blitz -> {
             List<Ranking.Measurement> measurements = blitz.defenses().stream()
@@ -323,13 +277,5 @@ public final class LeagueRankings {
                 ? Optional.empty()
                 : Optional.of(new Ranking.Weeks(season, priorSeasonFinal, weeks.getMin(),
                         weeks.getMax()));
-    }
-
-    private static int carries(List<RushingAdvancedStats.RushLine> lines) {
-        return lines.stream().mapToInt(RushingAdvancedStats.RushLine::carries).sum();
-    }
-
-    private static int yardsBeforeContact(List<RushingAdvancedStats.RushLine> lines) {
-        return lines.stream().mapToInt(RushingAdvancedStats.RushLine::yardsBeforeContact).sum();
     }
 }

@@ -41,7 +41,6 @@ final class MatchupFactProvider implements FactProvider {
 
     private static List<PlayerFact> usage(Subject subject) {
         List<PlayerStat> stats = new ArrayList<>(subject.position().playerStats());
-        stats.removeIf(PlayerAnalytics::fromProFootballReference);
         if (subject.position() != Position.QB) {
             stats.add(PlayerStat.SNAP_SHARE);
         }
@@ -112,7 +111,6 @@ final class MatchupFactProvider implements FactProvider {
                 defense + "'s",
                 Arrays.stream(DefenseStat.values())
                         .filter(stat -> stat.positions().contains(subject.position()))
-                        .filter(stat -> !PlayerAnalytics.fromProFootballReference(stat))
                         .toList()));
         facts.addAll(on(subject, Topic.DEFENSIVE_STARTERS,
                 new PlayerFact.Unknown(PlayerFact.Kind.MATCHUP, "defensiveStarters",

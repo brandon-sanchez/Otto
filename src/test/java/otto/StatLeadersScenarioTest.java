@@ -93,11 +93,9 @@ class StatLeadersScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void aSeasonOnlyStatOrAnUnknownStatIsSaidPlainly() {
+    void anUnknownStatIsSaidPlainly() {
         leadersStored();
 
-        assertThat(ranks.leaders("pressured_rate", "QB", null, 2, 3).unavailable())
-                .isEqualTo("I can only rank pressured rate over the whole season so far.");
         assertThat(ranks.leaders("vibes", null, null, null, null).unavailable())
                 .contains("vibes").contains("air_yards");
     }
@@ -122,7 +120,7 @@ class StatLeadersScenarioTest extends WireSeamTest {
     void quarterbackEfficiencyLeadersComeWithTheirDropbacks() {
         SleeperStubs.healthyInSeason(sleeper);
         NflverseStubs.healthy(nflverse);
-        NflverseStubs.pressureSeason(nflverse);
+        NflverseStubs.passingSeason(nflverse);
         feeds.updateIfDue();
 
         assertThat(ranks.leaders("epa per dropback", "QB", 2, null, null).facts().message())

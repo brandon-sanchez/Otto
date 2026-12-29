@@ -79,21 +79,6 @@ public class NflverseStore {
         return read(Feeds.FTN_CHARTING);
     }
 
-    /** Returns the stored PFR advanced defense file, or empty before its first download. */
-    public Optional<PfrDefense> pfrDefense() {
-        return read(Feeds.PFR_DEFENSE);
-    }
-
-    /** Returns the stored PFR advanced passing file, or empty before its first download. */
-    public Optional<PfrPassing> pfrPassing() {
-        return read(Feeds.PFR_PASSING);
-    }
-
-    /** Returns the stored PFR advanced rushing file, or empty before its first download. */
-    public Optional<RushingAdvancedStats> rushingAdvancedStats() {
-        return read(Feeds.RUSHING_ADVANCED_STATS);
-    }
-
     /** Returns last season's stored participation file, or empty before its first download. */
     public Optional<PbpParticipation> pbpParticipation() {
         return read(Feeds.PBP_PARTICIPATION);

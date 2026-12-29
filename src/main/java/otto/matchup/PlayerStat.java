@@ -30,18 +30,6 @@ public enum PlayerStat implements RankedStat {
     /** The mean of his per-game share of his team's offensive snaps, from 0 to 1. */
     SNAP_SHARE("snap share", Figure.SHARE, "games", false, List.of(FeedId.SNAP_COUNTS)),
 
-    /** PFR's yards before contact per carry, from the rushing advanced stats. */
-    YARDS_BEFORE_CONTACT_PER_CARRY("yards before contact per carry", Figure.AVERAGE, "carries",
-            true, List.of(FeedId.RUSHING_ADVANCED_STATS)),
-
-    /**
-     * How often a passer was pressured per dropback, from
-     * {@code PressureRates}. It is measured over the season only, and a
-     * higher value is worse for him.
-     */
-    PRESSURED_RATE("pressured rate", Figure.SHARE, "dropbacks", true,
-            List.of(FeedId.PFR_PASSING, FeedId.PLAY_BY_PLAY)),
-
     /** The mean of the expected points nflverse credits a quarterback on his dropbacks. */
     EPA_PER_DROPBACK("EPA per dropback", Figure.RATING, "dropbacks", true,
             List.of(FeedId.PLAY_BY_PLAY)),
@@ -165,19 +153,7 @@ public enum PlayerStat implements RankedStat {
 
     /** The mean of what his opportunities were worth per game, in full-PPR points. */
     EXPECTED_POINTS_PER_GAME("expected fantasy points per game", Figure.AVERAGE, "games", false,
-            List.of(FeedId.EXPECTED_POINTS)),
-
-    /** PFR's yards before contact, summed. */
-    YARDS_BEFORE_CONTACT("yards before contact", Figure.TOTAL, "carries", false,
-            List.of(FeedId.RUSHING_ADVANCED_STATS)),
-
-    /** PFR's yards after contact per carry. */
-    YARDS_AFTER_CONTACT_PER_CARRY("yards after contact per carry", Figure.AVERAGE, "carries",
-            true, List.of(FeedId.RUSHING_ADVANCED_STATS)),
-
-    /** Tackles PFR charted him breaking on carries. */
-    BROKEN_TACKLES("broken tackles", Figure.TOTAL, "carries", false,
-            List.of(FeedId.RUSHING_ADVANCED_STATS));
+            List.of(FeedId.EXPECTED_POINTS));
 
     /** What kind of figure a stat is, which sets how its value is written. */
     public enum Figure {
@@ -216,10 +192,9 @@ public enum PlayerStat implements RankedStat {
         return label;
     }
 
-    /** Returns {@link Direction#HIGHER_IS_WORSE} for pressured rate and better for the rest. */
     @Override
     public Direction direction() {
-        return this == PRESSURED_RATE ? Direction.HIGHER_IS_WORSE : Direction.HIGHER_IS_BETTER;
+        return Direction.HIGHER_IS_BETTER;
     }
 
     @Override
@@ -263,11 +238,6 @@ public enum PlayerStat implements RankedStat {
      */
     public boolean perAttempt() {
         return perAttempt;
-    }
-
-    /** Returns true when the stat can be measured over any span of weeks, not only the season. */
-    public boolean spansWeeks() {
-        return this != PRESSURED_RATE;
     }
 
     @Override

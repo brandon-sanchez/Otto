@@ -66,8 +66,8 @@ public class LeagueRankLookup {
      *        tough matchup for running backs"
      * @param sample how much the value rests on, such as "41 dropbacks"
      * @param quoted the rank ready to quote. A player's has its sample for a
-     *        per-attempt stat, such as "1st in yards before contact per carry,
-     *        on 2 carries". A defense's, schedule's or offense's has its dot,
+     *        per-attempt stat, such as "1st in yards per carry, on 2
+     *        carries". A defense's, schedule's or offense's has its dot,
      *        such as "🔴 <b>1st</b> against RBs". A team stat's is its
      *        {@link RankWords#line}
      */
@@ -93,12 +93,10 @@ public class LeagueRankLookup {
      *        running back"; null unless he is in the league's top 10
      * @param top the first {@value #TOP} entries
      * @param bottom the last {@value #BOTTOM} entries, the last one last
-     * @param unmatched how many source entries the player register cannot
-     *        place, so are in no population
      */
     public record Answer(String stat, String position, String population, String rankMeaning,
             String weeks, Entry asked, String askedNote, String askedOverall, List<Entry> top,
-            List<Entry> bottom, int unmatched) {
+            List<Entry> bottom) {
 
         public Answer {
             top = List.copyOf(top);
@@ -109,7 +107,7 @@ public class LeagueRankLookup {
     /**
      * Ranks one stat at one position and finds one entry in it.
      *
-     * @param stat a stat's name, such as "target_share" or "pressure rate"
+     * @param stat a stat's name, such as "target_share" or "blitz rate"
      * @param position QB, RB, WR or TE; ignored for a team stat
      * @param who a player's name or surname, in any case or punctuation, or,
      *        for a defense, schedule or team stat, a team as a person writes
@@ -193,8 +191,7 @@ public class LeagueRankLookup {
                 placements.stream().limit(TOP).map(placement -> entry(ranking, placement))
                         .toList(),
                 placements.stream().skip(Math.max(TOP, placements.size() - BOTTOM))
-                        .map(placement -> entry(ranking, placement)).toList(),
-                ranking.unmatched().size());
+                        .map(placement -> entry(ranking, placement)).toList());
     }
 
     /**

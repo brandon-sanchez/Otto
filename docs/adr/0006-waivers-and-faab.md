@@ -1000,7 +1000,3 @@ rows kept from the old file are never read again.
 
 A paid source was the alternative. It stays a last resort, because the
 free file has every column Otto reads.
-
-Otto still reads three Pro Football Reference files from nflverse:
-advanced defense (pressures), advanced rushing (yards before and after
-contact) and advanced passing. This change does not touch them.

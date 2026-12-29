@@ -34,8 +34,6 @@ public final class NflverseStubs {
             "/repos/nflverse/nflverse-data/releases/tags/schedules";
     public static final String FTN_RELEASE_PATH =
             "/repos/nflverse/nflverse-data/releases/tags/ftn_charting";
-    public static final String ADVSTATS_RELEASE_PATH =
-            "/repos/nflverse/nflverse-data/releases/tags/pfr_advstats";
     public static final String PARTICIPATION_RELEASE_PATH =
             "/repos/nflverse/nflverse-data/releases/tags/pbp_participation";
     public static final String NGS_RELEASE_PATH =
@@ -60,19 +58,7 @@ public final class NflverseStubs {
     public static final String SNAPS_2025_PATH =
             DOWNLOAD + "snap_counts/snap_counts_new_2025.csv";
     public static final String SCHEDULE_PATH = DOWNLOAD + "schedules/games.csv";
-    public static final String ADVSTATS_RUSH_2026_PATH =
-            DOWNLOAD + "pfr_advstats/advstats_week_rush_2026.csv";
-    public static final String ADVSTATS_RUSH_2025_PATH =
-            DOWNLOAD + "pfr_advstats/advstats_week_rush_2025.csv";
     public static final String FTN_2026_PATH = DOWNLOAD + "ftn_charting/ftn_charting_2026.csv";
-    public static final String PFR_DEFENSE_2026_PATH =
-            DOWNLOAD + "pfr_advstats/advstats_week_def_2026.csv";
-    public static final String PFR_DEFENSE_2025_PATH =
-            DOWNLOAD + "pfr_advstats/advstats_week_def_2025.csv";
-    public static final String PFR_PASSING_2026_PATH =
-            DOWNLOAD + "pfr_advstats/advstats_week_pass_2026.csv";
-    public static final String PFR_PASSING_2025_PATH =
-            DOWNLOAD + "pfr_advstats/advstats_week_pass_2025.csv";
     public static final String PARTICIPATION_2025_PATH =
             DOWNLOAD + "pbp_participation/pbp_participation_2025.csv";
     public static final String NGS_PASSING_PATH = DOWNLOAD + "nextgen_stats/ngs_passing.csv.gz";
@@ -95,8 +81,6 @@ public final class NflverseStubs {
     public static void healthy(WireMockServer nflverse) {
         schedule(nflverse);
         ftnCharting(nflverse);
-        pressure(nflverse);
-        rushingAdvancedStats(nflverse);
         participation(nflverse);
         nextGenStats(nflverse);
         usageSources(nflverse);
@@ -121,8 +105,6 @@ public final class NflverseStubs {
     public static void waiverWeek(WireMockServer nflverse) {
         schedule(nflverse);
         ftnCharting(nflverse);
-        pressure(nflverse);
-        rushingAdvancedStats(nflverse);
         participation(nflverse);
         nextGenStats(nflverse);
         usageSources(nflverse);
@@ -367,20 +349,6 @@ public final class NflverseStubs {
     }
 
     /**
-     * PFR's weekly advanced defense and passing files as published on
-     * 2026-10-01: every passer and every defender who pressured anybody
-     * in the schedule fixture's final games, plus one defender per team
-     * and game so a game with no pressure still has a row. The 2025 files
-     * hold the two 2025 games in the schedule fixture.
-     */
-    private static void pressure(WireMockServer nflverse) {
-        stubCsv(nflverse, PFR_DEFENSE_2026_PATH, "nflverse/advstats-week-def-2026.csv");
-        stubCsv(nflverse, PFR_DEFENSE_2025_PATH, "nflverse/advstats-week-def-2025.csv");
-        stubCsv(nflverse, PFR_PASSING_2026_PATH, "nflverse/advstats-week-pass-2026.csv");
-        stubCsv(nflverse, PFR_PASSING_2025_PATH, "nflverse/advstats-week-pass-2025.csv");
-    }
-
-    /**
      * Last season's participation file as published on 2026-02-10, the
      * newest season file nflverse has. Trimmed to the first plays of
      * three 2025 regular-season games, Kansas City's weeks 1 and 3 among
@@ -392,15 +360,11 @@ public final class NflverseStubs {
     }
 
     /**
-     * The play-by-play the pressure rates divide by: the healthy rows plus
-     * one pass play per dropback in every game of the PFR passing file
-     * but Pittsburgh at Cleveland in week 4, which it leaves out.
-     * Each passer's dropbacks match the share PFR published, and Andy
-     * Dalton, never pressured, dropped back 4 times. The player register
-     * joins the ranked quarterbacks' PFR ids to their gsis ids.
+     * A 2026 play-by-play with enough dropbacks to rank quarterbacks, and a
+     * player register that lists them.
      */
-    public static void pressureSeason(WireMockServer nflverse) {
-        stubCsv(nflverse, PBP_2026_PATH, "nflverse/play-by-play-pressure.csv");
+    public static void passingSeason(WireMockServer nflverse) {
+        stubCsv(nflverse, PBP_2026_PATH, "nflverse/play-by-play-passing.csv");
         stubCsv(nflverse, PLAYERS_PATH, "nflverse/players-rankings.csv");
     }
 
@@ -424,19 +388,6 @@ public final class NflverseStubs {
         stubGzippedCsv(nflverse, NGS_PASSING_PATH, "nflverse/ngs-passing.csv");
         stubGzippedCsv(nflverse, NGS_RECEIVING_PATH, "nflverse/ngs-receiving.csv");
         stubGzippedCsv(nflverse, NGS_RUSHING_PATH, "nflverse/ngs-rushing.csv");
-    }
-
-    private static void rushingAdvancedStats(WireMockServer nflverse) {
-        stubJson(nflverse, ADVSTATS_RELEASE_PATH, "nflverse/release-pfr-advstats.json");
-        stubCsv(nflverse, ADVSTATS_RUSH_2026_PATH, "nflverse/advstats-week-rush-2026-weeks.csv");
-        stubCsv(nflverse, ADVSTATS_RUSH_2025_PATH, "nflverse/advstats-week-rush-2026-weeks.csv");
-    }
-
-    /** The rushing file republished with McCaffrey's week 2 yards before contact corrected. */
-    public static void rushingAdvancedStatsCorrected(WireMockServer nflverse) {
-        stubJson(nflverse, ADVSTATS_RELEASE_PATH, "nflverse/release-pfr-advstats-refreshed.json");
-        stubCsv(nflverse, ADVSTATS_RUSH_2026_PATH,
-                "nflverse/advstats-week-rush-2026-weeks-corrected.csv");
     }
 
     private static void usageSources(WireMockServer nflverse) {
@@ -504,8 +455,7 @@ public final class NflverseStubs {
      * games, so Likely's snaps, targets, air yards, red-zone and
      * first-read looks and expected points are all known. Next Gen lists
      * Likely for the season and weeks 4 and 5 only, and never lists Mark
-     * Andrews. Travis Kelce fills out the tight-end rankings. PFR's
-     * rushing file holds Derrick Henry's carries.
+     * Andrews. Travis Kelce fills out the tight-end rankings.
      */
     public static void isaiahLikelysSeason(WireMockServer nflverse) {
         healthy(nflverse);
@@ -518,7 +468,6 @@ public final class NflverseStubs {
         stubCsv(nflverse, PLAYERS_PATH, "nflverse/players-likely.csv");
         stubCsv(nflverse, PLAYER_IDS_PATH, "nflverse/db-playerids-likely.csv");
         stubGzippedCsv(nflverse, NGS_RECEIVING_PATH, "nflverse/ngs-receiving-likely.csv");
-        stubCsv(nflverse, ADVSTATS_RUSH_2026_PATH, "nflverse/advstats-week-rush-likely.csv");
     }
 
     /** The snap release holds only the file built from Pro Football Reference. */

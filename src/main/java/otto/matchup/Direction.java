@@ -12,6 +12,6 @@ public enum Direction {
     /** More is good news for fantasy, such as targets or points allowed. */
     HIGHER_IS_BETTER,
 
-    /** More is bad news for fantasy, such as a defense's pressure rate. */
+    /** More is bad news for fantasy, such as a defense's blitz rate. */
     HIGHER_IS_WORSE
 }

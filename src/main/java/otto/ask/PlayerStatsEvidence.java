@@ -27,12 +27,10 @@ import otto.matchup.RankWords;
 import otto.matchup.Ranking;
 import otto.nflverse.BigPlays;
 import otto.matchup.RouteWords;
-import otto.nflverse.FeedId;
 import otto.nflverse.NextGenColumn;
 import otto.nflverse.NextGenStats;
 import otto.nflverse.Passing;
 import otto.nflverse.PlayerUsage;
-import otto.nflverse.RushingAdvancedStats;
 import otto.nflverse.Situations;
 import otto.nflverse.UsageTotals;
 
@@ -40,7 +38,7 @@ import otto.nflverse.UsageTotals;
  * Writes one player's stats over a span as the evidence bundle the model
  * explains them from: his usage, his work by formation, expected points,
  * estimated routes and per-route rates, his part in his team's estimated
- * personnel groupings, the Next Gen and PFR figures his position has, and his
+ * personnel groupings, the Next Gen figures his position has, and his
  * season rank at his position on each ranked stat. A stat no stored source
  * holds is written as "unknown" with the reason, never as zero.
  */
@@ -66,12 +64,12 @@ final class PlayerStatsEvidence {
             + "from FTN charting; for quarterbacks, EPA per dropback and completion percentage "
             + "over expected; expected fantasy points from ffopportunity; Otto's own "
             + "estimates of routes, targets per route and yards per route, and of how often his "
-            + "team uses each personnel grouping; Next Gen Stats tracking figures; and, for "
-            + "running backs, PFR's yards before and after contact and broken tackles";
+            + "team uses each personnel grouping; and Next Gen Stats tracking figures";
 
     private static final String NOT_IN_FREE_DATA = "exact route participation, routes run "
-            + "and yards per route run, and who was on the field for each play, which no free "
-            + "source Otto reads publishes this season";
+            + "and yards per route run, who was on the field for each play, a quarterback's "
+            + "pressure rate, yards before and after contact, and broken tackles, none of which "
+            + "Otto has for this season";
 
     private PlayerStatsEvidence() {
     }
@@ -140,9 +138,6 @@ final class PlayerStatsEvidence {
         items.addAll(nextGen(subject, sources, season, now));
         if (subject.position() == Position.QB) {
             items.add(passing(subject, totals, now));
-        }
-        if (subject.position() == Position.RB) {
-            items.add(contact(subject, sources, now));
         }
         items.addAll(ranks(subject, sources, now));
         items.add(item("sources", subject, "what Otto can and cannot see", now, Map.of(
@@ -478,34 +473,6 @@ final class PlayerStatsEvidence {
                 + "and leaves out throwaways");
         return item("passing", subject, "how efficient he is when he drops back, from "
                 + "nflverse's play-by-play", now, facts);
-    }
-
-    private static EvidenceItem contact(Subject subject, MatchupSources sources, Instant now) {
-        List<Integer> weeks = subject.window().weeks();
-        List<RushingAdvancedStats.RushLine> lines = sources.rushingContact().runner(subject.id())
-                .stream()
-                .filter(line -> weeks.contains(line.week()))
-                .toList();
-        int carries = lines.stream().mapToInt(RushingAdvancedStats.RushLine::carries).sum();
-        Map<String, String> facts = new LinkedHashMap<>();
-        if (carries == 0) {
-            facts.put("yardsBeforeContactPerCarry", UNKNOWN + "PFR lists no carry for him in "
-                    + subject.window().label());
-        } else {
-            facts.put("yardsBeforeContactPerCarry", decimal((double) lines.stream()
-                    .mapToInt(RushingAdvancedStats.RushLine::yardsBeforeContact).sum()
-                    / carries, 1));
-            facts.put("yardsAfterContactPerCarry", decimal((double) lines.stream()
-                    .mapToInt(RushingAdvancedStats.RushLine::yardsAfterContact).sum()
-                    / carries, 1));
-            facts.put("brokenTackles", String.valueOf(lines.stream()
-                    .mapToInt(RushingAdvancedStats.RushLine::brokenTackles).sum()));
-            facts.put("sample", RankWords.count(carries, "carries"));
-        }
-        return new EvidenceItem(PREFIX + "contact-" + subject.id(),
-                PlayerStat.YARDS_BEFORE_CONTACT_PER_CARRY.source(),
-                sources.store().newestPublished(List.of(FeedId.RUSHING_ADVANCED_STATS)), now,
-                "what he makes before and after first contact, from PFR", facts);
     }
 
     /**

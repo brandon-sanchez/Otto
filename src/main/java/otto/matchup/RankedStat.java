@@ -36,7 +36,7 @@ public sealed interface RankedStat permits PlayerStat, DefenseStat, ScheduleStat
      * player or offense stat, the toughest defense, the hardest remaining
      * schedule, and an offense's best on a team stat. The toughest defense has
      * the highest value when more is bad news for the offense facing it, such
-     * as pressure rate, and the lowest when more is good news, such as fantasy
+     * as blitz rate, and the lowest when more is good news, such as fantasy
      * points allowed.
      */
     boolean highestRanksFirst();

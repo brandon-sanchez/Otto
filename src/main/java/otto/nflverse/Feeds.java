@@ -19,9 +19,6 @@ final class Feeds {
     static final WeeklyRostersFeed WEEKLY_ROSTERS = new WeeklyRostersFeed();
     static final DepthChartsFeed DEPTH_CHARTS = new DepthChartsFeed();
     static final FtnChartingFeed FTN_CHARTING = new FtnChartingFeed();
-    static final PfrDefenseFeed PFR_DEFENSE = new PfrDefenseFeed();
-    static final PfrPassingFeed PFR_PASSING = new PfrPassingFeed();
-    static final RushingAdvancedStatsFeed RUSHING_ADVANCED_STATS = new RushingAdvancedStatsFeed();
     static final PbpParticipationFeed PBP_PARTICIPATION = new PbpParticipationFeed();
     static final NextGenStatsFeed NGS_PASSING = new NextGenStatsFeed(NextGenStats.Kind.PASSING);
     static final NextGenStatsFeed NGS_RECEIVING = new NextGenStatsFeed(NextGenStats.Kind.RECEIVING);
@@ -37,8 +34,7 @@ final class Feeds {
 
     static final List<FeedSpec<?, ?>> ALL = List.of(
             SCHEDULE, WEEKLY_STATS, DEPTH_CHARTS, WEEKLY_ROSTERS, SNAP_COUNTS, FTN_CHARTING,
-            PFR_DEFENSE, PFR_PASSING, RUSHING_ADVANCED_STATS, PBP_PARTICIPATION,
-            NGS_PASSING, NGS_RECEIVING, NGS_RUSHING, PLAY_BY_PLAY, EXPECTED_POINTS,
+            PBP_PARTICIPATION, NGS_PASSING, NGS_RECEIVING, NGS_RUSHING, PLAY_BY_PLAY, EXPECTED_POINTS,
             EXPECTED_POINTS_LAST_SEASON, PLAYERS);
 
     private Feeds() {

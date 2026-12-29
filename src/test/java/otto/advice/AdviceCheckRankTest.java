@@ -22,12 +22,12 @@ class AdviceCheckRankTest {
     private static EvidenceBundle bundle(int rank, int fromBottom) {
         Map<String, String> facts = new LinkedHashMap<>();
         facts.put("subject", "MIN defense");
-        facts.put("stat", "pressure rate");
+        facts.put("stat", "blitz rate");
         facts.put(Ordinal.RANK_FACT, Ordinal.of(rank));
         facts.put(Ordinal.FROM_BOTTOM_FACT, Ordinal.fromBottom(fromBottom));
         facts.put("population", "of 32 defenses");
         facts.put("rankMeaning", "1st is the toughest matchup for quarterbacks");
-        EvidenceItem item = new EvidenceItem(ITEM, "nflverse:pfr_advstats", Optional.empty(), NOW,
+        EvidenceItem item = new EvidenceItem(ITEM, "nflverse:ftn_charting+pbp", Optional.empty(), NOW,
                 "how his opponent's defense ranks against quarterbacks", facts);
         EvidenceItem draft = new EvidenceItem("profile-4881", "nflverse:players",
                 Optional.empty(), NOW, "his profile",
@@ -47,7 +47,7 @@ class AdviceCheckRankTest {
     @Test
     void aRankOnlyTheRankMeaningMentionsIsRejected() {
         List<String> failures = failures(bundle(3, 30),
-                "Patrick Mahomes faces MIN, 1st in pressure rate.");
+                "Patrick Mahomes faces MIN, 1st in blitz rate.");
 
         assertThat(failures)
                 .anySatisfy(failure -> assertThat(failure).contains("The rank 1st"))
@@ -57,7 +57,7 @@ class AdviceCheckRankTest {
     @Test
     void theRankFromTheBottomDoesNotSupportTheSameNumberCountedFromTheTop() {
         List<String> failures = failures(bundle(28, 5),
-                "Patrick Mahomes faces MIN, 5th in pressure rate.");
+                "Patrick Mahomes faces MIN, 5th in blitz rate.");
 
         assertThat(failures).anySatisfy(failure -> assertThat(failure).contains("The rank 5th"));
     }
@@ -65,7 +65,7 @@ class AdviceCheckRankTest {
     @Test
     void theRankFromTheBottomIsAcceptedWrittenAsOnePhrase() {
         List<String> failures = failures(bundle(28, 5),
-                "Patrick Mahomes faces MIN, 28th of 32 in pressure rate, 5th from the bottom.");
+                "Patrick Mahomes faces MIN, 28th of 32 in blitz rate, 5th from the bottom.");
 
         assertThat(failures).isEmpty();
     }
@@ -75,11 +75,11 @@ class AdviceCheckRankTest {
         EvidenceBundle bundle = bundle(3, 30);
 
         assertThat(check.checkAnswer(bundle, new AdviceAnswer(
-                "Patrick Mahomes, a 1st-round pick, faces MIN, 3rd in pressure rate.",
+                "Patrick Mahomes, a 1st-round pick, faces MIN, 3rd in blitz rate.",
                 Optional.empty(), List.of("4881"), List.of(), List.of(), Optional.empty(),
                 List.of()))).isEmpty();
         assertThat(check.checkAnswer(bundle, new AdviceAnswer(
-                "Patrick Mahomes faces MIN, 12th in pressure rate.",
+                "Patrick Mahomes faces MIN, 12th in blitz rate.",
                 Optional.empty(), List.of("4881"), List.of(), List.of(), Optional.empty(),
                 List.of())))
                 .anySatisfy(failure -> assertThat(failure.message()).contains("The rank 12th"));
@@ -90,11 +90,11 @@ class AdviceCheckRankTest {
         EvidenceBundle bundle = bundle(3, 30);
 
         assertThat(check.checkAnswer(bundle, new AdviceAnswer(
-                "Patrick Mahomes, the 10th overall pick, faces MIN, 3rd in pressure rate.",
+                "Patrick Mahomes, the 10th overall pick, faces MIN, 3rd in blitz rate.",
                 Optional.empty(), List.of("4881"), List.of(), List.of(), Optional.empty(),
                 List.of()))).isEmpty();
         assertThat(check.checkAnswer(bundle, new AdviceAnswer(
-                "Patrick Mahomes, the 3rd overall pick, faces MIN, 3rd in pressure rate.",
+                "Patrick Mahomes, the 3rd overall pick, faces MIN, 3rd in blitz rate.",
                 Optional.empty(), List.of("4881"), List.of(), List.of(), Optional.empty(),
                 List.of()))).isNotEmpty();
     }
@@ -108,31 +108,31 @@ class AdviceCheckRankTest {
     @Test
     void theOverallPickIsAcceptedAsAPlainPickNumber() {
         assertThat(messageFailures(
-                "Patrick Mahomes, pick 10 in 2017, faces MIN, 3rd in pressure rate."))
+                "Patrick Mahomes, pick 10 in 2017, faces MIN, 3rd in blitz rate."))
                 .isEmpty();
         assertThat(messageFailures(
-                "Patrick Mahomes, taken 10th overall, faces MIN, 3rd in pressure rate."))
+                "Patrick Mahomes, taken 10th overall, faces MIN, 3rd in blitz rate."))
                 .isEmpty();
         assertThat(messageFailures(
-                "Patrick Mahomes, the 10th pick, faces MIN, 3rd in pressure rate."))
+                "Patrick Mahomes, the 10th pick, faces MIN, 3rd in blitz rate."))
                 .isEmpty();
     }
 
     @Test
     void aWrongPlainPickNumberIsRejected() {
         assertThat(messageFailures(
-                "Patrick Mahomes, pick 12 in 2017, faces MIN, 3rd in pressure rate."))
+                "Patrick Mahomes, pick 12 in 2017, faces MIN, 3rd in blitz rate."))
                 .anySatisfy(failure -> assertThat(failure).contains("number 12"));
     }
 
     private static EvidenceItem defenseRank(String playerId, int rank, int fromBottom) {
         Map<String, String> facts = new LinkedHashMap<>();
         facts.put("subject", "opponent defense");
-        facts.put("stat", "pressure rate");
+        facts.put("stat", "blitz rate");
         facts.put(Ordinal.RANK_FACT, Ordinal.of(rank));
         facts.put(Ordinal.FROM_BOTTOM_FACT, Ordinal.fromBottom(fromBottom));
         return new EvidenceItem("matchup-defense-pressure-rate-" + playerId,
-                "nflverse:pfr_advstats", Optional.empty(), NOW,
+                "nflverse:ftn_charting+pbp", Optional.empty(), NOW,
                 "how his opponent's defense ranks against quarterbacks", facts);
     }
 
@@ -221,14 +221,14 @@ class AdviceCheckRankTest {
     @Test
     void formattingAndColouredDotsNeverFailACheck() {
         List<String> failures = failures(bundle(3, 30),
-                "🔴 **Patrick Mahomes** faces MIN, <b>3rd</b> of 32 in pressure rate (tough).");
+                "🔴 **Patrick Mahomes** faces MIN, <b>3rd</b> of 32 in blitz rate (tough).");
 
         assertThat(failures).isEmpty();
     }
 
     @Test
     void theLengthLimitCountsOnlyTheVisibleText() {
-        String text = "<b>Patrick Mahomes</b> faces MIN, <b>3rd</b> in pressure rate."
+        String text = "<b>Patrick Mahomes</b> faces MIN, <b>3rd</b> in blitz rate."
                 + " <b>He</b> is fine.".repeat(70);
 
         assertThat(text.length()).isGreaterThan(1000);

@@ -31,7 +31,7 @@ class StatRanksFromWeekOneScenarioTest extends WireSeamTest {
     private void weekOneStored() {
         SleeperStubs.healthyInSeason(sleeper);
         NflverseStubs.healthy(nflverse);
-        NflverseStubs.pressureSeason(nflverse);
+        NflverseStubs.passingSeason(nflverse);
         OutboundStubs.telegramOk(telegram);
         NflverseStubs.stubCsv(nflverse, NflverseStubs.STATS_2026_PATH,
                 "nflverse/stats-player-week-week-one.csv");
@@ -51,19 +51,6 @@ class StatRanksFromWeekOneScenarioTest extends WireSeamTest {
         assertThat(share.asked().quoted()).isEqualTo("1st in target share");
         assertThat(share.population()).isEqualTo("of 4 wide receivers");
         assertThat(share.weeks()).isEqualTo("week 1 of 2026");
-    }
-
-    @Test
-    void aPerAttemptStatIsQuotedWithItsSmallSample() {
-        weekOneStored();
-
-        LeagueRankLookup.Answer contact = tools.getLeagueRank("yards_before_contact_per_carry",
-                "RB", "Isaac Guerendo").facts();
-
-        assertThat(contact.askedNote()).isNull();
-        assertThat(contact.asked().quoted())
-                .startsWith(contact.asked().rank() + " in yards before contact per carry")
-                .endsWith(", on 6 carries");
     }
 
     @Test

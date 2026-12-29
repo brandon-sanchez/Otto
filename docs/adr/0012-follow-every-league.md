@@ -81,7 +81,7 @@ Each chat tool declares whether its answer depends on the league with a `@League
 |---|---|
 | `get_player_news`, `get_team_usage`, `get_stat_leaders`, `manage_watchlist` | every lineup, waiver, trade, market-value, team, standings, habits, keeper and settings tool, and `get_player_ceiling` |
 | `get_player_stats`, unless the call is made for fantasy points | `get_player_stats` when the call asks for fantasy points |
-| `get_league_rank` on a real-world stat, such as target share or pressure rate | `get_league_rank` on fantasy points a defense allows, or on the remaining schedule built from them |
+| `get_league_rank` on a real-world stat, such as target share or blitz rate | `get_league_rank` on fantasy points a defense allows, or on the remaining schedule built from them |
 
 Two tools turn on their arguments. `get_player_stats` has a `fantasyPoints` argument the model sets when he asks what a player scored, and such a call waits for a league, because each league scores its own way. The answer then gives the points in that league's scoring. `get_league_rank` waits for a league when its stat is counted in fantasy points.
 

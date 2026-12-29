@@ -22,10 +22,9 @@ and the stats, snap and FTN feeds keep more of each row. The section
 Amended (2026-12-22, issue #343): one component, `PlayerAnalytics`,
 gathers every fact about a player for a week, so recommendations stop
 reasoning over different slices of the data. Each kind of fact comes from
-a provider, and a gap is stated with its reason. Figures from Pro Football
-Reference stay out of it, because its terms restrict prompting a model
-with them. A comparison's call is written by code, and the model writes only
-the reason, held by the Advice Check.
+a provider, and a gap is stated with its reason. A comparison's call is
+written by code, and the model writes only the reason, held by the
+Advice Check.
 
 The spec pins the nflverse sources, their refresh cadence, the
 defense-versus-position table and the two player tools. It leaves the
@@ -48,7 +47,7 @@ than 32.
 Every matchup rank Otto states follows the same football-analyst
 convention. Among defenses, on any stat, 1st is the toughest matchup
 and the last the easiest: 1st in points allowed allows the fewest, 1st
-in pressure rate pressures the most. For a remaining schedule, 1st is
+in blitz rate blitzes the most. For a remaining schedule, 1st is
 the hardest. A player's own stat, such as target share, ranks the most
 first. Each ranked fact also carries a colour from the fantasy player's
 side: red for a hard matchup or a stat that hurts him, green for an
@@ -282,9 +281,17 @@ of 0.86 for defenses and 0.79 for offenses), but it counts no hurries,
 so it averages 15% of dropbacks against 23%. Otto therefore never calls
 it a pressure rate.
 
-Two figures still need Pro Football Reference: its own pressure rate and
-yards before contact. They stay out of the analytics bundle, like every
-other figure from that site.
+Otto reads no Pro Football Reference stats at all (#392). That site's
+[data-use terms](https://www.sports-reference.com/data_use.html) rule out
+using its content to prompt AI models, and any stat Otto stores can end up
+in a prompt. Its pressure rate gives way to "hit or sacked", and yards
+before contact to adjusted line yards. Yards after contact and broken
+tackles have no free stand-in, so Otto says it doesn't have them. Otto
+keeps the site's player ids, which only match one source's players to
+another's.
+
+nflverse's `pfr_advstats`, `draft_picks` and `combine` releases all come
+from that site. `FeedRegistryTest` fails if a feed reads one of them.
 
 ## Free usage evidence, and what unknown means
 

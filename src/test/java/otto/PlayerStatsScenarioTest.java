@@ -24,6 +24,7 @@ import otto.webhook.WebhookResult;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.notContaining;
+import static com.github.tomakehurst.wiremock.client.WireMock.matching;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
@@ -216,7 +217,7 @@ class PlayerStatsScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void aRunningBacksLastGamesCarryHisPfrContactFiguresAndRanks() {
+    void aRunningBacksLastGamesCarryHisWorkAndRanksButNoContactFigures() {
         OutboundStubs.llmCallsToolThenPhrases(llm, TOOL,
                 "{\"player\":\"Derrick Henry\",\"lastGames\":2}", NARRATION);
         OutboundStubs.llmAdvises(llm, """
@@ -226,9 +227,11 @@ class PlayerStatsScenarioTest extends WireSeamTest {
         ask("how has Derrick Henry been running lately?");
 
         theEvidenceHolds("weeks 4 to 5 of 2026, BAL's last 2 games", "40 of BAL's 56",
-                fact("yardsBeforeContactPerCarry", "2.0"), fact("brokenTackles", "5"),
-                "40 carries", "yards before contact per carry, season to date",
-                "carry share, season to date", "did not list Derrick Henry for week 4");
+                "carry share, season to date", "did not list Derrick Henry for week 4",
+                "yards before and after contact, and broken tackles, none of which");
+        llm.verify(0, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                .withRequestBody(matching("(?s).*(?:yardsBeforeContact|yardsAfterContact"
+                        + "|brokenTackles|yards_before_contact|pfr_advstats).*")));
     }
 
     @Test

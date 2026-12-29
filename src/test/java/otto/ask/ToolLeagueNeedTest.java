@@ -99,7 +99,7 @@ class ToolLeagueNeedTest {
     @CsvSource({
             "target_share, false",
             "air_yards, false",
-            "pressure_rate, false",
+            "blitz_rate, false",
             "rushing_yards_allowed, false",
             "points_allowed, true",
             "points allowed, true",

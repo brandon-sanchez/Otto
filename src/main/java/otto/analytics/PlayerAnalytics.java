@@ -2,7 +2,6 @@ package otto.analytics;
 
 import java.time.Instant;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -20,24 +19,14 @@ import otto.matchup.MatchupFacts;
 import otto.matchup.MatchupSources;
 import otto.matchup.MatchupSourcesFactory;
 import otto.matchup.Position;
-import otto.matchup.RankedStat;
-import otto.nflverse.FeedId;
-import otto.nflverse.NflverseStore;
 import otto.nflverse.PlayerUsage;
 
 /**
  * Everything Otto holds about a player for one week's recommendation,
  * each fact computed by code or unknown with its reason.
- *
- * <p>Figures from Pro Football Reference are left out, because its
- * <a href="https://www.sports-reference.com/data_use.html">data-use
- * terms</a> restrict prompting a model with them.
  */
 @Component
 public class PlayerAnalytics {
-
-    private static final List<FeedId> PRO_FOOTBALL_REFERENCE = List.of(FeedId.PFR_DEFENSE,
-            FeedId.PFR_PASSING, FeedId.RUSHING_ADVANCED_STATS);
 
     private static final Logger log = LoggerFactory.getLogger(PlayerAnalytics.class);
 
@@ -97,7 +86,6 @@ public class PlayerAnalytics {
                             matchup, opened, now))
                     .map(subject -> providers.stream()
                             .flatMap(provider -> provider.about(subject).stream())
-                            .filter(PlayerAnalytics::mayReachAModel)
                             .toList())
                     .orElseGet(() -> Stream.concat(
                             nothingKept(position == null ? "Otto doesn't know his position"
@@ -136,9 +124,7 @@ public class PlayerAnalytics {
         public List<EvidenceItem> briefEvidenceAbout(String playerId, String name,
                 String position, String team) {
             return orUnreadable(playerId, name,
-                    () -> matchup.briefAbout(playerId, name, position, team).stream()
-                            .filter(PlayerAnalytics::mayReachAModel)
-                            .toList());
+                    () -> matchup.briefAbout(playerId, name, position, team));
         }
 
         private List<EvidenceItem> orUnreadable(String playerId, String name,
@@ -171,20 +157,6 @@ public class PlayerAnalytics {
                     : new Subject.Season.Played(usage.get().season(),
                             usage.get().priorSeasonFinal(), games);
         }
-    }
-
-    static boolean fromProFootballReference(RankedStat stat) {
-        return !Collections.disjoint(stat.feeds(), PRO_FOOTBALL_REFERENCE);
-    }
-
-    private static boolean mayReachAModel(PlayerFact fact) {
-        return !(fact instanceof PlayerFact.Known known) || mayReachAModel(known.item());
-    }
-
-    private static boolean mayReachAModel(EvidenceItem item) {
-        return PRO_FOOTBALL_REFERENCE.stream()
-                .map(feed -> NflverseStore.source(List.of(feed)).substring("nflverse:".length()))
-                .noneMatch(item.source()::contains);
     }
 
     private static Stream<PlayerFact> nothingKept(String reason) {

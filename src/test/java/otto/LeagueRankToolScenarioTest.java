@@ -1,6 +1,8 @@
 package otto;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import otto.advice.ToolAnswer;
@@ -37,7 +39,7 @@ class LeagueRankToolScenarioTest extends WireSeamTest {
     private void feedsReady() {
         SleeperStubs.healthyInSeason(sleeper);
         NflverseStubs.healthy(nflverse);
-        NflverseStubs.pressureSeason(nflverse);
+        NflverseStubs.passingSeason(nflverse);
         OutboundStubs.telegramOk(telegram);
         feeds.updateIfDue();
         defenseBuilder.build();
@@ -67,44 +69,17 @@ class LeagueRankToolScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void aPassRushRanksTheMostPressureFirst() {
-        feedsReady();
-
-        LeagueRankLookup.Answer facts = tools.getLeagueRank("pressure rate", "QB", null).facts();
-
-        assertThat(facts.top()).first().satisfies(top -> {
-            assertThat(top.name()).isEqualTo("MIN");
-            assertThat(top.matchup()).isEqualTo("a tough matchup for quarterbacks");
-            assertThat(top.quoted()).isEqualTo("🔴 <b>1st</b> against QBs");
-        });
-        assertThat(facts.asked()).isNull();
-    }
-
-    @Test
-    void aPlayerIsFoundByNameAndRankedOnHowEverFewDropbacks() {
-        feedsReady();
-
-        LeagueRankLookup.Answer love = tools.getLeagueRank("pressured_rate", "QB", "jordan love")
-                .facts();
-        LeagueRankLookup.Answer rush = tools.getLeagueRank("pressured_rate", "QB", "Cooper Rush")
-                .facts();
-
-        assertThat(love.asked().rank()).isEqualTo("1st");
-        assertThat(love.asked().matchup()).isEqualTo("bad news for his fantasy output");
-        assertThat(rush.asked().rank()).isEqualTo("4th");
-        assertThat(rush.asked().quoted()).isEqualTo("4th in pressured rate, on 46 dropbacks");
-    }
-
-    @Test
     void aPlayerIsFoundByHisSurnameOrHisNameWrittenLoosely() {
         feedsReady();
 
-        assertThat(tools.getLeagueRank("pressured_rate", "QB", "Love").facts().asked().rank())
+        assertThat(tools.getLeagueRank("epa_per_dropback", "QB", "jordan love").facts().asked()
+                .quoted()).isEqualTo("1st in EPA per dropback, on 132 dropbacks");
+        assertThat(tools.getLeagueRank("epa_per_dropback", "QB", "Love").facts().asked().rank())
                 .isEqualTo("1st");
-        assertThat(tools.getLeagueRank("pressured_rate", "QB", "JORDAN  LOVE.").facts().asked())
+        assertThat(tools.getLeagueRank("epa_per_dropback", "QB", "JORDAN  LOVE.").facts().asked())
                 .isNotNull();
-        assertThat(tools.getLeagueRank("pressured_rate", "QB", "rush").facts().asked().name())
-                .isEqualTo("Cooper Rush");
+        assertThat(tools.getLeagueRank("epa_per_dropback", "QB", "allen").facts().asked().name())
+                .isEqualTo("Josh Allen");
     }
 
     @Test
@@ -131,6 +106,18 @@ class LeagueRankToolScenarioTest extends WireSeamTest {
                 .contains("vibes").contains("target_share");
         assertThat(tools.getLeagueRank("blitz_rate", "TE", null).unavailable())
                 .contains("QB");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"pressure_rate, QB", "pressured_rate, QB", "yards_before_contact_allowed, RB",
+            "yards_before_contact_per_carry, RB", "broken_tackles, RB"})
+    void aStatOnlyProFootballReferenceMeasuresIsSaidToBeOneOttoDoesNotRank(String stat,
+            String position) {
+        feedsReady();
+
+        assertThat(tools.getLeagueRank(stat, position, null).unavailable())
+                .startsWith("I do not rank \"" + stat + "\". I rank ")
+                .contains("hit_or_sack_rate").contains("line_yards_allowed");
     }
 
     @Test
