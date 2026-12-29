@@ -14,8 +14,10 @@ import otto.advice.AdviceAnswer;
 import otto.advice.AdviceCheck;
 import otto.advice.AdviceForm;
 import otto.advice.AdvicePrompt;
+import otto.advice.AdviceRule;
 import otto.advice.AnswerDelivery;
 import otto.advice.BundlePlayer;
+import otto.advice.CheckFailure;
 import otto.advice.CheckedAdvice;
 import otto.advice.EvidenceBundle;
 import otto.advice.FriendVoice;
@@ -256,9 +258,9 @@ public class TradeIdeas {
             if (answer.isEmpty()) {
                 return verdict;
             }
-            List<String> failures = new ArrayList<>(verdict.failures());
-            failures.addAll(misplaced(bundle, found,
-                    TelegramHtml.words(answer.get().message())));
+            List<CheckFailure> failures = new ArrayList<>(verdict.failures());
+            failures.addAll(AdviceRule.OFFERS.broken(misplaced(bundle, found,
+                    TelegramHtml.words(answer.get().message()))));
             return AdviceCheck.Verdict.checked(answer.get(), failures);
         });
     }

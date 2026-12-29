@@ -20,6 +20,8 @@ import otto.advice.AdviceAnswer;
 import otto.advice.AdviceCheck;
 import otto.advice.AdviceForm;
 import otto.advice.AdvicePrompt;
+import otto.advice.AdviceRule;
+import otto.advice.CheckFailure;
 import otto.advice.Citations;
 import otto.advice.EvidenceBundle;
 import otto.advice.FriendVoice;
@@ -197,7 +199,7 @@ final class BoardForm implements AdviceForm<BoardAnswer> {
         }
         Read read = read(bundle, parsed.get());
         BoardAnswer answer = read.answer();
-        List<String> failures = new ArrayList<>(checkShape(answer));
+        List<CheckFailure> failures = new ArrayList<>(checkShape(answer));
         failures.addAll(bids.check(answer));
         List<String> named = answer.entries().stream().map(BoardAnswer.Entry::playerId).toList();
         if (candidates.keySet().containsAll(named)) {
@@ -206,10 +208,12 @@ final class BoardForm implements AdviceForm<BoardAnswer> {
                     named, answer.claims(), List.of(), Optional.empty(), List.of()),
                     read.cited()));
             if (SCORE.matcher(text).find()) {
-                failures.add("Never write a score; give the reasons instead.");
+                failures.add(AdviceRule.VOICE.broken(
+                        "Never write a score; give the reasons instead."));
             }
             if (CONS.matcher(text).find()) {
-                failures.add("Never write a \"Cons:\" list; say what could change the call.");
+                failures.add(AdviceRule.VOICE.broken(
+                        "Never write a \"Cons:\" list; say what could change the call."));
             }
         }
         return AdviceCheck.Verdict.checked(answer, failures);
@@ -242,43 +246,48 @@ final class BoardForm implements AdviceForm<BoardAnswer> {
         return new Read(read, cited);
     }
 
-    private List<String> checkShape(BoardAnswer answer) {
-        List<String> failures = new ArrayList<>();
+    private List<CheckFailure> checkShape(BoardAnswer answer) {
+        List<CheckFailure> failures = new ArrayList<>();
         if (answer.hold() && !answer.picks().isEmpty()) {
-            failures.add("A holding board recommends no claim: move the picks to \"optional\" "
-                    + "or set \"hold\" to false.");
+            failures.add(AdviceRule.LAYOUT.broken(
+                    "A holding board recommends no claim: move the picks to \"optional\" "
+                            + "or set \"hold\" to false."));
         }
         if (!answer.hold() && answer.picks().isEmpty()) {
-            failures.add("A board that does not hold must recommend at least one pick.");
+            failures.add(AdviceRule.LAYOUT.broken(
+                    "A board that does not hold must recommend at least one pick."));
         }
         if (answer.opening().length() > WaiverEvidence.PART_MAX_LENGTH) {
-            failures.add("The opening is %d characters; the limit is %d."
-                    .formatted(answer.opening().length(), WaiverEvidence.PART_MAX_LENGTH));
+            failures.add(AdviceRule.LENGTH.broken("The opening is %d characters; the limit is %d."
+                    .formatted(answer.opening().length(), WaiverEvidence.PART_MAX_LENGTH)));
         }
         Set<String> seen = new HashSet<>();
         for (BoardAnswer.Entry entry : concat(answer.picks(), answer.optional())) {
             if (!candidates.containsKey(entry.playerId())) {
-                failures.add("Player id %s is not a free agent on this board; recommend only "
-                        .formatted(entry.playerId()) + "the candidates.");
+                failures.add(AdviceRule.PLAYERS.broken(
+                        "Player id %s is not a free agent on this board; recommend only "
+                                .formatted(entry.playerId()) + "the candidates."));
             } else if (!seen.add(entry.playerId())) {
-                failures.add("%s appears on the board more than once."
-                        .formatted(candidates.get(entry.playerId()).fullName()));
+                failures.add(AdviceRule.LAYOUT.broken("%s appears on the board more than once."
+                        .formatted(candidates.get(entry.playerId()).fullName())));
             }
-            failures.addAll(checkFocus(entry));
+            failures.addAll(AdviceRule.FOCUS.broken(checkFocus(entry)));
             if (entry.reasoning().isBlank()) {
-                failures.add("Every entry needs its reasoning.");
+                failures.add(AdviceRule.LAYOUT.broken("Every entry needs its reasoning."));
             } else if (entry.reasoning().length() > WaiverEvidence.PART_MAX_LENGTH) {
-                failures.add("The reasoning for player id %s is %d characters; the limit is %d."
-                        .formatted(entry.playerId(), entry.reasoning().length(),
-                                WaiverEvidence.PART_MAX_LENGTH));
+                failures.add(AdviceRule.LENGTH.broken(
+                        "The reasoning for player id %s is %d characters; the limit is %d."
+                                .formatted(entry.playerId(), entry.reasoning().length(),
+                                        WaiverEvidence.PART_MAX_LENGTH)));
             }
         }
         candidates.values().stream()
                 .filter(player -> !seen.contains(player.playerId()))
                 .filter(player -> answer.opening().contains(player.fullName()))
-                .forEach(player -> failures.add(("The opening names %s, a free agent the "
-                        + "board never lists: list him under \"picks\" or leave him out of "
-                        + "the opening.").formatted(player.fullName())));
+                .forEach(player -> failures.add(AdviceRule.PLAYERS.broken(
+                        ("The opening names %s, a free agent the "
+                                + "board never lists: list him under \"picks\" or leave him out of "
+                                + "the opening.").formatted(player.fullName()))));
         return failures;
     }
 

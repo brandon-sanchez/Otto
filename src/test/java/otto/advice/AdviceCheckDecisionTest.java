@@ -68,7 +68,7 @@ class AdviceCheckDecisionTest {
     private List<String> failures(String message, String plan, String move) {
         return check.check(WATSON_QUESTIONABLE, """
                 {"message": "%s", "move": %s, "players": [], "claims": [], "comparisons": [],
-                 "plan": "%s", "conditions": []}""".formatted(message, move, plan)).failures();
+                 "plan": "%s", "conditions": []}""".formatted(message, move, plan)).messages();
     }
 
     @Test
@@ -88,5 +88,18 @@ class AdviceCheckDecisionTest {
         assertThat(failures("<b>hold-add</b> Keep Christian Watson and add Rashid Shaheed.",
                 "hold-add", "null")).anySatisfy(failure -> assertThat(failure)
                         .contains("\"hold-add\"", "plain words"));
+    }
+
+    @Test
+    void eachFailureNamesTheRuleItBreaks() {
+        assertThat(check.check(WATSON_QUESTIONABLE, """
+                {"message": "Christian Watson is a lock for 91 points.", "move": null,
+                 "players": ["1"], "claims": [], "comparisons": [], "plan": "drop",
+                 "conditions": []}""").failures())
+                .extracting(failure -> failure.rule().code())
+                .containsExactlyInAnyOrder("numbers", "plan", "voice");
+        assertThat(check.check(WATSON_QUESTIONABLE, "Keep Christian Watson.").failures())
+                .extracting(CheckFailure::rule)
+                .containsExactly(AdviceRule.READABLE);
     }
 }

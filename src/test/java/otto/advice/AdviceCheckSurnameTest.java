@@ -23,6 +23,7 @@ class AdviceCheckSurnameTest {
         AdviceAnswer answer = new AdviceAnswer(message, Optional.empty(), List.of(), List.of(),
                 List.of(), Optional.empty(), List.of());
         return check.checkAnswer(bundle, answer).stream()
+                .map(CheckFailure::message)
                 .filter(failure -> failure.contains("by full name before using his surname"))
                 .toList();
     }
