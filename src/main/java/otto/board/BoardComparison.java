@@ -383,6 +383,8 @@ public class BoardComparison {
                             "the evidence-based board was withheld: " + withheld.reason();
                     case Outcome.WithheldWithNotice withheld ->
                             "the evidence-based board was withheld: " + withheld.reason();
+                    case Outcome.FailedChecks failed ->
+                            "the evidence-based board was withheld: " + failed.reason();
                     default -> "the evidence-based board's checked answer could not be read back";
                 })
                 .orElse("the evidence-based board recorded nothing for this round");
