@@ -263,6 +263,29 @@ fantasy player. What a defense does is ranked, 1st being the toughest.
 "Last 4 weeks" means the last four weeks the play-by-play holds, the
 same four for every team.
 
+## Line play is measured from plays, not from Pro Football Reference
+
+Each team's offensive line and defensive front get a sack rate, a
+quarterback hit rate, how often the quarterback was hit or sacked, the
+share of runs stuffed at or behind the line, and adjusted line yards.
+Adjusted line yards count a lost yard 1.2 times, the first 4 yards in
+full, the next 6 half and the rest nothing, split into left, middle and
+right. They are not adjusted for the opponent.
+
+The offense's sack rate leaves out sacks FTN blames on the quarterback,
+because they say nothing about his line. A defense keeps every sack it
+made. A dropback includes scrambles.
+
+"Hit or sacked" stands in for pressure. On the 2025 season it ranks
+teams much as Pro Football Reference's pressure rate does (a correlation
+of 0.86 for defenses and 0.79 for offenses), but it counts no hurries,
+so it averages 15% of dropbacks against 23%. Otto therefore never calls
+it a pressure rate.
+
+Two figures still need Pro Football Reference: its own pressure rate and
+yards before contact. They stay out of the analytics bundle, like every
+other figure from that site.
+
 ## Free usage evidence, and what unknown means
 
 `PlayerUsage` joins every free usage source into one record per player

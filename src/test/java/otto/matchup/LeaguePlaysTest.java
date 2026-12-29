@@ -12,8 +12,10 @@ import otto.nflverse.FtnCharting;
 import otto.nflverse.FtnCharting.Formation;
 import otto.nflverse.FtnCharting.Snap;
 import otto.nflverse.PlayByPlay;
+import otto.nflverse.PlayByPlay.RunSide;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 class LeaguePlaysTest {
 
@@ -74,5 +76,70 @@ class LeaguePlaysTest {
                 WeekSpan.SEASON).offenses().get("LAC");
 
         assertThat(chargers.motion().value()).isEmpty();
+    }
+
+    private static PlayByPlay.Opportunity run(String playId, Integer yards, RunSide side) {
+        return new PlayByPlay.Opportunity(game(1), playId, 1, "LAC", "SEA",
+                PlayByPlay.Kind.CARRY, "00-0040666", 50, null, null, null, yards,
+                side);
+    }
+
+    private static PlayByPlay.Dropback pass(String playId, Boolean sack, Boolean hit) {
+        return new PlayByPlay.Dropback(game(1), playId, 1, "LAC", "SEA", "00-0036355", false,
+                null, null, sack, hit);
+    }
+
+    private static Snap rushedBy(String playId, int passRushers, boolean quarterbackFault) {
+        return new Snap(playId, Formation.SHOTGUN, 6, false, false, false, false, false,
+                passRushers, quarterbackFault);
+    }
+
+    private static TeamPlays chargers(List<PlayByPlay.Opportunity> runs,
+            List<PlayByPlay.Dropback> passes, Snap... snaps) {
+        return LeaguePlays.of(new PlayByPlay("2026", false, AT, AT, NONE, runs, passes,
+                        List.of()),
+                Optional.of(charting("2026", new FtnCharting.Game(game(1), List.of(snaps)))),
+                WeekSpan.SEASON).offenses().get("LAC");
+    }
+
+    @Test
+    void lineYardsCreditTheBlockingWithTheFirstYardsOfARun() {
+        TeamPlays plays = chargers(List.of(
+                run("1", -2, RunSide.LEFT),
+                run("2", 0, RunSide.LEFT),
+                run("3", 3, RunSide.MIDDLE),
+                run("4", 7, RunSide.RIGHT),
+                run("5", 25, RunSide.RIGHT)), List.of());
+
+        assertThat(plays.lineYards().orElseThrow())
+                .isCloseTo((-2.4 + 0 + 3 + (4 + 1.5) + (4 + 3)) / 5, within(1e-9));
+        assertThat(plays.lineYards(RunSide.LEFT).orElseThrow()).isCloseTo(-1.2, within(1e-9));
+        assertThat(plays.lineYards(RunSide.RIGHT).orElseThrow()).isCloseTo(6.25, within(1e-9));
+        assertThat(plays.stuffedRuns()).isEqualTo(new Rate(2, 5));
+    }
+
+    @Test
+    void aSackTheQuarterbackCausedIsNotHeldAgainstHisLine() {
+        TeamPlays plays = chargers(List.of(), List.of(
+                pass("1", true, true), pass("2", true, false), pass("3", false, true),
+                pass("4", false, false)),
+                rushedBy("1", 4, false), rushedBy("2", 3, true), rushedBy("3", 6, false),
+                rushedBy("4", 4, false));
+
+        assertThat(plays.sacks()).isEqualTo(new Rate(2, 4));
+        assertThat(plays.lineSacks()).isEqualTo(new Rate(1, 4));
+        assertThat(plays.quarterbackHits()).isEqualTo(new Rate(2, 4));
+        assertThat(plays.hitOrSacked()).isEqualTo(new Rate(3, 4));
+        assertThat(plays.hitOrSackedByFourOrFewer()).isEqualTo(new Rate(2, 3));
+    }
+
+    @Test
+    void anOlderStoredPlayThatSaysNothingOfSacksOrYardsIsNotCountedAsNone() {
+        TeamPlays plays = chargers(List.of(run("1", null, null)),
+                List.of(pass("2", null, null)));
+
+        assertThat(plays.sacks().value()).isEmpty();
+        assertThat(plays.stuffedRuns().value()).isEmpty();
+        assertThat(plays.lineYards()).isEmpty();
     }
 }

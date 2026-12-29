@@ -58,6 +58,20 @@ public final class RankWords {
                         count(rate.of(), pluralUnit));
     }
 
+    /**
+     * Returns a team's figure with its sample and rank, such as "19% on 525
+     * dropbacks, 🔴 2nd of 32". A defense's rank takes its matchup dot and an
+     * offense's takes none.
+     */
+    static String standing(Ranking ranking, Ranking.Placement placement) {
+        boolean matchup = ranking.stat() instanceof TeamStat team
+                && team.side() == TeamStat.Side.DEFENSE;
+        return "%s on %s, %s%s of %d".formatted(value(ranking.stat(), placement.value()),
+                count(placement.sample(), ranking.stat().sampleUnit()),
+                matchup ? ranking.dot(placement).emoji() + " " : "",
+                Ordinal.of(placement.rank()), ranking.population().size());
+    }
+
     /** Returns a count with its unit, singular for one: "1 game", "41 dropbacks". */
     public static String count(int sample, String pluralUnit) {
         return "%d %s".formatted(sample, sample == 1 ? singular(pluralUnit) : pluralUnit);
@@ -71,11 +85,15 @@ public final class RankWords {
         return plural.endsWith("s") ? plural.substring(0, plural.length() - 1) : plural;
     }
 
+    /** Returns a span of weeks in words: "weeks 15 to 18", or "week 3" for one. */
+    public static String weeks(WeekSpan span) {
+        return span.first() == span.last() ? "week %d".formatted(span.first())
+                : "weeks %d to %d".formatted(span.first(), span.last());
+    }
+
     /** Returns the weeks a ranking covers, such as "weeks 1 to 4 of 2026". */
     public static String weeks(Ranking.Weeks weeks) {
-        String span = weeks.firstWeek() == weeks.lastWeek()
-                ? "week %d".formatted(weeks.firstWeek())
-                : "weeks %d to %d".formatted(weeks.firstWeek(), weeks.lastWeek());
+        String span = weeks(new WeekSpan(weeks.firstWeek(), weeks.lastWeek()));
         return weeks.priorSeasonFinal()
                 ? "%s of %s, last season's final figures".formatted(span, weeks.season())
                 : "%s of %s".formatted(span, weeks.season());
@@ -95,11 +113,10 @@ public final class RankWords {
                             OffenseStat.NEUTRAL_PLAYS);
         }
         if (stat instanceof TeamStat team) {
-            return "1st is the %s, the one with the %s %s".formatted(
+            return "1st is the %s, the one with the %s figure".formatted(
                     team.side() == TeamStat.Side.OFFENSE ? "best offense"
                             : "toughest defense to face",
-                    team.highestRanksFirst() ? "highest" : "lowest",
-                    team.label());
+                    team.highestRanksFirst() ? "highest" : "lowest");
         }
         if (stat instanceof DefenseStat) {
             return "1st is the toughest defense for %s to face, the one with the %s %s; "

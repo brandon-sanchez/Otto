@@ -145,6 +145,18 @@ otto: Strong at QB and TE, thin at running back, with more receivers than
 ```
 
 ```text
+you:  how good is the Bears' offensive line
+
+otto: CHI offensive line (weeks 1 to 18 of 2025)
+      🟢 Sack rate allowed: 7th of 32 (3%, on 640 dropbacks)
+      🟢 Quarterback hit or sacked: 2nd of 32 (11%, on 640 dropbacks)
+      🟢 Runs stuffed for no gain or a loss: 8th of 32 (15%, on 450 carries)
+      🟢 Line yards per carry: 3rd of 32 (3.3, on 450 carries)
+      ...
+      Weeks 15 to 18: sacks 1%, hits or sacks 11%, runs stuffed 15%, ...
+```
+
+```text
 you:  who should I buy low
 
 otto: 📉 Buy low: George Pickens, 4.6 points a game below his usage
@@ -162,7 +174,7 @@ You can ask about:
 - **Buy low, sell high.** Players whose usage held while their points slumped, players scoring above what their usage is worth, and whether to trade for an injured player.
 - **Players and stats.** News, ceiling and floor, snap share, target share, air yards, average depth of target, explosive plays, third-down, two-minute and goal-line roles, a quarterback's EPA per dropback and completion rate over expected, Next Gen Stats, where a player ranks, the top 10 (or up to 50) at any stat, a team's usage by position, and how pass-heavy it is. How a player is used by formation (play-action targets, under-center carries, yards a carry against a loaded box), and how much a team uses motion, play action, run-pass options and each formation.
 - **Trends.** A player's snap share, target share, carry share or fantasy points week by week, with byes marked, and whether his role is growing or it's too early to say.
-- **Matchups.** How a defense ranks against a position, how often it blitzes and loads the box, which of its starters are out, and how hard a team's remaining schedule is.
+- **Matchups.** How a defense ranks against a position, how often it blitzes, gets to the quarterback and stops the run, which of its starters are out, how good a team's offensive line is, and how hard a team's remaining schedule is.
 - **Game totals.** Which of your games betting markets expect to be high scoring, and how many points each team is implied for.
 - **Weather.** Which of your outdoor games has wind, heavy rain, snow or extreme cold in the forecast. Otto reads it hourly in the last day before kickoff.
 - **The league.** Standings, the playoff race, and another manager's roster.

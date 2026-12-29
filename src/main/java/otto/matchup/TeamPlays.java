@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 import otto.nflverse.FtnCharting.Formation;
 import otto.nflverse.FtnCharting.Snap;
 import otto.nflverse.PlayByPlay;
+import otto.nflverse.PlayByPlay.RunSide;
 
 /**
  * One team's plays on one side of the ball: the plays an offense ran, or the
@@ -21,6 +22,12 @@ import otto.nflverse.PlayByPlay;
  * @param runs every designed run
  */
 public record TeamPlays(List<Pass> passes, List<Run> runs) {
+
+    private static final int STANDARD_RUSH = 4;
+
+    private static final double LOSS_WEIGHT = 1.2;
+    private static final int LAST_FULL_YARD = 4;
+    private static final int LAST_HALF_YARD = 10;
 
     public TeamPlays {
         passes = List.copyOf(passes);
@@ -87,6 +94,97 @@ public record TeamPlays(List<Pass> passes, List<Run> runs) {
     public OptionalDouble passRushers() {
         return passes.stream().filter(TeamPlays::rushCounted)
                 .mapToInt(pass -> pass.snap().passRushers()).average();
+    }
+
+    /** Returns sacks per dropback, whoever was to blame. */
+    public Rate sacks() {
+        return Rate.of(recordedPasses(), pass -> pass.play().sack());
+    }
+
+    /** Returns sacks per dropback, less the {@link #quarterbackFaultSacks()}. */
+    public Rate lineSacks() {
+        Rate all = sacks();
+        return new Rate(all.count() - quarterbackFaultSacks(), all.of());
+    }
+
+    /** Returns how many sacks FTN blames on the quarterback. */
+    public int quarterbackFaultSacks() {
+        return Rate.of(recordedPasses(), pass -> pass.play().sack() && pass.snap() != null
+                && pass.snap().quarterbackFaultSack()).count();
+    }
+
+    /** Returns quarterback hits per dropback. */
+    public Rate quarterbackHits() {
+        return Rate.of(recordedPasses(), pass -> pass.play().hit());
+    }
+
+    /**
+     * Returns dropbacks on which the quarterback was hit or sacked. A hurry
+     * with no contact is not in it, so it runs lower than a charted pressure
+     * rate.
+     */
+    public Rate hitOrSacked() {
+        return Rate.of(recordedPasses(), TeamPlays::hitOrSacked);
+    }
+
+    /** Returns {@link #hitOrSacked()} over only the dropbacks with four pass rushers or fewer. */
+    public Rate hitOrSackedByFourOrFewer() {
+        return Rate.of(recordedPasses().stream().filter(TeamPlays::rushCounted)
+                .filter(pass -> pass.snap().passRushers() <= STANDARD_RUSH).toList(),
+                TeamPlays::hitOrSacked);
+    }
+
+    /** Returns designed runs that gained nothing or lost yards, per designed run. */
+    public Rate stuffedRuns() {
+        return Rate.of(measuredRuns().toList(), run -> run.play().yards() <= 0);
+    }
+
+    /**
+     * Returns adjusted line yards per designed run: the yards credited to the
+     * blocking rather than the runner. A lost yard counts 1.2 times, a yard up
+     * to the 4th in full, the 5th to the 10th half, and the rest nothing. It
+     * does not adjust for the opponent or the situation.
+     *
+     * @return empty when no run's yards are stored
+     */
+    public OptionalDouble lineYards() {
+        return lineYards(measuredRuns());
+    }
+
+    /** Returns {@link #lineYards()} over only the runs to one side of the line. */
+    public OptionalDouble lineYards(RunSide side) {
+        return lineYards(measuredRuns().filter(run -> run.play().side() == side));
+    }
+
+    /** Returns how many designed runs {@link #lineYards()} measures. */
+    public int measuredRunCount() {
+        return (int) measuredRuns().count();
+    }
+
+    private static OptionalDouble lineYards(Stream<Run> runs) {
+        return runs.mapToDouble(run -> lineCredit(run.play().yards())).average();
+    }
+
+    private static double lineCredit(int yards) {
+        if (yards < 0) {
+            return LOSS_WEIGHT * yards;
+        }
+        int full = Math.min(yards, LAST_FULL_YARD);
+        int half = Math.min(yards, LAST_HALF_YARD) - full;
+        return full + half / 2.0;
+    }
+
+    private Stream<Run> measuredRuns() {
+        return runs.stream().filter(run -> run.play().yards() != null);
+    }
+
+    private List<Pass> recordedPasses() {
+        return passes.stream()
+                .filter(pass -> pass.play().sack() != null && pass.play().hit() != null).toList();
+    }
+
+    private static boolean hitOrSacked(Pass pass) {
+        return pass.play().sack() || pass.play().hit();
     }
 
     private List<Snap> chartedPasses() {

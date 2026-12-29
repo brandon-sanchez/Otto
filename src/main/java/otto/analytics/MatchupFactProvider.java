@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -22,6 +23,8 @@ final class MatchupFactProvider implements FactProvider {
     static final String UNMATCHED = "Otto can't match him to nflverse's player ids";
 
     static final String NO_TEAM = "he has no NFL team";
+
+    private static final Set<Position> LINE_POSITIONS = Set.of(Position.QB, Position.RB);
 
     @Override
     public List<PlayerFact> about(Subject subject) {
@@ -94,6 +97,12 @@ final class MatchupFactProvider implements FactProvider {
         List<PlayerFact> facts = new ArrayList<>(on(subject, Topic.OPPONENT,
                 new PlayerFact.Unknown(PlayerFact.Kind.MATCHUP,
                         "Otto can't see who his team plays this week")));
+        if (LINE_POSITIONS.contains(subject.position())) {
+            facts.addAll(on(subject, Topic.OFFENSIVE_LINE,
+                    new PlayerFact.Unknown(PlayerFact.Kind.MATCHUP, "offensiveLine",
+                            "Otto has no plays stored that show how %s's line plays"
+                                    .formatted(subject.team()))));
+        }
         Optional<String> opponent = subject.matchups().opponent(subject.team());
         if (opponent.isEmpty()) {
             return facts;
@@ -109,6 +118,12 @@ final class MatchupFactProvider implements FactProvider {
                 new PlayerFact.Unknown(PlayerFact.Kind.MATCHUP, "defensiveStarters",
                         "Otto can't see which of %s's defensive starters are out"
                                 .formatted(defense))));
+        if (LINE_POSITIONS.contains(subject.position())) {
+            facts.addAll(on(subject, Topic.DEFENSIVE_FRONT,
+                    new PlayerFact.Unknown(PlayerFact.Kind.MATCHUP, "defensiveFront",
+                            "Otto has no plays stored that show how %s's front plays"
+                                    .formatted(defense))));
+        }
         if (subject.position() != Position.RB) {
             facts.addAll(on(subject, Topic.LAST_SEASON_COVERAGE,
                     new PlayerFact.Unknown(PlayerFact.Kind.MATCHUP, "lastSeasonCoverage",
