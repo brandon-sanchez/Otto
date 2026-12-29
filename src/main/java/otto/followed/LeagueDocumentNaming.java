@@ -71,6 +71,7 @@ public class LeagueDocumentNaming implements DocumentNaming {
             "alert-id-sequence",
             "telegram-updates",
             "account-deletion-request",
+            "saved-chats",
             "source-outages");
 
     /**

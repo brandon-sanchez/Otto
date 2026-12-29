@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 
 import otto.harness.MutableClock;
 import otto.harness.RecordedTraces;
-import otto.traces.Traces;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -32,7 +31,7 @@ class ProviderBreakersTest {
     private final ModelChain chain = new ModelChain(
             List.of(new ChatProvider("down", "m", "none", null)), breakers,
             new ModelProperties.Budgets(budget, budget, budget, Duration.ofMinutes(4)),
-            new Traces(new RecordedTraces(), "777001"), clock);
+            new RecordedTraces().traces(), clock);
 
     @Test
     void onlyOneTrialCallReachesAProviderWhenItsCooldownEnds() throws Exception {

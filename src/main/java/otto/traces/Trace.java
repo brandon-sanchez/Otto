@@ -20,6 +20,7 @@ public final class Trace {
     private final String id = UUID.randomUUID().toString().replace("-", "");
 
     private final AtomicInteger calls = new AtomicInteger();
+    private final AtomicInteger chatTexts = new AtomicInteger();
 
     private Trace() {
     }
@@ -41,6 +42,14 @@ public final class Trace {
 
     public String id() {
         return id;
+    }
+
+    /**
+     * Returns the number of the next chat answer, from 1. A question
+     * about several leagues gets several.
+     */
+    int nextChatText() {
+        return chatTexts.incrementAndGet();
     }
 
     /** Returns the number of the next model call, from 1. */

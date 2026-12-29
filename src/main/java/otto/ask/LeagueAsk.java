@@ -42,14 +42,16 @@ public class LeagueAsk {
     private final FollowedLeagues leagues;
     private final LeagueListChat leagueList;
     private final ChatLeague chatLeague;
+    private final SavedChats savedChats;
     private final Clock clock;
 
     public LeagueAsk(AskService ask, FollowedLeagues leagues, LeagueListChat leagueList,
-            ChatLeague chatLeague, Clock clock) {
+            ChatLeague chatLeague, SavedChats savedChats, Clock clock) {
         this.ask = ask;
         this.leagues = leagues;
         this.leagueList = leagueList;
         this.chatLeague = chatLeague;
+        this.savedChats = savedChats;
         this.clock = clock;
     }
 
@@ -69,7 +71,8 @@ public class LeagueAsk {
      * <p>Everything done for the message is one {@link Trace}.
      *
      * <p>Side effects: the Ask loop's, once per league answered; the
-     * league list's write when the message changes it; and one write of
+     * league list's write or the saved-chats switch's when the message
+     * changes it; and one write of
      * the chat's league when the message settles or unsettles it.
      *
      * @return the replies to send, in order: one per league answered,
@@ -80,7 +83,8 @@ public class LeagueAsk {
     }
 
     private List<Reply> answerTraced(String message) {
-        Optional<String> listReply = leagueList.reply(message);
+        Optional<String> listReply = leagueList.reply(message)
+                .or(() -> savedChats.reply(message));
         if (listReply.isPresent()) {
             return List.of(new Reply(Optional.empty(), listReply.get()));
         }

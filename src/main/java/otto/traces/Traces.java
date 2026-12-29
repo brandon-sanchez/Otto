@@ -1,6 +1,7 @@
 package otto.traces;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Set;
@@ -11,14 +12,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.BooleanSupplier;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import otto.OttoProperties;
+import otto.records.RedactedCredentials;
 import otto.storage.OttoJson;
 
 /**
@@ -29,36 +33,68 @@ import otto.storage.OttoJson;
 @Component
 public class Traces {
 
-    /** Two failed tries of one S3 write take longer, so a dead bucket costs only this. */
     private static final Duration FLUSH_LIMIT = Duration.ofSeconds(3);
 
     private static final Logger log = LoggerFactory.getLogger(Traces.class);
 
     private final TraceObjects objects;
     private final String userId;
+    private final RedactedCredentials credentials;
 
     private final ExecutorService saving = Executors.newVirtualThreadPerTaskExecutor();
 
     private final Set<CompletableFuture<Void>> unfinished = ConcurrentHashMap.newKeySet();
 
     @Autowired
-    public Traces(TraceObjects objects, OttoProperties properties) {
-        this(objects, properties.userId());
+    public Traces(TraceObjects objects, OttoProperties properties,
+            RedactedCredentials credentials) {
+        this(objects, properties.userId(), credentials);
     }
 
-    public Traces(TraceObjects objects, String userId) {
+    public Traces(TraceObjects objects, String userId, RedactedCredentials credentials) {
         this.objects = objects;
+        this.credentials = credentials;
         this.userId = userId;
     }
 
     /** Starts saving how one model call went, and returns at once. */
     public void save(ModelCall call) {
-        CompletableFuture<Void> save = CompletableFuture.runAsync(() -> write(call), saving);
+        save(TraceKind.CALL, () -> put(TraceKind.CALL, call.startedAt(),
+                numbered(call.traceId(), call.order()), call));
+    }
+
+    /**
+     * Starts saving what was said in one chat answer, with every
+     * credential Otto holds taken out, and returns at once.
+     *
+     * @param wanted whether to keep it, asked behind the answer too;
+     *        when it throws, nothing is kept
+     */
+    public void saveIf(BooleanSupplier wanted, ChatText text, Trace trace) {
+        String name = numbered(text.traceId(), trace.nextChatText());
+        save(TraceKind.CHAT_TEXT, () -> {
+            if (wanted.getAsBoolean()) {
+                put(TraceKind.CHAT_TEXT, text.at(), name, text);
+            }
+        });
+    }
+
+    private void put(TraceKind kind, Instant at, String name, Object value) {
+        objects.put("%s%s/%s.json".formatted(kind.userPrefix(userId),
+                LocalDate.ofInstant(at, ZoneOffset.UTC), name), json(value));
+    }
+
+    private static String numbered(String traceId, int number) {
+        return "%s-%03d".formatted(traceId, number);
+    }
+
+    private void save(TraceKind kind, Runnable write) {
+        CompletableFuture<Void> save = CompletableFuture.runAsync(write, saving);
         unfinished.add(save);
         save.whenComplete((_, failure) -> {
             unfinished.remove(save);
             if (failure != null) {
-                log.warn("Could not save how a model call went", failure);
+                log.warn("Could not save a trace of kind {}", kind, failure);
             }
         });
     }
@@ -81,14 +117,12 @@ public class Traces {
         }
     }
 
-    private void write(ModelCall call) {
-        LocalDate day = LocalDate.ofInstant(call.startedAt(), ZoneOffset.UTC);
-        String key = "%s%s/%s-%03d.json".formatted(
-                TraceKeys.userPrefix(TraceKeys.CALLS, userId), day, call.traceId(), call.order());
+    private byte[] json(Object value) {
         try {
-            objects.put(key, OttoJson.MAPPER.writeValueAsBytes(call));
+            return OttoJson.MAPPER.writeValueAsBytes(
+                    credentials.redact(OttoJson.MAPPER.<JsonNode>valueToTree(value)));
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Cannot write a model call as JSON", e);
+            throw new IllegalStateException("Cannot write a trace as JSON", e);
         }
     }
 }

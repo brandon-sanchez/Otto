@@ -34,6 +34,7 @@ import otto.followed.LeagueDocumentNaming;
 import otto.format.TelegramHtml;
 import otto.storage.DocumentNaming;
 import otto.storage.OttoJson;
+import otto.traces.ChatText;
 import otto.traces.ModelCall;
 import otto.traces.Traces;
 
@@ -129,9 +130,8 @@ public abstract class WireSeamTest {
     @Autowired
     protected RecordingOperatorAlerts operator;
 
-    /** How each model call went; read it with {@link #modelCalls}. */
     @Autowired
-    protected RecordedTraces traceObjects;
+    private RecordedTraces traceObjects;
 
     @Autowired
     private Traces traces;
@@ -222,8 +222,18 @@ public abstract class WireSeamTest {
 
     /** Returns how every model call so far in this test went, once each is saved. */
     protected List<ModelCall> modelCalls() {
+        return savedTraces().calls();
+    }
+
+    /** Waits for the saves to finish, then returns what they saved. */
+    protected RecordedTraces savedTraces() {
         traces.flush();
-        return traceObjects.calls();
+        return traceObjects;
+    }
+
+    /** Waits for the saves to finish, then returns each saved chat answer. */
+    protected List<ChatText> chatTexts() {
+        return savedTraces().chatTexts();
     }
 
     /** Asserts the operator heard that a data source is down, in words holding every fragment. */
