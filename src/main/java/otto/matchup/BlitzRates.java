@@ -96,15 +96,22 @@ public record BlitzRates(String season, boolean priorSeasonFinal, List<DefenseRa
     public record PlayerTargets(String gsisId, String player, String position, int targets) {
     }
 
+    /** As {@link #of(PlayByPlay, FtnCharting, Players, WeekSpan)}, over the season. */
+    public static Optional<BlitzRates> of(PlayByPlay playByPlay, FtnCharting charting,
+            Players players) {
+        return of(playByPlay, charting, players, WeekSpan.SEASON);
+    }
+
     /**
-     * Computes the rates from the charting and the play-by-play.
+     * Computes the rates over a span of weeks from the charting and the
+     * play-by-play. {@link #unmatchedDropbacks()} still counts every week.
      *
      * @param players the register that names each receiver and his position
      * @return empty when the charting and the play-by-play cover different
      *         seasons, as they do before the season's first game
      */
     public static Optional<BlitzRates> of(PlayByPlay playByPlay, FtnCharting charting,
-            Players players) {
+            Players players, WeekSpan span) {
         if (!playByPlay.season().equals(charting.season())) {
             return Optional.empty();
         }
@@ -126,6 +133,9 @@ public record BlitzRates(String season, boolean priorSeasonFinal, List<DefenseRa
             PlayByPlay.Dropback play = plays.get(key);
             if (play == null) {
                 unmatched++;
+                continue;
+            }
+            if (!span.contains(play.week())) {
                 continue;
             }
             weeks.add(play.week());

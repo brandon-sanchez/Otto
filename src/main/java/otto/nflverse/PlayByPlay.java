@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.OptionalInt;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 /**
  * nflverse's regular-season play-by-play, trimmed to three kinds of row: every
  * target and carry, one row per play and player; every dropback, one row per
@@ -11,8 +13,8 @@ import java.util.OptionalInt;
  * one row per game. Two-point tries, kneels, spikes and plays a penalty wiped
  * out are left out.
  *
- * @param priorSeasonFinal true when the current season has no played
- *        week yet, so these rows are last season's final record
+ * @param priorSeasonFinal true when the current season has no played week yet,
+ *        so these rows are last season's final record
  * @param rows every target and carry
  * @param dropbacks every pass play, targeted or not, sacks included, and every
  *        scramble
@@ -52,18 +54,29 @@ public record PlayByPlay(
         return dropbacks.stream().mapToInt(Dropback::week).max();
     }
 
-    /** One row of the play-by-play as the feed keeps it. */
-    public sealed interface Row permits Opportunity, Dropback, NeutralPlays {
+    public sealed interface Row permits Play, NeutralPlays {
 
         String gameId();
 
         int week();
     }
 
+    /** A row about a single play, which FTN's charting can be matched to. */
+    public sealed interface Play extends Row permits Opportunity, Dropback {
+
+        String playId();
+    }
+
     /** What a player was given on one play. */
     public enum Kind {
         TARGET,
         CARRY
+    }
+
+    public enum RunSide {
+        LEFT,
+        MIDDLE,
+        RIGHT
     }
 
     /**
@@ -82,10 +95,14 @@ public record PlayByPlay(
      *        overtime at the snap, or null when the file left it out
      * @param yards what he gained by catching or running the ball, or
      *        null when he caught nothing or the file left it out
+     * @param side where a carry went, or null on a target or when the
+     *        file left it out
      */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Opportunity(String gameId, String playId, int week, String team,
             String defense, Kind kind, String gsisId, int yardline100, Integer airYards,
-            Integer down, Integer halfSecondsRemaining, Integer yards) implements Row {
+            Integer down, Integer halfSecondsRemaining, Integer yards, RunSide side)
+            implements Play {
 
         /** Returns true when the play started at or inside the opponent's 20. */
         public boolean redZone() {
@@ -113,10 +130,14 @@ public record PlayByPlay(
      * @param completionOverExpected 100 times the catch, 1 or 0, less the
      *        chance nflverse gave the throw of being caught; null when it
      *        gave none, as for a sack, a scramble or a throwaway
+     * @param sack true when he was sacked; null on a stored copy that
+     *        does not say
+     * @param hit true when he was hit, which most sacks are too; null on
+     *        a stored copy that does not say
      */
     public record Dropback(String gameId, String playId, int week, String offense,
             String defense, String passerId, boolean scramble, Double epa,
-            Double completionOverExpected) implements Row {
+            Double completionOverExpected, Boolean sack, Boolean hit) implements Play {
     }
 
     /**

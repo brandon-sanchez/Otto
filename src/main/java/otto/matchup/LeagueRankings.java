@@ -18,22 +18,18 @@ import otto.nflverse.PlayByPlay;
 import otto.nflverse.RushingAdvancedStats;
 
 /**
- * Ranks players within a position, defenses against a position,
- * remaining schedules for a position and offenses, for the stats in
- * {@link PlayerStat}, {@link DefenseStat}, {@link ScheduleStat} and
- * {@link OffenseStat}, so that Otto can say "3rd
- * in tight-end volume" or "the 1st pass rush in the league".
+ * Ranks players, defenses, remaining schedules, offenses and teams on the stats
+ * in {@link PlayerStat}, {@link DefenseStat}, {@link ScheduleStat},
+ * {@link OffenseStat} and {@link TeamStat}, so that Otto can say "3rd in
+ * tight-end volume" or "the 1st pass rush in the league".
  *
- * <p>Rankings read from one {@link MatchupSources}, and each stat is
- * ranked at most once per position, then kept. Rank 1 is the most of a
- * player stat, the toughest defense and the hardest remaining schedule;
- * {@link Ranking} says why and how ties fall. Players are
- * identified by gsis id, and every player with a measured value is
- * ranked, however small his sample, so a rank reads from week 1. A
- * player read from a PFR file is placed at a position through the
- * nflverse player register, and one the register does not list is left
- * out of every population, named in {@link Ranking#unmatched()} and
- * logged.
+ * <p>Rankings read from one {@link MatchupSources}, and each stat is ranked at
+ * most once per position, then kept. {@link Ranking} says which way rank 1 runs
+ * and how ties fall. Players are identified by gsis id, and
+ * {@link RankedStat#minimumSample} says how small a sample is ranked. A player
+ * read from a PFR file is placed at a position through the nflverse player
+ * register, and one the register does not list is left out of every population,
+ * named in {@link Ranking#unmatched()} and logged.
  */
 public final class LeagueRankings {
 
@@ -55,8 +51,8 @@ public final class LeagueRankings {
 
     /**
      * @param position null for a ranking across every position
-     * @param span the weeks a player or team ranking covers; null for a
-     *        defense or schedule
+     * @param span the weeks a player or offense ranking covers; null for a
+     *        defense, schedule or team
      */
     private record RankingKey(RankedStat stat, Position position, WeekSpan span) {
     }
@@ -240,6 +236,22 @@ public final class LeagueRankings {
                     .map(weeks -> Ranking.rank(OffenseStat.PASS_RATE_OVER_EXPECTED, position, weeks,
                             measurements));
         });
+    }
+
+    /**
+     * Ranks every team on a stat measured from its plays, season to date.
+     *
+     * @return empty when no stored play measures the stat
+     */
+    public Optional<Ranking> teams(TeamStat stat) {
+        return ranked.computeIfAbsent(new RankingKey(stat, null, null), key -> sources
+                .plays(WeekSpan.SEASON)
+                .map(league -> Ranking.rankTeams(stat, league.weeks(),
+                        league.side(stat.side()).entrySet().stream()
+                                .map(team -> new Ranking.Measurement(team.getKey(), team.getKey(),
+                                        stat.value(team.getValue()), stat.sample(team.getValue())))
+                                .toList()))
+                .filter(ranking -> !ranking.ranked().isEmpty()));
     }
 
     private Optional<Ranking> fromTable(DefenseStat stat, Position position,

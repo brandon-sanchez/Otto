@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static otto.nflverse.FeedRows.blankOrNa;
@@ -16,9 +18,12 @@ final class FtnChartingFeed implements FeedSpec<FtnCharting.Play, FtnCharting> {
 
     private static final Set<String> COLUMNS = Set.of(
             "nflverse_game_id", "week", "nflverse_play_id", "date_pulled", "read_thrown",
-            "n_blitzers", "n_pass_rushers");
+            "n_blitzers", "n_pass_rushers", "qb_location", "n_defense_box", "is_motion",
+            "is_play_action", "is_rpo", "is_screen_pass", "is_no_huddle", "is_qb_fault_sack");
 
     private static final String NO_THROW = "0";
+
+    private static final String TRUE = "TRUE";
 
     @Override
     public FeedId id() {
@@ -60,11 +65,32 @@ final class FtnChartingFeed implements FeedSpec<FtnCharting.Play, FtnCharting> {
                 return;
             }
             plays.add(new FtnCharting.Play(gameId, row.integer("week"),
-                    row.text("nflverse_play_id"), datePulled(row.text("date_pulled")),
-                    readThrown(row.text("read_thrown")), count(row, "n_blitzers"),
-                    count(row, "n_pass_rushers")));
+                    datePulled(row.text("date_pulled")), readThrown(row.text("read_thrown")),
+                    count(row, "n_blitzers"), snap(row)));
         });
         return plays;
+    }
+
+    private static FtnCharting.Snap snap(Csv.Row row) {
+        Integer box = count(row, "n_defense_box");
+        return new FtnCharting.Snap(row.text("nflverse_play_id"),
+                formation(row.text("qb_location").trim()), box == null || box == 0 ? null : box,
+                flag(row, "is_motion"), flag(row, "is_play_action"), flag(row, "is_rpo"),
+                flag(row, "is_screen_pass"), flag(row, "is_no_huddle"),
+                count(row, "n_pass_rushers"), flag(row, "is_qb_fault_sack"));
+    }
+
+    private static FtnCharting.Formation formation(String location) {
+        return switch (location) {
+            case "S" -> FtnCharting.Formation.SHOTGUN;
+            case "U" -> FtnCharting.Formation.UNDER_CENTER;
+            case "P" -> FtnCharting.Formation.PISTOL;
+            default -> null;
+        };
+    }
+
+    private static boolean flag(Csv.Row row, String column) {
+        return TRUE.equalsIgnoreCase(row.text(column).trim());
     }
 
     private static String readThrown(String value) {
@@ -104,23 +130,20 @@ final class FtnChartingFeed implements FeedSpec<FtnCharting.Play, FtnCharting> {
     }
 
     /**
-     * A game's content is which plays were charted, the read each throw
-     * went to, and how many rushed and blitzed. A bulk re-pull moves
-     * every stamp and changes nothing here.
+     * A game's content is everything FTN charted on each play. A bulk re-pull
+     * moves every stamp and changes nothing here.
      */
     @Override
     public Object content(FtnCharting.Play play) {
-        return new ChartedPlay(play.playId(), play.readThrown(), play.blitzers(),
-                play.passRushers());
+        return new ChartedPlay(play.readThrown(), play.blitzers(), play.snap());
     }
 
-    private record ChartedPlay(String playId, String readThrown, Integer blitzers,
-            Integer passRushers) {
+    private record ChartedPlay(String readThrown, Integer blitzers, FtnCharting.Snap snap) {
     }
 
     @Override
     public int contentVersion() {
-        return 3;
+        return 4;
     }
 
     @Override
@@ -128,21 +151,31 @@ final class FtnChartingFeed implements FeedSpec<FtnCharting.Play, FtnCharting> {
             List<FtnCharting.Play> rows, Coverage coverage) {
         List<FtnCharting.Read> reads = rows.stream()
                 .filter(play -> play.readThrown() != null && !NO_THROW.equals(play.readThrown()))
-                .map(play -> new FtnCharting.Read(play.gameId(), play.playId(), play.readThrown()))
+                .map(play -> new FtnCharting.Read(play.gameId(), play.snap().playId(),
+                        play.readThrown()))
                 .toList();
         List<FtnCharting.Dropback> dropbacks = rows.stream()
                 .filter(FtnChartingFeed::dropback)
-                .map(play -> new FtnCharting.Dropback(play.gameId(), play.playId(),
+                .map(play -> new FtnCharting.Dropback(play.gameId(), play.snap().playId(),
                         play.blitzers()))
                 .toList();
+        List<FtnCharting.Game> games = rows.stream()
+                .filter(play -> play.snap().formation() != null || play.snap().box() != null
+                        || dropback(play))
+                .collect(Collectors.groupingBy(FtnCharting.Play::gameId, TreeMap::new,
+                        Collectors.mapping(FtnCharting.Play::snap, Collectors.toList())))
+                .entrySet().stream()
+                .map(game -> new FtnCharting.Game(game.getKey(), game.getValue()))
+                .toList();
         return new FtnCharting(basis.season(), assetUpdatedAt, checkedAt, coverage, reads,
-                dropbacks);
+                dropbacks, games);
     }
 
     @Override
     public FtnCharting recheck(FtnCharting current, Basis basis, Instant checkedAt) {
         return new FtnCharting(basis.season(), current.assetUpdatedAt(), checkedAt,
-                current.coverage(), current.reads(), current.dropbacks());
+                current.coverage(), current.reads(), current.dropbacks(),
+                current.games());
     }
 
     /**
@@ -150,7 +183,8 @@ final class FtnChartingFeed implements FeedSpec<FtnCharting.Play, FtnCharting> {
      * back: passes, sacks and scrambles. Runs, kicks and kneels carry 0.
      */
     private static boolean dropback(FtnCharting.Play play) {
-        return play.passRushers() != null && play.passRushers() > 0 && play.blitzers() != null;
+        Integer rushers = play.snap().passRushers();
+        return rushers != null && rushers > 0 && play.blitzers() != null;
     }
 
     @Override

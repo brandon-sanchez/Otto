@@ -25,6 +25,7 @@ import otto.matchup.Ranking;
 import otto.matchup.ScheduleStat;
 import otto.matchup.TeamNames;
 import otto.matchup.OffenseStat;
+import otto.matchup.TeamStat;
 import otto.matchup.WeekSpan;
 
 /**
@@ -61,13 +62,14 @@ public class LeagueRankLookup {
      * @param value the stat, as the matchup evidence writes it
      * @param rank such as "3rd"
      * @param rankFromBottom such as "5th from the bottom"
-     * @param matchup what the rank means for the fantasy player, in
-     *        words, such as "a tough matchup for running backs"
+     * @param matchup what the rank means for the fantasy player, such as "a
+     *        tough matchup for running backs"
      * @param sample how much the value rests on, such as "41 dropbacks"
-     * @param quoted a player's rank as it is quoted, with its sample for a
-     *        per-attempt stat, such as "1st in yards before contact per
-     *        carry, on 2 carries"; for a defense, schedule or offense, its
-     *        rank with its dot, such as "🔴 <b>1st</b> against RBs"
+     * @param quoted the rank ready to quote. A player's has its sample for a
+     *        per-attempt stat, such as "1st in yards before contact per carry,
+     *        on 2 carries". A defense's, schedule's or offense's has its dot,
+     *        such as "🔴 <b>1st</b> against RBs". A team stat's is its
+     *        {@link RankWords#line}
      */
     public record Entry(String name, String value, String rank, String rankFromBottom,
             String matchup, String sample, String quoted) {
@@ -77,17 +79,18 @@ public class LeagueRankLookup {
      * One ranking, and where the asked-about entry sits in it.
      *
      * @param stat what is ranked, in words
-     * @param position the position the players play, or the defenses face
+     * @param position the position the players play, or the defenses face; null
+     *        for a team stat
      * @param population who is ranked, such as "of 32 defenses"
      * @param rankMeaning which way rank 1 runs
      * @param weeks the weeks the values cover
-     * @param asked the entry asked about, or null when none was asked
-     *        about or it has no rank
-     * @param askedNote why the entry asked about has no rank, or null
-     *        when it has one or none was asked about
+     * @param asked the entry asked about, or null when none was asked about or
+     *        it has no rank
+     * @param askedNote why the entry asked about has no rank, or null when it
+     *        has one or none was asked about
      * @param askedOverall where the player asked about ranks among every
-     *        position, such as "3rd of 145 players in targets per game, as
-     *        a running back"; null unless he is in the league's top 10
+     *        position, such as "3rd of 145 players in targets per game, as a
+     *        running back"; null unless he is in the league's top 10
      * @param top the first {@value #TOP} entries
      * @param bottom the last {@value #BOTTOM} entries, the last one last
      * @param unmatched how many source entries the player register cannot
@@ -107,10 +110,10 @@ public class LeagueRankLookup {
      * Ranks one stat at one position and finds one entry in it.
      *
      * @param stat a stat's name, such as "target_share" or "pressure rate"
-     * @param position QB, RB, WR or TE
-     * @param who a player's name or surname, in any case or punctuation, or a team as
-     *        a person writes it for a defense, schedule or team stat; null or blank for the
-     *        table alone
+     * @param position QB, RB, WR or TE; ignored for a team stat
+     * @param who a player's name or surname, in any case or punctuation, or,
+     *        for a defense, schedule or team stat, a team as a person writes
+     *        it; null or blank for the table alone
      * @return the ranking, or why there is none in words fit to show the user
      */
     public ToolAnswer<Answer> lookup(String stat, String position, String who) {
@@ -120,11 +123,11 @@ public class LeagueRankLookup {
                     names()));
         }
         Optional<Position> parsed = Position.parse(position);
-        if (parsed.isEmpty()) {
+        if (parsed.isEmpty() && !(ranked.get() instanceof TeamStat)) {
             return ToolAnswer.unavailable("\"%s\" is not a position; use QB, RB, WR or TE."
                     .formatted(position));
         }
-        Position at = parsed.get();
+        Position at = parsed.orElse(null);
         LeagueRankings rankings = sources.open().rankings();
         Optional<Ranking> ranking;
         switch (ranked.get()) {
@@ -139,6 +142,7 @@ public class LeagueRankLookup {
             case PlayerStat player -> ranking = rankings.players(player, at);
             case ScheduleStat schedule -> ranking = rankings.schedules(schedule, at);
             case OffenseStat offense -> ranking = rankings.teams(offense, at, WeekSpan.SEASON);
+            case TeamStat team -> ranking = rankings.teams(team);
         }
         if (ranking.isEmpty()) {
             return ToolAnswer.unavailable("I have no stored figures to rank %s on yet."
@@ -182,7 +186,8 @@ public class LeagueRankLookup {
                         .orElse(null);
             }
         }
-        return new Answer(RankWords.stat(stat, ranking.position()), ranking.position().name(),
+        return new Answer(RankWords.stat(stat, ranking.position()),
+                ranking.position() == null ? null : ranking.position().name(),
                 ranking.population().describe(), RankWords.rankMeaning(stat, ranking.position()),
                 RankWords.weeks(ranking.weeks()), asked, note, overall,
                 placements.stream().limit(TOP).map(placement -> entry(ranking, placement))
@@ -287,7 +292,7 @@ public class LeagueRankLookup {
 
     private static Stream<RankedStat> all() {
         return Stream.of(PlayerStat.values(), DefenseStat.values(), ScheduleStat.values(),
-                        OffenseStat.values())
+                        OffenseStat.values(), TeamStat.values())
                 .flatMap(Arrays::stream);
     }
 }

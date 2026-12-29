@@ -82,6 +82,14 @@ class PlayerUsageScenarioTest extends WireSeamTest {
     }
 
     @Test
+    void eachPlayersWorkIsSplitByHowThePlayLooked() {
+        assertThat(week(MITCHELL, 4).formations())
+                .isEqualTo(new PlayerUsage.Formations(1, 7, 8, 15, 0, 0, 10, 39));
+        assertThat(week(HAMPTON, 4).formations())
+                .isEqualTo(new PlayerUsage.Formations(2, 7, 3, 15, 0, 0, 9, 45));
+    }
+
+    @Test
     void firstReadTargetsComeFromFtnReadThrownOneJoinedToTheTargetedReceiver() {
         assertThat(week(MITCHELL, 4).opportunities().firstReadTargets()).isEqualTo(3);
         assertThat(week(JOHNSTON, 4).opportunities().firstReadTargets()).isEqualTo(1);

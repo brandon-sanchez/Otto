@@ -65,28 +65,37 @@ class FingerprintPinTest {
 
     @Test
     void ftnChartingContent() {
-        pin(Feeds.FTN_CHARTING, 3, 2831588049196977552L,
-                new FtnCharting.Play("2026_01_SF_LA", 1, "40", PULLED_AT, "1", 1, 5));
+        pin(Feeds.FTN_CHARTING, 4, 6444463891390264744L,
+                new FtnCharting.Play("2026_01_SF_LA", 1, PULLED_AT, "1", 1,
+                        new FtnCharting.Snap("40", FtnCharting.Formation.SHOTGUN, 6, true, true,
+                                false, false, false, 5, false)));
     }
 
     @Test
     void playByPlayContent() {
-        pin(Feeds.PLAY_BY_PLAY, 5, -9093370060697889299L,
+        pin(Feeds.PLAY_BY_PLAY, 6, -9093370060697889299L,
                 new PlayByPlay.Opportunity("2026_01_SF_LA", "40", 1, "SF", "LAR",
-                        PlayByPlay.Kind.TARGET, "00-0041021", 14, 9, 3, 95,
-                        12));
+                        PlayByPlay.Kind.TARGET, "00-0041021", 14, 9, 3, 95, 12, null));
+    }
+
+    @Test
+    void playByPlayCarryContent() {
+        pin(Feeds.PLAY_BY_PLAY, 6, -2101986916650563314L,
+                new PlayByPlay.Opportunity("2026_01_SF_LA", "62", 1, "SF", "LAR",
+                        PlayByPlay.Kind.CARRY, "00-0041021", 14, null, 3, 95, -2,
+                        PlayByPlay.RunSide.LEFT));
     }
 
     @Test
     void playByPlayDropbackContent() {
-        pin(Feeds.PLAY_BY_PLAY, 5, 1437354174263192917L,
+        pin(Feeds.PLAY_BY_PLAY, 6, -4952900429582785418L,
                 new PlayByPlay.Dropback("2026_01_SF_LA", "40", 1, "SF", "LAR", "00-0036389",
-                        false, 0.41, 12.5));
+                        false, 0.41, 12.5, true, true));
     }
 
     @Test
     void playByPlayNeutralPlaysContent() {
-        pin(Feeds.PLAY_BY_PLAY, 5, -1888729765994194612L,
+        pin(Feeds.PLAY_BY_PLAY, 6, -1888729765994194612L,
                 new PlayByPlay.NeutralPlays("2026_01_SF_LA", 1, "SF", 48, 27, 25.5));
     }
 

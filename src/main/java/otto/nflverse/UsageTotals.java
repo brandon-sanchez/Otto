@@ -7,16 +7,16 @@ import java.util.function.Function;
 import java.util.function.ToIntFunction;
 
 /**
- * One player's usage summed over a set of his games. Each part counts
- * only the games whose source holds it, and names the weeks it could not
- * count, so a source that is missing a game is never read as a quiet
- * game.
+ * One player's usage summed over a set of his games. Each part counts only the
+ * games whose source holds it, and names the weeks it could not count, so a
+ * source that is missing a game is never read as a quiet game.
  *
- * @param snaps his offensive snaps, and the mean of his per-game snap
- *        shares, the way the league ranking averages them
+ * @param snaps his offensive snaps, and the mean of his per-game snap shares,
+ *        the way the league ranking averages them
  * @param volume his targets and carries against his team's
  * @param looks his red-zone, end-zone and air-yards work from the play-by-play
  * @param firstReads his first-read targets over the games FTN charted
+ * @param formations his work by how the play looked, over the games FTN charted
  * @param expected his full-PPR points against what his opportunities were
  *        worth, over the games that carry both
  * @param airYardsShare the mean of nflverse's per-game air-yards share
@@ -24,9 +24,9 @@ import java.util.function.ToIntFunction;
  * @param expectedPerGame the mean of his per-game expected full-PPR points
  */
 public record UsageTotals(Part<Snaps> snaps, Part<Volume> volume, Part<Looks> looks,
-        Part<Integer> firstReads, Part<Expected> expected, Mean airYardsShare, Mean wopr,
-        Mean expectedPerGame, Part<Passing> passing,
-        Part<BigPlays> bigPlays, Part<Situations> situations) {
+        Part<Integer> firstReads, Part<PlayerUsage.Formations> formations,
+        Part<Expected> expected, Mean airYardsShare, Mean wopr, Mean expectedPerGame,
+        Part<Passing> passing, Part<BigPlays> bigPlays, Part<Situations> situations) {
 
     /**
      * A sum over the games whose source holds it.
@@ -86,6 +86,15 @@ public record UsageTotals(Part<Snaps> snaps, Part<Volume> volume, Part<Looks> lo
                 part(games, game -> game.opportunities() == null ? null
                         : game.opportunities().firstReadTargets(),
                         held -> held.stream().mapToInt(Integer::intValue).sum()),
+                part(games, PlayerUsage.Game::formations, held -> new PlayerUsage.Formations(
+                        sum(held, PlayerUsage.Formations::playActionTargets),
+                        sum(held, PlayerUsage.Formations::teamPlayActionTargets),
+                        sum(held, PlayerUsage.Formations::underCenterCarries),
+                        sum(held, PlayerUsage.Formations::teamUnderCenterCarries),
+                        sum(held, PlayerUsage.Formations::loadedBoxCarries),
+                        sum(held, PlayerUsage.Formations::loadedBoxYards),
+                        sum(held, PlayerUsage.Formations::otherCarries),
+                        sum(held, PlayerUsage.Formations::otherYards))),
                 part(games, game -> game.expected() == null
                                 || game.expected().fantasyPoints() == null
                                 || game.expected().expectedFantasyPoints() == null

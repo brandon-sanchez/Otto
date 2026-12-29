@@ -249,6 +249,20 @@ defense is equal", which is a claim the data does not support; a
 missing one lets `compare_players` say plainly that it cannot see
 matchup context, which is the honest answer.
 
+## Team tendencies come from plays, not from a second store
+
+`LeaguePlays` joins the stored play-by-play to FTN's charting on game
+and play id when a question or a piece of advice needs it, and
+`TeamPlays` works out the rates. Nothing derived is stored, so a
+corrected play changes every figure at once. A game FTN has not charted
+is left out of the rate and named, never counted as a zero.
+
+How a team calls plays is shown beside the league average, with no rank
+or colored dot, because more motion is neither good nor bad for a
+fantasy player. What a defense does is ranked, 1st being the toughest.
+"Last 4 weeks" means the last four weeks the play-by-play holds, the
+same four for every team.
+
 ## Free usage evidence, and what unknown means
 
 `PlayerUsage` joins every free usage source into one record per player
@@ -266,16 +280,23 @@ per regular-season game, keyed by gsis id:
   20. An end-zone target is thrown at least as far as the goal line,
   so `air_yards` is at least `yardline_100`. Each target and carry also
   keeps its down, the seconds left in the half and the yards gained, and
-  each dropback its EPA and completion percentage over expected. Passing in a
-  neutral script is summed to one row per offense and game while the
-  file is read, because win probability and expected pass rate on every
-  play would only be added up again. The 2025 season is 14.1 MB stored
-  and 17.4 MB in memory.
+  a carry keeps the side it ran to. Each dropback keeps its EPA, its
+  completion percentage over expected and whether the quarterback was
+  sacked or hit. Passing in a neutral script is summed to one row per
+  offense and game while the file is read, because win probability and
+  expected pass rate on every play would only be added up again. The 2025
+  season is 14.1 MB stored and 17.4 MB in memory.
 - **FTN charting** keeps the `read_thrown` code of every play with a
   throw. FTN's data dictionary describes the codes differently from
   the data. The real file puts `1` on the first read, and the code
   follows the real file and a fixture recorded from it. A first-read
   target is a play-by-play target whose game and play id carry code `1`.
+  Each play also keeps its formation, motion, play action, run-pass
+  option, screen, no huddle, defenders in the box, pass rushers, blitzers
+  and whether FTN blames the quarterback for a sack. A box of `0` means
+  nobody counted it, so it is read as unknown. FTN charting covers the
+  current season only, under CC BY-SA 4.0, and every fact built from it
+  names `ftn_charting` as its source.
 - **ffopportunity** (`ffverse/ffopportunity`, release `latest-data`,
   `ep_weekly_YYYY.csv`) gives touchdowns beside expected touchdowns and
   fantasy points beside expected fantasy points. Its points use its own

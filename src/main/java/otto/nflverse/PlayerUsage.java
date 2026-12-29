@@ -51,6 +51,8 @@ public final class PlayerUsage {
      * @param volume null when the weekly stats do not hold his team's week
      * @param receiving null when the weekly stats have no line for him
      * @param opportunities null when the play-by-play does not hold his game
+     * @param formations null when FTN has not charted his game or the
+     *        play-by-play does not hold it
      * @param expected null when ffopportunity does not hold his team's week
      * @param passing null when the play-by-play does not hold his game's EPA
      * @param bigPlays null when the play-by-play does not hold his game's detail
@@ -58,7 +60,7 @@ public final class PlayerUsage {
      */
     public record Game(String gsisId, String player, String position, String team, int week,
             Snaps snaps, Volume volume, Receiving receiving, Opportunities opportunities,
-            Expected expected, Passing passing, BigPlays bigPlays,
+            Formations formations, Expected expected, Passing passing, BigPlays bigPlays,
             Situations situations) {
     }
 
@@ -104,6 +106,23 @@ public final class PlayerUsage {
      */
     public record Opportunities(int redZoneTargets, int redZoneCarries, int endZoneTargets,
             Integer firstReadTargets, int airYards) {
+    }
+
+    /**
+     * His work by how the play looked, from FTN's charting of the
+     * play-by-play's targets and carries.
+     *
+     * @param playActionTargets his targets on play action
+     * @param teamPlayActionTargets his team's targets on play action
+     * @param underCenterCarries his carries with the quarterback under center
+     * @param teamUnderCenterCarries his team's carries from under center
+     * @param loadedBoxCarries his carries against eight or more defenders in the box
+     * @param otherCarries his carries against a lighter box; a carry whose
+     *        box FTN did not count is in neither
+     */
+    public record Formations(int playActionTargets, int teamPlayActionTargets,
+            int underCenterCarries, int teamUnderCenterCarries, int loadedBoxCarries,
+            int loadedBoxYards, int otherCarries, int otherYards) {
     }
 
     /**
@@ -249,18 +268,35 @@ public final class PlayerUsage {
             }
             Set<String> charted = ftn.map(PlayerUsage::chartedGames).orElse(Set.of());
             Set<PlayKey> firstReads = ftn.map(PlayerUsage::firstReads).orElse(Set.of());
+            Map<PlayKey, FtnCharting.Snap> snaps = ftn.map(PlayerUsage::snaps).orElse(Map.of());
+            Set<String> gamesWithSnaps = ftn.stream()
+                    .flatMap(charting -> charting.games().stream())
+                    .map(FtnCharting.Game::gameId)
+                    .collect(Collectors.toSet());
+            Map<TeamWeek, FormationTally> teamFormations = new HashMap<>();
             Map<Key, Tally> tallies = new HashMap<>();
             for (PlayByPlay.Opportunity play : pbp.rows()) {
                 Tally tally = tallies.computeIfAbsent(new Key(play.gsisId(), play.week()),
                         key -> new Tally(play.team()));
-                tally.add(play, firstReads.contains(new PlayKey(play.gameId(), play.playId())));
+                PlayKey playKey = new PlayKey(play.gameId(), play.playId());
+                tally.add(play, firstReads.contains(playKey));
+                FtnCharting.Snap snap = snaps.get(playKey);
+                if (snap != null) {
+                    tally.formations.add(play, snap);
+                    teamFormations.computeIfAbsent(new TeamWeek(play.team(), play.week()),
+                            ignored -> new FormationTally()).add(play, snap);
+                }
             }
             tallies.forEach((key, tally) -> pending(key.gsisId(), key.week(), tally.team));
             games.forEach((key, game) -> {
                 String gameId = gameIds.get(new TeamWeek(game.team, key.week()));
                 if (gameId != null) {
-                    game.opportunities = tallies.getOrDefault(key, new Tally(game.team))
-                            .opportunities(charted.contains(gameId));
+                    Tally tally = tallies.getOrDefault(key, new Tally(game.team));
+                    game.opportunities = tally.opportunities(charted.contains(gameId));
+                    if (gamesWithSnaps.contains(gameId)) {
+                        game.formations = tally.formations.formations(teamFormations.getOrDefault(
+                                new TeamWeek(game.team, key.week()), new FormationTally()));
+                    }
                 }
             });
         }
@@ -380,6 +416,13 @@ public final class PlayerUsage {
                 .collect(Collectors.toSet());
     }
 
+    private static Map<PlayKey, FtnCharting.Snap> snaps(FtnCharting ftn) {
+        Map<PlayKey, FtnCharting.Snap> snaps = new HashMap<>();
+        ftn.games().forEach(game -> game.snaps().forEach(snap ->
+                snaps.put(new PlayKey(game.gameId(), snap.playId()), snap)));
+        return snaps;
+    }
+
     private static Set<String> chartedGames(FtnCharting ftn) {
         if (ftn.coverage() == null) {
             return Set.of();
@@ -403,9 +446,44 @@ public final class PlayerUsage {
     private record Totals(int targets, int carries) {
     }
 
+    private static final class FormationTally {
+
+        private int playActionTargets;
+        private int underCenterCarries;
+        private int loadedBoxCarries;
+        private int loadedBoxYards;
+        private int otherCarries;
+        private int otherYards;
+
+        void add(PlayByPlay.Opportunity play, FtnCharting.Snap snap) {
+            if (play.kind() == PlayByPlay.Kind.TARGET) {
+                playActionTargets += snap.playAction() ? 1 : 0;
+                return;
+            }
+            underCenterCarries += snap.formation() == FtnCharting.Formation.UNDER_CENTER ? 1 : 0;
+            if (snap.box() == null || play.yards() == null) {
+                return;
+            }
+            if (snap.loadedBox()) {
+                loadedBoxCarries++;
+                loadedBoxYards += play.yards();
+            } else {
+                otherCarries++;
+                otherYards += play.yards();
+            }
+        }
+
+        Formations formations(FormationTally team) {
+            return new Formations(playActionTargets, team.playActionTargets, underCenterCarries,
+                    team.underCenterCarries, loadedBoxCarries, loadedBoxYards, otherCarries,
+                    otherYards);
+        }
+    }
+
     private static final class Tally {
 
         private final String team;
+        private final FormationTally formations = new FormationTally();
         private int redZoneTargets;
         private int redZoneCarries;
         private int endZoneTargets;
@@ -451,6 +529,7 @@ public final class PlayerUsage {
         private Volume volume;
         private Receiving receiving;
         private Opportunities opportunities;
+        private Formations formations;
         private Expected expected;
         private Passing passing;
         private BigPlays bigPlays;
@@ -464,7 +543,7 @@ public final class PlayerUsage {
 
         Game toGame() {
             return new Game(gsisId, player, position, team, week, snaps, volume, receiving,
-                    opportunities, expected, passing, bigPlays, situations);
+                    opportunities, formations, expected, passing, bigPlays, situations);
         }
     }
 }

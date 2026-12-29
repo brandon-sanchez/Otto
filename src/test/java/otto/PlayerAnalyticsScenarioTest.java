@@ -212,8 +212,8 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
                     assertThat(item.facts()).containsOnlyKeys("subject", "usage", "usageRanks",
                             "usageTrend", "situations", "teamPassRate", "targetsWhenBlitzed",
                             "lastSeasonDropbackShare", "efficiency", "quarterbackEfficiency",
-                            "bigPlays", "expectedPoints", "nextGenStats", "ftnCharting", "matchup",
-                            "bettingLine", "restOfSeasonSchedule");
+                            "bigPlays", "expectedPoints", "nextGenStats", "ftnCharting",
+                            "teamPlayCalling", "matchup", "bettingLine", "restOfSeasonSchedule");
                     assertThat(item.facts()).allSatisfy((fact, value) -> assertThat(value)
                             .startsWith(fact.equals("subject") ? "Isaiah Likely" : "unknown: "));
                 });
@@ -263,6 +263,71 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
                 .filteredOn(item -> item.id().matches("(usage|expected|first)-.*"))
                 .hasSize(4)
                 .allSatisfy(item -> assertThat(item.publishedAt()).isPresent());
+    }
+
+    @Test
+    void aPlayersWorkByFormationComesWithItsSamples() {
+        ravensSeasonPublished();
+        download();
+
+        assertThat(facts(evidence(LIKELY, "Isaiah Likely", "TE"), "formations-8150"))
+                .containsEntry("playActionTargets", "5 of his team's 5 (100%)")
+                .doesNotContainKey("underCenterCarries");
+        List<EvidenceItem> henry = evidence(HENRY, "Derrick Henry", "RB");
+        assertThat(facts(henry, "formations-3198"))
+                .containsEntry("underCenterCarries", "3 of his team's 3 (100%)")
+                .containsEntry("against8OrMoreInTheBox", "9.0 yards a carry on 2 carries")
+                .containsEntry("againstFewerInTheBox", "6.5 yards a carry on 2 carries");
+        assertThat(henry).filteredOn(item -> item.id().equals("formations-3198"))
+                .extracting(EvidenceItem::source)
+                .containsExactly("nflverse:ftn_charting+pbp");
+    }
+
+    @Test
+    void carriesWithNoYardsStoredGiveNoAverage() {
+        ravensSeasonPublished();
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.PBP_2026_PATH)).willReturn(aResponse()
+                .withBody(blankColumn("nflverse/play-by-play-likely.csv", "rushing_yards"))));
+        download();
+
+        assertThat(facts(evidence(HENRY, "Derrick Henry", "RB"), "formations-3198"))
+                .containsEntry("against8OrMoreInTheBox", "none with a box count and yards stored");
+    }
+
+    private static String blankColumn(String fixture, String column) {
+        List<String> lines = Fixtures.read(fixture).lines().toList();
+        int blank = List.of(lines.getFirst().split(",")).indexOf(column);
+        return lines.stream().map(line -> {
+            String[] cells = line.split(",", -1);
+            cells[blank] = line.equals(lines.getFirst()) ? column : "";
+            return String.join(",", cells);
+        }).collect(Collectors.joining("\n"));
+    }
+
+    @Test
+    void howHisTeamCallsPlaysComesBesideTheLeague() {
+        ravensSeasonPublished();
+        download();
+
+        assertThat(facts(evidence(HENRY, "Derrick Henry", "RB"), "play-calling-3198"))
+                .containsEntry("motion", "31% of 26 plays, league 31%")
+                .containsEntry("runPassOptions", "4% of 26 plays, league 4%")
+                .containsEntry("playAction", "23% of 22 dropbacks, league 23%")
+                .containsEntry("gamesCharted", "4 of 4");
+    }
+
+    @Test
+    void withoutFtnsChartingHisTeamsPlayCallingIsUnknown() {
+        ravensSeasonPublished();
+        feedDown(NflverseStubs.FTN_RELEASE_PATH);
+        download();
+
+        List<EvidenceItem> likely = evidence(LIKELY, "Isaiah Likely", "TE");
+
+        assertThat(facts(likely, "unknown-8150")).containsEntry("teamPlayCalling",
+                "unknown: Otto has no FTN charting stored for his team this season");
+        assertThat(likely).extracting(EvidenceItem::id)
+                .doesNotContain("formations-8150", "play-calling-8150");
     }
 
     @ParameterizedTest

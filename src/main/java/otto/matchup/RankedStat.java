@@ -9,7 +9,8 @@ import otto.nflverse.NflverseStore;
  * A stat {@link LeagueRankings} can rank, with the rules every rank of
  * it follows.
  */
-public sealed interface RankedStat permits PlayerStat, DefenseStat, ScheduleStat, OffenseStat {
+public sealed interface RankedStat permits PlayerStat, DefenseStat, ScheduleStat, OffenseStat,
+        TeamStat {
 
     /** Returns the stat's constant name, such as "TARGET_SHARE". */
     String name();
@@ -31,13 +32,12 @@ public sealed interface RankedStat permits PlayerStat, DefenseStat, ScheduleStat
     int minimumSample(int weeks);
 
     /**
-     * Returns true when rank 1 is the highest value. A player stat ranks
-     * the most first. A defense stat ranks the toughest defense first: the
-     * highest value when more is bad news for the offense facing it, such
-     * as pressure rate, and the lowest when more is good news, such as
-     * fantasy points allowed. A remaining schedule ranks the hardest
-     * first, the one whose opponents allow the fewest points. A team stat
-     * ranks the most first.
+     * Returns true when rank 1 is the highest value. Rank 1 is the most of a
+     * player or offense stat, the toughest defense, the hardest remaining
+     * schedule, and an offense's best on a team stat. The toughest defense has
+     * the highest value when more is bad news for the offense facing it, such
+     * as pressure rate, and the lowest when more is good news, such as fantasy
+     * points allowed.
      */
     boolean highestRanksFirst();
 

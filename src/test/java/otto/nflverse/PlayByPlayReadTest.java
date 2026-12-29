@@ -17,7 +17,8 @@ class PlayByPlayReadTest {
             "season_type", "posteam", "defteam", "play_type", "yardline_100", "air_yards",
             "rush_attempt", "two_point_attempt", "receiver_player_id", "rusher_player_id",
             "passer_player_id", "qb_scramble", "down", "half_seconds_remaining", "wp", "xpass",
-            "pass", "qb_epa", "cpoe", "receiving_yards", "rushing_yards");
+            "pass", "qb_epa", "cpoe", "receiving_yards", "rushing_yards",
+            "run_location", "sack", "qb_hit");
 
     private static final Map<String, String> PASS = Map.ofEntries(
             Map.entry("game_id", "2026_01_SF_LA"), Map.entry("play_id", "40"),
@@ -26,7 +27,8 @@ class PlayByPlayReadTest {
             Map.entry("yardline_100", "50"), Map.entry("receiver_player_id", "00-1"),
             Map.entry("passer_player_id", "00-2"), Map.entry("down", "1"),
             Map.entry("half_seconds_remaining", "900"), Map.entry("wp", "0.5"),
-            Map.entry("xpass", "0.5"), Map.entry("pass", "1"));
+            Map.entry("xpass", "0.5"), Map.entry("pass", "1"),
+            Map.entry("sack", "0"), Map.entry("qb_hit", "0"));
 
     private static String pass(Map<String, String> changes) {
         return COLUMNS.stream()

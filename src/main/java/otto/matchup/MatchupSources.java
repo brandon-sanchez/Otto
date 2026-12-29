@@ -1,5 +1,7 @@
 package otto.matchup;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 
@@ -32,7 +34,8 @@ public final class MatchupSources {
 
     private Optional<PlayerUsage> usage;
     private Optional<PressureRates> pressureRates;
-    private Optional<BlitzRates> blitzRates;
+    private final Map<WeekSpan, Optional<BlitzRates>> blitzRates = new HashMap<>();
+    private final Map<WeekSpan, Optional<LeaguePlays>> plays = new HashMap<>();
     private RushingContact rushingContact;
     private Optional<ScheduleStrength> scheduleStrength;
 
@@ -92,12 +95,24 @@ public final class MatchupSources {
      * or the player register is not stored, or they cover different seasons.
      */
     public Optional<BlitzRates> blitzRates() {
-        if (blitzRates == null) {
-            blitzRates = store.playByPlay().flatMap(plays -> store.ftnCharting()
-                    .flatMap(charting -> store.players()
-                            .flatMap(players -> BlitzRates.of(plays, charting, players))));
-        }
-        return blitzRates;
+        return blitzRates(WeekSpan.SEASON);
+    }
+
+    /** Returns the blitz rates over a span of weeks; empty as {@link #blitzRates()} is. */
+    public Optional<BlitzRates> blitzRates(WeekSpan span) {
+        return blitzRates.computeIfAbsent(span, weeks -> store.playByPlay()
+                .flatMap(held -> store.ftnCharting().flatMap(charting -> store.players()
+                        .flatMap(players -> BlitzRates.of(held, charting, players, weeks)))));
+    }
+
+    /**
+     * Returns every team's plays over a span of weeks; empty when no
+     * play-by-play is stored or it holds no play in the span.
+     */
+    public Optional<LeaguePlays> plays(WeekSpan span) {
+        return plays.computeIfAbsent(span, weeks -> store.playByPlay()
+                .map(held -> LeaguePlays.of(held, store.ftnCharting(), weeks))
+                .filter(league -> league.weeks() != null));
     }
 
     /**

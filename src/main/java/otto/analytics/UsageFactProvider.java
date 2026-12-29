@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 import otto.advice.EvidenceItem;
+import otto.matchup.FormationFacts;
 import otto.matchup.Position;
 import otto.matchup.RankWords;
 import otto.matchup.Ranking;
@@ -43,6 +44,7 @@ final class UsageFactProvider implements FactProvider {
                 yield Stream.of(looks(subject, played, totals), carries(subject, played, totals),
                                 trend(subject, played), expectedPoints(subject, played, totals),
                                 firstReads(subject, played, totals),
+                                formations(subject, played, totals),
                                 weeksLeftOut(subject, totals))
                         .flatMap(List::stream)
                         .toList();
@@ -160,6 +162,23 @@ final class UsageFactProvider implements FactProvider {
                         "how often he was the first receiver his quarterback looked for",
                         Map.of("firstReadTargets", String.valueOf(reads.value()),
                                 "weeks", weeks(played, reads))));
+    }
+
+    private static List<PlayerFact> formations(Subject subject, Subject.Season.Played played,
+            UsageTotals totals) {
+        if (!catches(subject) || totals.firstReads().value() == null) {
+            return List.of();
+        }
+        UsageTotals.Part<PlayerUsage.Formations> work = totals.formations();
+        if (work.value() == null) {
+            return List.of(new PlayerFact.Unknown(PlayerFact.Kind.FTN_CHARTING, "workByFormation",
+                    "Otto has no FTN formations stored for his games"));
+        }
+        Map<String, String> facts = FormationFacts.of(work.value(), subject.position());
+        facts.put("weeks", weeks(played, work));
+        return List.of(known(PlayerFact.Kind.FTN_CHARTING, "formations", subject,
+                List.of(FeedId.FTN_CHARTING, FeedId.PLAY_BY_PLAY),
+                "his work by how the play looked", facts));
     }
 
     private static List<PlayerFact> weeksLeftOut(Subject subject, UsageTotals totals) {

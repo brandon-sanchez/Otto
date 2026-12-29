@@ -9,31 +9,30 @@ import java.util.OptionalDouble;
 import otto.format.Dot;
 
 /**
- * One stat ranked across the league: every player at one position, or
- * every defense against one position.
+ * One stat ranked across the league: every player at one position or at all of
+ * them, or every defense, remaining schedule or offense.
  *
- * <p>Ranks follow the football analyst's convention. Among defenses,
- * rank 1 is the toughest matchup and the last the easiest, so "1st in
- * fantasy points allowed" allows the fewest and "1st in pressure rate"
- * pressures the most, the same way round as {@code DefenseVersusPosition}.
- * Among remaining schedules, rank 1 is the hardest. Among players, rank 1
- * is the most of the stat. {@link #tone(Placement)} says whether a rank is good or bad news
- * for the fantasy player.
+ * <p>Ranks follow the football analyst's convention. Among defenses, rank 1 is
+ * the toughest matchup and the last the easiest, so "1st in fantasy points
+ * allowed" allows the fewest and "1st in pressure rate" pressures the most, the
+ * same way round as {@code DefenseVersusPosition}. Among remaining schedules,
+ * rank 1 is the hardest. Among players, rank 1 is the most of the stat.
+ * {@link #tone(Placement)} says whether a rank is good or bad news for the
+ * fantasy player.
  *
- * <p>Equal values share a rank, so two players tied for second are both
- * 2nd and the next is 4th. {@link Placement#rankFromBottom()} counts the
- * same way from the other end, for "bottom 5" or "last".
+ * <p>Equal values share a rank, so two players tied for second are both 2nd and
+ * the next is 4th. {@link Placement#rankFromBottom()} counts the same way from
+ * the other end, for "bottom 5" or "last".
  *
- * @param stat the stat ranked
- * @param position the position the players play, the defenses face, or
- *        the remaining schedules are rated for; null for a player stat
- *        ranked across every position
+ * @param position the position the players play, the defenses face, or the
+ *        remaining schedules are rated for; null for a team stat and for a
+ *        player stat ranked across every position
  * @param weeks the weeks the values are drawn from
  * @param population who is ranked, which is everyone in {@code ranked}
  * @param ranked the ranked entries, rank 1 first; ties are in id order
  * @param unranked the entries that were measured but not ranked, in id order
- * @param unmatched the source's names that the player register cannot
- *        place at any position, so they are in no population; sorted
+ * @param unmatched the source's names that the player register cannot place at
+ *        any position, so they are in no population; sorted
  */
 public record Ranking(RankedStat stat, Position position, Weeks weeks, Population population,
         List<Placement> ranked, List<Unranked> unranked, List<String> unmatched) {
@@ -144,6 +143,10 @@ public record Ranking(RankedStat stat, Position position, Weeks weeks, Populatio
         return rankGroup(stat, "players", weeks, measurements);
     }
 
+    static Ranking rankTeams(TeamStat stat, Weeks weeks, List<Measurement> measurements) {
+        return rank(stat, null, group(stat, null), weeks, measurements);
+    }
+
     static Ranking rankGroup(PlayerStat stat, String group, Weeks weeks,
             List<Measurement> measurements) {
         return rank(stat, null, group, weeks, measurements);
@@ -193,25 +196,28 @@ public record Ranking(RankedStat stat, Position position, Weeks weeks, Populatio
             case DefenseStat _, ScheduleStat _ -> false;
             case PlayerStat player -> player.direction() == Direction.HIGHER_IS_BETTER;
             case OffenseStat _ -> passingHelps();
+            case TeamStat team -> team.side() == TeamStat.Side.OFFENSE;
         };
         return Tone.of(placement.rank(), placement.rankFromBottom(), population.size(),
                 firstIsGood);
     }
 
     /**
-     * Returns the coloured dot a message shows beside the place: a
-     * defense or remaining schedule by its {@link Dot#matchup} band, a
-     * player stat by {@link Dot#positionStat} within one position and by
-     * {@link Dot#quarter} across positions, counted from
-     * the end that is good for his fantasy output. A team stat takes its
-     * quarter of the league: a pass-heavy offense is good news for every
-     * position but running back.
+     * Returns the coloured dot a message shows beside the place:
+     * {@link Dot#matchup} for a defense or remaining schedule,
+     * {@link Dot#positionStat} for a player stat within one position, and
+     * {@link Dot#quarter} for an offense or a player stat across positions.
+     * Places count from the end that is good for his fantasy output; a
+     * pass-heavy offense is good news for every position but running back.
      */
     public Dot dot(Placement placement) {
         return switch (stat) {
             case DefenseStat _, ScheduleStat _ -> Dot.matchup(placement.rank());
             case OffenseStat _ -> Dot.quarter(passingHelps() ? placement.rank()
                     : placement.rankFromBottom(), population.size());
+            case TeamStat team -> team.side() == TeamStat.Side.DEFENSE
+                    ? Dot.matchup(placement.rank())
+                    : Dot.quarter(placement.rank(), population.size());
             case PlayerStat player -> {
                 int fantasyRank = player.direction() == Direction.HIGHER_IS_BETTER
                         ? placement.rank()
@@ -255,6 +261,7 @@ public record Ranking(RankedStat stat, Position position, Weeks weeks, Populatio
             case DefenseStat _ -> "defenses";
             case ScheduleStat _, OffenseStat _ -> "teams";
             case PlayerStat _ -> position.plural();
+            case TeamStat team -> team.side() == TeamStat.Side.OFFENSE ? "offenses" : "defenses";
         };
     }
 }

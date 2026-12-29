@@ -108,6 +108,22 @@ class LeagueRankToolScenarioTest extends WireSeamTest {
     }
 
     @Test
+    void aTeamStatNeedsNoPositionAndShowsItsSample() {
+        SleeperStubs.healthyInSeason(sleeper);
+        NflverseStubs.chargersUsage(nflverse);
+        feeds.updateIfDue();
+
+        LeagueRankLookup.Answer facts = tools.getLeagueRank("loaded_box_rate", null, "Chargers")
+                .facts();
+
+        assertThat(facts.stat()).isEqualTo("share of runs with 8 or more in the box");
+        assertThat(facts.position()).isNull();
+        assertThat(facts.asked().rank()).isEqualTo("1st");
+        assertThat(facts.asked().quoted()).isEqualTo("🔴 Share of runs with 8 or more in the box: "
+                + "<b>1st</b> of 2 (3%, on 30 carries)");
+    }
+
+    @Test
     void anUnknownStatOrAPositionTheStatDoesNotCoverIsUnavailable() {
         feedsReady();
 

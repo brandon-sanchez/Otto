@@ -160,9 +160,9 @@ You can ask about:
 - **Your team.** Where it is strong or thin against every team in the league, with numbers, and up to three moves to fix it. Whether you are contending or rebuilding, and every other team's direction.
 - **Trades.** Whether a trade is fair, priced two ways: what it does for each roster this season, and what both sides are worth on the trade market. Named offers to send to named managers, with why each one would say yes. Near and after the deadline, answers say whether trading is still open.
 - **Buy low, sell high.** Players whose usage held while their points slumped, players scoring above what their usage is worth, and whether to trade for an injured player.
-- **Players and stats.** News, ceiling and floor, snap share, target share, air yards, average depth of target, explosive plays, third-down, two-minute and goal-line roles, a quarterback's EPA per dropback and completion rate over expected, Next Gen Stats, where a player ranks, the top 10 (or up to 50) at any stat, a team's usage by position, and how pass-heavy it is.
+- **Players and stats.** News, ceiling and floor, snap share, target share, air yards, average depth of target, explosive plays, third-down, two-minute and goal-line roles, a quarterback's EPA per dropback and completion rate over expected, Next Gen Stats, where a player ranks, the top 10 (or up to 50) at any stat, a team's usage by position, and how pass-heavy it is. How a player is used by formation (play-action targets, under-center carries, yards a carry against a loaded box), and how much a team uses motion, play action, run-pass options and each formation.
 - **Trends.** A player's snap share, target share, carry share or fantasy points week by week, with byes marked, and whether his role is growing or it's too early to say.
-- **Matchups.** How a defense ranks against a position, which of its starters are out, and how hard a team's remaining schedule is.
+- **Matchups.** How a defense ranks against a position, how often it blitzes and loads the box, which of its starters are out, and how hard a team's remaining schedule is.
 - **Game totals.** Which of your games betting markets expect to be high scoring, and how many points each team is implied for.
 - **Weather.** Which of your outdoor games has wind, heavy rain, snow or extreme cold in the forecast. Otto reads it hourly in the last day before kickoff.
 - **The league.** Standings, the playoff race, and another manager's roster.
@@ -189,7 +189,7 @@ It handles redraft, keeper and dynasty leagues, Superflex and two-quarterback li
 Every source is free.
 
 - **Sleeper.** Leagues, rosters, matchups, transactions, projections, stats, player news and trending adds.
-- **nflverse.** Play-by-play, snap counts, depth charts, weekly rosters and the schedule with its betting lines, plus the Next Gen Stats, Pro Football Reference and FTN charting files it publishes. Snap counts come from its `snap_counts_new` file, not the one built from Pro Football Reference.
+- **nflverse.** Play-by-play, snap counts, depth charts, weekly rosters and the schedule with its betting lines, plus the Next Gen Stats, Pro Football Reference and FTN charting files it publishes. FTN's charting is free to use with credit under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Snap counts come from its `snap_counts_new` file, not the one built from Pro Football Reference.
 - **FantasyCalc.** Trade-market values from real trades, read once a day, with **DynastyProcess** as the backup.
 - **Open-Meteo.** [Weather data by Open-Meteo.com](https://open-meteo.com/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its free API is for non-commercial use.
 - **NFL team sites.** Each team's own injury reports and inactives, read from its news feed.

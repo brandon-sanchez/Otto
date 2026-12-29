@@ -51,6 +51,13 @@ public final class RankWords {
         return String.format(Locale.ROOT, "%.0f%%", share * 100);
     }
 
+    /** Returns a rate with what it is out of, such as "24% of 41 dropbacks", or "unknown". */
+    public static String rate(Rate rate, String pluralUnit) {
+        return rate.value().isEmpty() ? "unknown"
+                : "%s of %s".formatted(percent(rate.value().getAsDouble()),
+                        count(rate.of(), pluralUnit));
+    }
+
     /** Returns a count with its unit, singular for one: "1 game", "41 dropbacks". */
     public static String count(int sample, String pluralUnit) {
         return "%d %s".formatted(sample, sample == 1 ? singular(pluralUnit) : pluralUnit);
@@ -87,6 +94,13 @@ public final class RankWords {
                             position == Position.RB ? "bad" : "good", position.plural(),
                             OffenseStat.NEUTRAL_PLAYS);
         }
+        if (stat instanceof TeamStat team) {
+            return "1st is the %s, the one with the %s %s".formatted(
+                    team.side() == TeamStat.Side.OFFENSE ? "best offense"
+                            : "toughest defense to face",
+                    team.highestRanksFirst() ? "highest" : "lowest",
+                    team.label());
+        }
         if (stat instanceof DefenseStat) {
             return "1st is the toughest defense for %s to face, the one with the %s %s; "
                     .formatted(position.plural(), stat.highestRanksFirst() ? "highest" : "lowest",
@@ -105,15 +119,21 @@ public final class RankWords {
      * or bad news for his fantasy output.
      */
     public static String matchup(Ranking ranking, Ranking.Placement placement) {
-        String plural = ranking.position().plural();
         return switch (ranking.stat()) {
             case DefenseStat _ -> "%s matchup for %s".formatted(
-                    toughness(placement.rank()), plural);
+                    toughness(placement.rank()), ranking.position().plural());
             case ScheduleStat _ -> "%s remaining schedule for %s".formatted(
-                    toughness(placement.rank()), plural);
+                    toughness(placement.rank()), ranking.position().plural());
             case OffenseStat _ -> switch (ranking.tone(placement)) {
-                case BAD -> "bad news for " + plural;
-                case GOOD -> "good news for " + plural;
+                case BAD -> "bad news for " + ranking.position().plural();
+                case GOOD -> "good news for " + ranking.position().plural();
+                case NEUTRAL -> "the middle of the league";
+            };
+            case TeamStat team when team.side() == TeamStat.Side.DEFENSE ->
+                "%s matchup for an offense".formatted(toughness(placement.rank()));
+            case TeamStat _ -> switch (ranking.tone(placement)) {
+                case BAD -> "bad news for that offense";
+                case GOOD -> "good news for that offense";
                 case NEUTRAL -> "the middle of the league";
             };
             case PlayerStat _ -> switch (ranking.tone(placement)) {
@@ -132,15 +152,16 @@ public final class RankWords {
      * {@link #placed}.
      */
     public static Optional<String> matchupLine(Ranking ranking, Ranking.Placement placement) {
-        String group = group(Set.of(ranking.position()));
         String rank = "%s <b>%s</b>".formatted(Dot.matchup(placement.rank()).emoji(),
                 Ordinal.of(placement.rank()));
         return switch (ranking.stat()) {
-            case DefenseStat _ -> Optional.of("%s against %s".formatted(rank, group));
-            case ScheduleStat _ -> Optional.of(
-                    "%s hardest remaining schedule for %s".formatted(rank, group));
+            case DefenseStat _ -> Optional.of("%s against %s".formatted(rank,
+                    group(Set.of(ranking.position()))));
+            case ScheduleStat _ -> Optional.of("%s hardest remaining schedule for %s"
+                    .formatted(rank, group(Set.of(ranking.position()))));
             case OffenseStat _ -> Optional.of("%s <b>%s</b> most pass-heavy offense".formatted(
                     ranking.dot(placement).emoji(), Ordinal.of(placement.rank())));
+            case TeamStat _ -> Optional.of(line(ranking, placement));
             case PlayerStat _ -> Optional.empty();
         };
     }
@@ -179,16 +200,17 @@ public final class RankWords {
     }
 
     /**
-     * Returns a player's rank as the line a ranks answer shows, rank
-     * first and bold, coloured by {@link Ranking#dot}: "🟢 Carries per
-     * game: <b>4th</b> of 79 (18.6)". A per-attempt stat adds its
-     * sample: "(5.1, on 40 carries)".
+     * Returns a rank as the line a ranks answer shows, coloured by
+     * {@link Ranking#dot}: "🟢 Carries per game: <b>4th</b> of 79 (18.6)". A
+     * per-attempt stat and a team's rank add the sample: "(5.1, on 40
+     * carries)".
      */
     public static String line(Ranking ranking, Ranking.Placement placement) {
         String value = value(ranking.stat(), placement.value());
-        String figure = ranking.stat() instanceof PlayerStat player && player.perAttempt()
-                ? "%s, on %s".formatted(value, count(placement.sample(), player.sampleUnit()))
-                : value;
+        String figure = ranking.stat() instanceof PlayerStat player && !player.perAttempt()
+                ? value
+                : "%s, on %s".formatted(value,
+                        count(placement.sample(), ranking.stat().sampleUnit()));
         String label = ranking.stat().label();
         return "%s %s: <b>%s</b> of %d (%s)".formatted(ranking.dot(placement).emoji(),
                 label.substring(0, 1).toUpperCase(Locale.ROOT) + label.substring(1),
