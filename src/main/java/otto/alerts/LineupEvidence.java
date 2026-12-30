@@ -109,7 +109,7 @@ final class LineupEvidence {
     static Draft legality(AlertCandidate candidate, RosterSnapshot roster, WeekFacts week,
             Instant rosterReadAt, Instant now, Instant kickoff, PlayerAnalytics.Week analytics) {
         LineupEvidence builder = new LineupEvidence(roster, week, rosterReadAt, now, analytics);
-        int slotIndex = Integer.parseInt(candidate.facts().get("slotIndex"));
+        int slotIndex = Integer.parseInt(candidate.facts().get(LineupLegalityDetector.SLOT_INDEX));
         Slot slot = week.startingSlots().get(slotIndex);
         String playerId = candidate.playerId();
         if (playerId != null) {

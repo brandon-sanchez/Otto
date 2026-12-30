@@ -214,4 +214,71 @@ class RosterMoveEdgeCaseScenarioTest extends WireSeamTest {
 
         assertThat(onlyMove()).contains("Pick up Tank Bigsby.");
     }
+
+    @Test
+    void followingTheAdviceNeverLeadsToTheOppositeAdvice() {
+        check(week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster()
+                .projecting(RosterMoveLeague.BIGSBY, 136));
+        clock.advance(Duration.ofHours(2));
+
+        check(new RosterMoveLeague(sleeper, 17, AFTER_WEEK_16).withBarkleyOnTheUsersReserve()
+                .lineup(2, JACOBS).userRosters(RosterMoveLeague.BIGSBY)
+                .projecting(RosterMoveLeague.BIGSBY, 136));
+
+        assertThat(onlyMove()).contains("this week I'd start Josh Jacobs");
+        assertThat(sent()).noneMatch(key -> key.contains("9225-over-5850"));
+    }
+
+    @Test
+    void aSlotAlreadyLeftEmptyIsFilled() {
+        check(week(17, AFTER_WEEK_16).withBarkleyOnTheUsersReserve().lineup(2, "0"));
+
+        assertThat(onlyMove()).contains("this week I'd start Bijan Robinson in your empty RB spot.");
+        assertThat(eventLog.all()).filteredOn(event -> event.type() == EventType.ALERT_SENT)
+                .extracting(event -> event.facts().get("text")).containsOnly(onlyMove());
+    }
+
+    @Test
+    void aSlotOttoCannotReadIsOnlyFilledFromTheSamePosition() {
+        String love = "8135";
+        check(week(17, AFTER_WEEK_16).slotType(6, "WRRB_FLEX").startingBarkleyIn(6)
+                .lineup(8, WILSON).userRosters(WILSON).projecting(love, 200));
+
+        assertThat(onlyMove()).contains("this week I'd start Josh Jacobs in Barkley's spot.");
+    }
+
+    @Test
+    void aBenchPlayerFillsOneSlotWhenATradeAndAnInjuryBothNeedHim() {
+        RosterMoveLeague league = week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster()
+                .projecting(WILSON, 119);
+        alsoMoved("2026,2026-12-28,trades,TR01,Traded,00-0037740,WIL1,Garrett Wilson,Garrett,"
+                + "Wilson,PIT,NYJ");
+
+        check(league);
+
+        assertThat(eventLog.all()).filteredOn(event -> event.key().startsWith("alert:roster-move:"))
+                .extracting(event -> event.facts().get("text"))
+                .anyMatch(text -> text.contains("Start Josh Jacobs over Garrett Wilson"))
+                .anyMatch(text -> text.contains("I'd start Bigsby in Barkley's spot"));
+    }
+
+    @Test
+    void aBenchPlayerFillingASlotIsNotAlsoSwappedForSomeoneElse() {
+        check(week(17, AFTER_WEEK_16).startingBarkleyIn(6).projecting("4034", 90));
+
+        assertThat(onlyMove()).contains("this week I'd start Josh Jacobs in Barkley's spot.");
+        assertThat(sent()).noneMatch(key -> key.contains(":5850-over-"));
+    }
+
+    @Test
+    void oneGoodGameIsNotRecentForm() {
+        RosterMoveLeague league = week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster()
+                .projecting(RosterMoveLeague.BIGSBY, 136);
+        statsAre(back(BARKLEY_GSIS, 15, 15, 3), back(BIGSBY_GSIS, 16, 14, 2),
+                back("00-0035700", 16, 20, 5).replace(",PHI,", ",GB,"));
+
+        check(league);
+
+        assertThat(onlyMove()).contains("I'd start Bigsby in Barkley's spot this week too");
+    }
 }
