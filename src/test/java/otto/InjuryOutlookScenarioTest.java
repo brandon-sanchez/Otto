@@ -247,6 +247,28 @@ class InjuryOutlookScenarioTest extends WireSeamTest {
     }
 
     @Test
+    void anOldStoryIsLeftOutEvenWhenTheScheduleLacksHisLastGame() throws Exception {
+        week15().injured(JACOBS, "Out", "Ankle");
+        open();
+        SleeperStubs.stubStory(sleeper, JACOBS, "Josh Jacobs out for the season",
+                Instant.parse("2026-10-01T18:00:00Z"));
+
+        assertThat(about("Josh Jacobs")).contains("usually miss about two games");
+    }
+
+    @Test
+    void aGameAlreadyPlayedThisWeekIsHisLastGame() throws Exception {
+        week(15, Instant.parse("2026-12-21T18:00:00Z"))
+                .injured(RosterMoveLeague.BIGSBY, "Out", "Ankle");
+        NflverseStubs.rosterMovesThrough(nflverse, 15);
+        open();
+        SleeperStubs.stubStory(sleeper, RosterMoveLeague.BIGSBY,
+                "Tank Bigsby out for the season", Instant.parse("2026-12-16T19:00:00Z"));
+
+        assertThat(about("Tank Bigsby")).doesNotContain("for the season");
+    }
+
+    @Test
     void aStorysRangeStartsNoSoonerThanInjuredReserveAllows() throws Exception {
         week(11, Instant.parse("2026-11-21T18:00:00Z")).startingBarkley();
         NflverseStubs.barkleyReservedOn(nflverse, "2026-11-17");

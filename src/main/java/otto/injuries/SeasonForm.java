@@ -36,9 +36,10 @@ final class SeasonForm {
         return games(nflverse, gsisId, week).mapToInt(WeeklyStats.StatLine::week).max();
     }
 
+    /** Returns his last game this season, counting one already played in {@code week}. */
     static Optional<WeeklyStats.StatLine> lastGame(NflverseStore nflverse, String gsisId,
             int week) {
-        return games(nflverse, gsisId, week)
+        return games(nflverse, gsisId, week + 1)
                 .max(Comparator.comparingInt(WeeklyStats.StatLine::week));
     }
 

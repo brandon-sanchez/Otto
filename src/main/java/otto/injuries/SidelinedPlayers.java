@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
+import java.util.function.Predicate;
 
 import org.springframework.stereotype.Component;
 
@@ -111,45 +112,52 @@ class SidelinedPlayers {
         Instant now = clock.instant();
         ReturnTimeline timeline = ReturnTimeline.from(
                 research.refresh(player.playerId()).research(), now);
-        Instant lastGame = gsisId.flatMap(id -> lastKickoff(id, week))
-                .orElse(Instant.MIN);
+        Predicate<Cited> isNews = story -> gsisId
+                .flatMap(id -> SeasonForm.lastGame(nflverse, id, week))
+                .map(game -> cameAfter(story, game, now, week))
+                .orElse(true);
         return switch (timeline) {
-            case ReturnTimeline.SeasonEnding(Cited source) when isNews(source, lastGame) ->
+            case ReturnTimeline.SeasonEnding(Cited source) when isNews.test(source) ->
                     Optional.<Return>of(new Return.SeasonOver(source));
             case ReturnTimeline.WeeksOut(int fewest, int most, Cited source)
-                    when isNews(source, lastGame) -> {
-                int weeksAgo = (int) (Duration.between(source.published(), now).toDays()
-                        / DAYS_PER_WEEK);
+                    when isNews.test(source) -> {
+                int weeksAgo = weeksSince(source, now);
                 yield Optional.of(most <= weeksAgo ? new Return.Overdue(source)
                                 : new Return.WeeksOut(Math.max(1, fewest - weeksAgo),
                                         most - weeksAgo, source));
             }
-            case ReturnTimeline.ByWeek(int back, Cited source) when isNews(source, lastGame) ->
+            case ReturnTimeline.ByWeek(int back, Cited source) when isNews.test(source) ->
                     Optional.of(back <= week ? new Return.Overdue(source)
                                     : new Return.DueBack(back, source));
-            case ReturnTimeline.NoTimetable(Cited source) when isNews(source, lastGame) ->
+            case ReturnTimeline.NoTimetable(Cited source) when isNews.test(source) ->
                     Optional.<Return>of(new Return.NoTimetable(source));
             default -> Optional.empty();
         };
     }
 
-    /** A story from before his last game is about an injury he came back from. */
-    private static boolean isNews(Cited story, Instant lastGame) {
-        return story.published().isAfter(lastGame);
+    /**
+     * Whether a story came out after a game kicked off; one from before it is
+     * about an injury he came back from. Counts in weeks when the schedule
+     * doesn't have the game.
+     */
+    private boolean cameAfter(Cited story, WeeklyStats.StatLine game, Instant now, int week) {
+        return kickoff(game).map(story.published()::isAfter)
+                .orElseGet(() -> week - weeksSince(story, now) >= game.week());
     }
 
-    /** Returns when his last game this season kicked off; empty when he hasn't played one. */
-    private Optional<Instant> lastKickoff(String gsisId, int week) {
+    private static int weeksSince(Cited story, Instant now) {
+        return (int) (Duration.between(story.published(), now).toDays() / DAYS_PER_WEEK);
+    }
+
+    private Optional<Instant> kickoff(WeeklyStats.StatLine played) {
         String season = nflverse.weeklyStats().map(WeeklyStats::season).orElse("");
-        return SeasonForm.lastGame(nflverse, gsisId, week)
-                .flatMap(played -> nflverse.schedule().map(Schedule::rows).stream()
-                        .flatMap(List::stream)
-                        .filter(game -> game.season().equals(season)
-                                && game.week() == played.week()
-                                && (game.home().equals(played.team())
-                                        || game.away().equals(played.team())))
-                        .map(Schedule.Game::kickoff)
-                        .findFirst());
+        return nflverse.schedule().map(Schedule::rows).stream()
+                .flatMap(List::stream)
+                .filter(game -> game.season().equals(season) && game.week() == played.week()
+                        && (game.home().equals(played.team())
+                                || game.away().equals(played.team())))
+                .map(Schedule.Game::kickoff)
+                .findFirst();
     }
 
     private Optional<Return> usual(Optional<String> gsisId, Optional<String> bodyPart,
