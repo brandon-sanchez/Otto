@@ -276,12 +276,10 @@ final class MoveWording {
                 + PARAGRAPH + thisWeek(thisWeek, newcomer, finalWeek ? "next year" : "later");
         boolean back = takeover.runningBack();
         String had = work(takeover.before().perGame(), back);
-        String now = takeover.since().count() == 0
-                ? "%s had %s a game before that, and he hasn't played since.".formatted(loser, had)
-                : "%s went from %s a game to %s.".formatted(loser, had,
-                        work(takeover.since().perGame(), back));
-        return new Text(message, "%s has had %s a game since he signed. %s".formatted(newcomer,
-                work(takeover.newcomers().perGame(), back), now)
+        return new Text(message, "%s has had %s a game with the %s. %s went from %s a game to %s."
+                .formatted(newcomer, work(takeover.newcomers().perGame(), back),
+                        TeamNames.nickname(takeover.team()), loser, had,
+                        work(takeover.since().perGame(), back))
                 + PARAGRAPH + projection(newcomer, projected, against));
     }
 

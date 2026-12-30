@@ -110,6 +110,10 @@ public class RosterMoves {
 
     private record Findings(Instant at, List<Trade> trades, List<Injury> injuries,
             List<Takeover> takeovers, Map<String, List<Double>> recentPoints) {
+
+        private Findings {
+            takeovers = takeovers == null ? List.of() : takeovers;
+        }
     }
 
     private record Trade(String playerId, LocalDate date, TradeEffect effect) {
@@ -270,7 +274,7 @@ public class RosterMoves {
                 position, week.scoring());
         int debut = newcomers.games().stream().mapToInt(Workload.Game::week).min()
                 .orElse(Integer.MAX_VALUE);
-        return new Takeover(playerId, name, team, signing.date(), newcomer,
+        return new Takeover(playerId, name, team, sources.transactions().season(), newcomer,
                 Workload.of(sources.stats(), gsisId, team, played -> played < debut, position,
                         week.scoring()),
                 Workload.of(sources.stats(), gsisId, team, played -> played >= debut, position,
@@ -368,7 +372,7 @@ public class RosterMoves {
             MoveWording.Text text) {
         return new RosterMove(key(kind, news.playerId(), news.date()), news.playerId(),
                 news.effect().player(), news.effect().to(), null, swap,
-                swap.starting(), null, text.message(), text.why());
+                swap.starting(), null, null, text.message(), text.why());
     }
 
     private static List<Schedule.Game> gamesFrom(Sources sources, String team, LocalDate day) {
@@ -493,7 +497,8 @@ public class RosterMoves {
         return Optional.of(new RosterMove(key("backfill", playerId, injury.date()), playerId,
                 injury.name(), injury.team(), best.player().playerId(),
                 plan.settled().orElse(null), plan.starts().orElse(null),
-                plan.fills().isPresent() ? plan.fills().getAsInt() : null, text.message(), text.why()));
+                plan.fills().isPresent() ? plan.fills().getAsInt() : null, null,
+                text.message(), text.why()));
     }
 
     private static Optional<RosterMove> takenOver(Takeover takeover, Findings findings,
@@ -503,7 +508,9 @@ public class RosterMoves {
         DirectoryPlayer newcomer = takeover.newcomer();
         OptionalDouble projection = impact.projection(newcomer);
         if (!roster.players().contains(playerId) || roster.reserve().contains(playerId)
-                || roster.taxi().contains(playerId)
+                || roster.taxi().contains(playerId) || impact.claimed(playerId)
+                || roster.playerHealth().getOrDefault(playerId, PlayerHealth.ACTIVE)
+                        .rulesOutPlaying()
                 || !takeover.team().equals(roster.playerTeams().get(playerId))
                 || rostered(league).contains(newcomer.playerId())
                 || pickups.contains(newcomer.playerId())
@@ -512,6 +519,7 @@ public class RosterMoves {
                 || projection.getAsDouble() - impact.points(playerId).orElse(0) < margin) {
             return Optional.empty();
         }
+        impact.claim(playerId);
         PickupPlan plan = PickupPlan.of(new PickupPlan.Pickup(newcomer.playerId(),
                         newcomer.position(), projection.getAsDouble(), false, margin), playerId,
                 roster, impact, findings.recentPoints());
@@ -519,7 +527,6 @@ public class RosterMoves {
             return Optional.empty();
         }
         pickups.add(newcomer.playerId());
-        impact.claim(playerId);
         plan.uses().forEach(impact::claim);
         plan.fills().ifPresent(impact::claimSlot);
         Optional<Backfill.Rival> replaced = impact.points(playerId).stream()
@@ -530,11 +537,11 @@ public class RosterMoves {
                         ? MoveWording.Room.OPEN_SPOT : MoveWording.Room.DROP_SOMEONE;
         MoveWording.Text text = MoveWording.takenOver(takeover, plan.thisWeek(), room,
                 finalWeek(league), projection.getAsDouble(), plan.against().or(() -> replaced));
-        return Optional.of(new RosterMove(key("signed", playerId, takeover.signed()) + ":"
-                        + newcomer.playerId(), playerId, takeover.name(), takeover.team(),
+        return Optional.of(new RosterMove("roster-move:signed:%s:%s:%s".formatted(
+                        takeover.season(), playerId, newcomer.playerId()), playerId, takeover.name(), takeover.team(),
                 newcomer.playerId(), plan.settled().orElse(null), plan.starts().orElse(null),
-                plan.fills().isPresent() ? plan.fills().getAsInt() : null, text.message(),
-                text.why()));
+                plan.fills().isPresent() ? plan.fills().getAsInt() : null, playerId,
+                text.message(), text.why()));
     }
 
     private static boolean dynasty(LeagueWeek league) {
