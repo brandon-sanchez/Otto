@@ -1,8 +1,10 @@
 package otto.draft;
 
 import java.util.List;
+import java.util.Set;
 
 import otto.advice.Prose;
+import otto.lineup.PlayerPositions;
 import otto.trade.LeaguePicks;
 
 import static otto.draft.Wording.paragraphs;
@@ -70,6 +72,54 @@ final class DraftReplies {
                         picks + (held.tradesKnown() ? ""
                                 : " I couldn't see which picks have been traded, so that's a "
                                         + "guess.")));
+    }
+
+    static DraftNote noDraft() {
+        return new DraftNote("""
+                <b>Your league doesn't have a draft coming up yet.</b>
+
+                It shows up once your commissioner sets one up on Sleeper.
+
+                Ask me again then.""",
+                "I go by your league's own draft, so I need its rounds and order first.");
+    }
+
+    /** @param someIn true when at least one team has its keepers in */
+    static String keepersToCome(boolean someIn) {
+        return (someIn ? "Some teams don't have keepers in yet" : "Keepers aren't in yet")
+                + ", so some players may be kept.";
+    }
+
+    /**
+     * Says the last picks have to go to a kicker or a defense.
+     *
+     * @param open the kicker and defense spots he has to fill
+     * @param left how many picks he has left, this one included
+     */
+    static DraftNote kickerOrDefense(Set<String> open, int left) {
+        String who = open.size() > 1 ? "a kicker or a defense"
+                : open.contains(PlayerPositions.KICKER) ? "a kicker" : "a defense";
+        return new DraftNote(paragraphs("<b>Take %s.</b>".formatted(who),
+                left == 1 ? "It's your last pick and you still need one."
+                        : "You have %d picks left and you still need both.".formatted(left)),
+                "Your league starts them, and a spot you leave empty scores nothing.");
+    }
+
+    /**
+     * Says a pick has to fill a starting spot.
+     *
+     * @param at where he picks, as the headline names it
+     * @param left how many picks he has left, this one included
+     * @param open how many starting spots he has to fill
+     */
+    static DraftNote lastSpot(Prospect player, Need need, String at, int left, int open) {
+        String position = position(need.position());
+        return new DraftNote(paragraphs(Wording.headline("Take " + Wording.name(player) + at),
+                (left == 1 ? "It's your last pick and you still need a %s.".formatted(position)
+                        : "You have %d picks left and %d starting spots to fill, so it's time to "
+                                .formatted(left, open) + "get a %s.".formatted(position))
+                        + " He's the best one left."),
+                Wording.fullReason(need));
     }
 
     static DraftNote anotherYear(int asked, int draftYear) {

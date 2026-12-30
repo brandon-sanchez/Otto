@@ -86,7 +86,8 @@ class RookieDraft {
         }
         PlayerPool pool = priced.get();
         return new PickFinder(grid, draft, user.rosterId(), held).answer(question.pick(),
-                (spot, next) -> new PickAnswer(question, spot, grid, pool, needs, next).write());
+                (spot, next) -> new PickAnswer(question, spot, grid, pool, needs, next,
+                        "you don't have a position you have to fill").write());
     }
 
     private static LeaguePicks.Held stillToMake(UpcomingDraft draft, int rosterId, int year) {

@@ -19,6 +19,15 @@ record Need(String position, Reason reason) {
         record Thin(List<Held> best, int worse) implements Reason {
         }
 
+        /**
+         * He can't fill his starting spots there yet.
+         *
+         * @param have the names of the players he has so far
+         * @param open how many starting spots a player there could fill
+         */
+        record Unfilled(List<String> have, int open) implements Reason {
+        }
+
         /** The user asked about the position, and his roster doesn't call for it. */
         record Wanted() implements Reason {
         }

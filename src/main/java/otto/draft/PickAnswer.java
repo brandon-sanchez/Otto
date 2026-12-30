@@ -19,9 +19,10 @@ import static otto.draft.Wording.surname;
  *
  * @param nextPick the user's next pick after this one, empty when he has
  *        none or it isn't known
+ * @param noNeed why need doesn't come into it, for when there is none
  */
 record PickAnswer(PickQuestion question, Spot spot, PickGrid grid, PlayerPool pool,
-        List<Need> needs, OptionalInt nextPick) {
+        List<Need> needs, OptionalInt nextPick, String noNeed) {
 
     private static final int OLD_VALUES_DAYS = 7;
 
@@ -71,10 +72,10 @@ record PickAnswer(PickQuestion question, Spot spot, PickGrid grid, PlayerPool po
                     need.onlyWanted() ? "go with the one you want" : "I'd go with the one you need",
                     Wording.shortReason(need));
         }).orElseGet(() -> take.even().isEmpty()
-                ? best + ", and you don't have a position you have to fill."
-                : "%s, but %s %s worth about the same. You don't have a position you have to "
-                        .formatted(best, even, take.even().size() == 1 ? "is" : "are")
-                        + "fill, so go with whoever you like most.");
+                ? "%s, and %s.".formatted(best, noNeed)
+                : "%s, but %s %s worth about the same. %s, so go with whoever you like most."
+                        .formatted(best, even, take.even().size() == 1 ? "is" : "are",
+                                Character.toUpperCase(noNeed.charAt(0)) + noNeed.substring(1)));
         return paragraphs(take(name(take.player()), spot.named()), reason.strip(), spot.guess());
     }
 
