@@ -14,8 +14,9 @@ import otto.lineup.LineupSwap;
  *        either way, so no other message reopens it; null when it makes none
  * @param starts the rostered player the message says to start, or null
  * @param fillsSlot the starting slot the message fills, or null
- * @param replaces the player on the user's roster the message gives up on, so
- *        no other message starts or sits him this week; null when none
+ * @param replaces the player on the user's roster someone else took the work of,
+ *        so no bench edge or role alert is sent about him this week; null
+ *        when none
  * @param message the message as Telegram HTML: the action, then why
  * @param why the numbers behind it, as Telegram HTML, for a user who asks
  */

@@ -373,7 +373,6 @@ public class AlertService {
                                                 move.get(RosterMoveDetector.SWAP_KEY))));
     }
 
-    /** Returns whether a roster move already replaces a player this edge or role slip is about. */
     private static boolean replaced(AlertCandidate candidate, Optional<String> week,
             List<AlertCandidate> sendable, Set<String> replacesSent) {
         Stream<String> players = switch (candidate.source()) {

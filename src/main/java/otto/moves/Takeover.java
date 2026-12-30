@@ -20,7 +20,6 @@ record Takeover(String playerId, String name, String team, String season,
     /** With fewer, he may only have been hurt. */
     private static final int FEWEST_GAMES_SINCE = 2;
 
-    /** He keeps no more than this share of his old work. */
     private static final double WORK_KEPT = 0.6;
 
     /** The targets and carries a game that count as a role to lose, and as one worth adding. */

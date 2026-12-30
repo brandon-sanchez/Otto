@@ -253,7 +253,6 @@ final class MoveWording {
     /**
      * @param room {@link Room#DROP_HIM} to drop the user's player,
      *        or how a league that shouldn't drop him makes room
-     * @param against the user's own player to compare projections with
      */
     static Text takenOver(Takeover takeover, Backfill.ThisWeek thisWeek, Room room,
             boolean finalWeek, double projected, Optional<Backfill.Rival> against) {
