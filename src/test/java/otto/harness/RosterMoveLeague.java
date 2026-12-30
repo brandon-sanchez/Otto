@@ -93,6 +93,21 @@ public final class RosterMoveLeague {
         return starting(BARKLEY, RUNNING_BACK_SLOT);
     }
 
+    public RosterMoveLeague startingBarkleyIn(int slot) {
+        return starting(BARKLEY, slot);
+    }
+
+    /** Puts a player in a starting slot, or empties it with "0", and leaves the bench alone. */
+    public RosterMoveLeague lineup(int slot, String playerId) {
+        ((ArrayNode) rosters.get(USER).get("starters")).set(slot, playerId);
+        return this;
+    }
+
+    public RosterMoveLeague slotType(int slot, String type) {
+        ((ArrayNode) league.get("roster_positions")).set(slot, type);
+        return this;
+    }
+
     public RosterMoveLeague withBarkleyOnTheUsersReserve() {
         players(USER).add(BARKLEY);
         ((ArrayNode) rosters.get(USER).get("reserve")).add(BARKLEY);

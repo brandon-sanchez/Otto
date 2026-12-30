@@ -279,9 +279,11 @@ public class AlertService {
             LeagueWeek leagueWeek,
             Optional<RosterSnapshot> userRoster, Instant now) {
         Map<String, List<AlertCandidate>> groups = new LinkedHashMap<>();
-        Set<String> swapsSent = swapsRosterMovesSent();
+        Set<String> swapsSent = sentWithRosterMoves(RosterMoveDetector.SWAP_KEY);
+        Set<String> startsSent = sentWithRosterMoves(RosterMoveDetector.STARTS_KEY);
         for (AlertCandidate candidate : sendable) {
-            if (swapAlreadySent(candidate, swapsSent)) {
+            if (swapAlreadySent(candidate, swapsSent)
+                    || startedElsewhere(candidate, sendable, startsSent)) {
                 continue;
             }
             groups.computeIfAbsent(groupKey(candidate, sendable), key -> new ArrayList<>())
@@ -336,9 +338,8 @@ public class AlertService {
                 .filter(move -> candidate.key().equals(
                         move.facts().get(RosterMoveDetector.SWAP_KEY))
                         || candidate.source() == AlertCandidate.Source.LEGALITY
-                                && candidate.playerId() != null
-                                && candidate.playerId().equals(move.facts().get(
-                                        RosterMoveDetector.FILLS_SLOT_OF)))
+                                && candidate.facts().get(LineupLegalityDetector.SLOT_INDEX)
+                                        .equals(move.facts().get(RosterMoveDetector.FILLS_SLOT)))
                 .findFirst()
                 .map(move -> "key:" + move.key())
                 .orElseGet(() -> candidate.playerId() == null ? "key:" + candidate.key()
@@ -356,11 +357,24 @@ public class AlertService {
                 || swapsRosterMovesSent.contains(swap));
     }
 
-    private Set<String> swapsRosterMovesSent() {
+    /** Returns whether a roster move already gives the bench player of this edge another place. */
+    private static boolean startedElsewhere(AlertCandidate candidate,
+            List<AlertCandidate> sendable, Set<String> startsSent) {
+        return candidate.source() == AlertCandidate.Source.EDGE
+                && (startsSent.stream().anyMatch(candidate.key()::startsWith)
+                        || sendable.stream().map(AlertCandidate::facts)
+                                .filter(move -> move.containsKey(RosterMoveDetector.STARTS_KEY))
+                                .anyMatch(move -> candidate.key().startsWith(
+                                        move.get(RosterMoveDetector.STARTS_KEY))
+                                        && !candidate.key().equals(
+                                                move.get(RosterMoveDetector.SWAP_KEY))));
+    }
+
+    private Set<String> sentWithRosterMoves(String fact) {
         return eventLog.all().stream()
                 .filter(event -> event.type() == EventType.ALERT_SENT)
                 .flatMap(event -> Stream.ofNullable(
-                        event.facts().get(RosterMoveDetector.SWAP_KEY)))
+                        event.facts().get(fact)))
                 .collect(Collectors.toSet());
     }
 

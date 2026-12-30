@@ -38,8 +38,10 @@ record Backfill(String hurt, String team, boolean outForSeason, String position,
                     && recent.stream().filter(points -> points >= GOOD_GAME).count() >= 2;
         }
 
+        /** Returns his average over his recent games, empty when he has had fewer than two. */
         OptionalDouble recentAverage() {
-            return recent.stream().mapToDouble(Double::doubleValue).average();
+            return recent.size() < 2 ? OptionalDouble.empty()
+                    : recent.stream().mapToDouble(Double::doubleValue).average();
         }
     }
 
@@ -48,7 +50,7 @@ record Backfill(String hurt, String team, boolean outForSeason, String position,
 
     sealed interface ThisWeek {
 
-        record StartPickup() implements ThisWeek {
+        record StartPickup(Spot spot) implements ThisWeek {
         }
 
         record StartPickupOver(String starter) implements ThisWeek {
@@ -57,13 +59,19 @@ record Backfill(String hurt, String team, boolean outForSeason, String position,
         /**
          * The user's own bench player starts while the free agent waits.
          *
+         * @param slot the slot he plays in
          * @param moved the starter who changes slots to make it fit
+         * @param open the slot that had nobody able to play
          */
-        record StartBenchPlayer(Rival player, Slot slot, Optional<Moved> moved)
+        record StartBenchPlayer(Rival player, Slot slot, Optional<Moved> moved, Spot open)
                 implements ThisWeek {
         }
 
         record Moved(String starter, Slot to) {
+        }
+
+        /** @param occupant who holds it but can't play, absent when it is empty */
+        record Spot(Optional<String> occupant, Slot slot) {
         }
 
         record HoldPickup() implements ThisWeek {

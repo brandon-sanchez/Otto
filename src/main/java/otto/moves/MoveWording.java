@@ -176,7 +176,6 @@ final class MoveWording {
      */
     static Text pickup(Backfill backfill, Room room, boolean finalWeek,
             boolean playersCarryOver) {
-        String hurt = surname(backfill.hurt());
         String pickup = surname(backfill.pickup().player());
         String out = backfill.outForSeason() ? "for the rest of the regular season"
                 : "for at least four games";
@@ -192,34 +191,40 @@ final class MoveWording {
         String message = PICKUP + bold("Pick up %s.", backfill.pickup().player())
                 + " %s is on injured reserve %s, so %s".formatted(
                         TelegramHtml.escape(backfill.hurt()), out, advice)
-                + PARAGRAPH + thisWeek(backfill.thisWeek(), hurt, pickup,
+                + PARAGRAPH + thisWeek(backfill.thisWeek(), pickup,
                         finalWeek ? "next year" : "later");
         return new Text(message, backfillWhy(backfill, pickup));
     }
 
-    private static String thisWeek(Backfill.ThisWeek plan, String hurt, String pickup,
+    private static String thisWeek(Backfill.ThisWeek plan, String pickup,
             String later) {
         String hold = "%s could turn into a starter or flex option %s".formatted(pickup, later);
         return switch (plan) {
-            case StartPickup _ -> ("I'd start %s in %s's spot this week too, because you don't "
-                    + "have a better option on your bench.").formatted(pickup, hurt);
+            case StartPickup start -> ("I'd start %s in %s this week too, because you don't "
+                    + "have a better option on your bench.").formatted(pickup,
+                            spot(start.spot()));
             case StartPickupOver over -> "I'd start %s over %s this week too.".formatted(pickup,
                     TelegramHtml.escape(over.starter()));
             case StartBenchPlayer bench -> "%s, but this week I'd start %s. %s %s.".formatted(hold,
-                    place(bench, hurt), surname(bench.player().player()),
+                    place(bench), surname(bench.player().player()),
                     bench.player().goodLately() ? "has had a couple of good games lately"
                             : "is the best fit on your bench");
             case HoldPickup _ -> hold + ", but I'd keep him on your bench this week.";
         };
     }
 
-    private static String place(StartBenchPlayer bench, String hurt) {
+    private static String place(StartBenchPlayer bench) {
         String player = TelegramHtml.escape(bench.player().player());
         return bench.moved()
                 .map(moved -> "%s in your %s spot and move %s to %s".formatted(player,
                         bench.slot().label(), TelegramHtml.escape(moved.starter()),
                         moved.to().label()))
-                .orElseGet(() -> "%s in %s's spot".formatted(player, hurt));
+                .orElseGet(() -> "%s in %s".formatted(player, spot(bench.open())));
+    }
+
+    private static String spot(Backfill.ThisWeek.Spot spot) {
+        return spot.occupant().map(player -> surname(player) + "'s spot")
+                .orElseGet(() -> "your empty %s spot".formatted(spot.slot().label()));
     }
 
     private static String backfillWhy(Backfill backfill, String pickup) {
@@ -243,10 +248,10 @@ final class MoveWording {
     private static String rival(Backfill.Rival rival) {
         String player = surname(rival.player());
         String projected = " and %s for %s.".formatted(player, number(rival.projected()));
-        return rival.recent().size() < 2 ? projected : projected
-                + " %s has averaged %s over his last %s games.".formatted(player,
-                        points(rival.recentAverage().orElseThrow()),
-                        rival.recent().size() == 2 ? "two" : "three");
+        return projected + rival.recentAverage().stream()
+                .mapToObj(average -> " %s has averaged %s over his last %s games.".formatted(player,
+                        points(average), rival.recent().size() == 2 ? "two" : "three"))
+                .findFirst().orElse("");
     }
 
     private static String work(Workload.Line line, boolean back) {

@@ -28,6 +28,8 @@ import otto.snapshot.RosterSnapshot;
  */
 final class LineupImpact {
 
+    private static final String EMPTY_STARTER = "0";
+
     private final LineupOptimizer optimizer;
     private final RosterSnapshot roster;
     private final WeekFacts week;
@@ -35,6 +37,8 @@ final class LineupImpact {
     private final Map<String, String> positions;
     private final Map<String, Double> movable = new HashMap<>();
     private final List<LineupSwap> bestSwaps;
+    private final Set<String> claimed = new HashSet<>();
+    private final Set<Integer> claimedSlots = new HashSet<>();
 
     LineupImpact(LineupOptimizer optimizer, RosterSnapshot roster, WeekFacts week, Instant now) {
         this.optimizer = optimizer;
@@ -65,19 +69,17 @@ final class LineupImpact {
      * Returns the swap that sits a starter for a bench player who projects
      * at least as many points. It is the swap the best lineup makes for
      * him, or else the strongest bench player the best lineup leaves out.
-     *
-     * @param taken bench players another swap already starts
      */
-    Optional<LineupSwap> sitting(String starter, Set<String> taken) {
+    Optional<LineupSwap> sitting(String starter) {
         Optional<LineupSwap> best = bestSwaps.stream()
                 .filter(swap -> swap.sitting().equals(starter))
                 .findFirst();
         if (best.isPresent()) {
-            return best.filter(swap -> !taken.contains(swap.starting())).filter(this::legalOnItsOwn);
+            return best.filter(swap -> !claimed.contains(swap.starting())).filter(this::legalOnItsOwn);
         }
         return movable.keySet().stream()
                 .filter(playerId -> !roster.starters().contains(playerId))
-                .filter(playerId -> !taken.contains(playerId))
+                .filter(playerId -> !claimed.contains(playerId))
                 .filter(playerId -> bestSwaps.stream()
                         .noneMatch(swap -> swap.starting().equals(playerId)))
                 .filter(playerId -> movable.containsKey(starter))
@@ -96,6 +98,7 @@ final class LineupImpact {
     Optional<LineupSwap> starting(String bench) {
         return bestSwaps.stream()
                 .filter(swap -> swap.starting().equals(bench))
+                .filter(swap -> !claimed.contains(swap.sitting()))
                 .filter(this::legalOnItsOwn)
                 .findFirst();
     }
@@ -114,26 +117,69 @@ final class LineupImpact {
                         .thenComparing(Comparator.naturalOrder()));
     }
 
+    /** Settles a player's place in the lineup, so no later answer moves him. */
+    void claim(String playerId) {
+        claimed.add(playerId);
+    }
+
+    void claimSlot(int slot) {
+        claimedSlots.add(slot);
+    }
+
+    Slot slot(int index) {
+        return week.startingSlots().get(index);
+    }
+
+    /** Returns the player in a starting slot, absent when it is empty. */
+    Optional<String> occupant(int slot) {
+        return slot >= roster.starters().size() ? Optional.empty()
+                : Optional.ofNullable(roster.starters().get(slot))
+                        .filter(playerId -> !EMPTY_STARTER.equals(playerId));
+    }
+
     /**
-     * Returns the starting slot a hurt starter leaves empty, or nothing when
-     * he isn't in the lineup or his game has started.
+     * Returns the starting slot a hurt player leaves for someone else: his
+     * own, or, when he is already out of the lineup, one for his position
+     * that is empty or held by someone who can't play. Slots whose game has
+     * started don't count.
      */
-    OptionalInt slotLeftBy(String hurt) {
-        int slot = roster.starters().indexOf(hurt);
-        return slot < 0 || slot >= week.startingSlots().size()
-                || locked(roster.playerTeams().get(hurt)) ? OptionalInt.empty()
-                : OptionalInt.of(slot);
+    OptionalInt openSlot(String hurt, String position) {
+        int own = roster.starters().indexOf(hurt);
+        if (own >= 0 && own < week.startingSlots().size()) {
+            return locked(roster.playerTeams().get(hurt)) ? OptionalInt.empty()
+                    : OptionalInt.of(own);
+        }
+        return IntStream.range(0, week.startingSlots().size())
+                .filter(slot -> !claimedSlots.contains(slot) && accepts(slot, position))
+                .filter(slot -> occupant(slot).map(starter -> !week.canPlay(roster, starter)
+                        && !locked(roster.playerTeams().get(starter))).orElse(true))
+                .findFirst();
     }
 
     /** Returns the slot of the lowest-projected starter a player at this position could replace. */
     OptionalInt weakestSlotFor(String position) {
-        List<String> starters = roster.starters();
-        return IntStream.range(0, Math.min(starters.size(), week.startingSlots().size()))
-                .filter(slot -> week.startingSlots().get(slot).accepts(position))
-                .filter(slot -> movable.containsKey(starters.get(slot)))
+        return IntStream.range(0, week.startingSlots().size())
+                .filter(slot -> accepts(slot, position) && movableStarter(slot).isPresent())
                 .boxed()
-                .min(Comparator.comparingDouble(slot -> movable.get(starters.get(slot))))
+                .min(Comparator.comparingDouble(slot -> movable.get(
+                        movableStarter(slot).orElseThrow())))
                 .map(OptionalInt::of).orElse(OptionalInt.empty());
+    }
+
+    private Optional<String> movableStarter(int slot) {
+        return occupant(slot).filter(starter -> movable.containsKey(starter)
+                && !claimed.contains(starter));
+    }
+
+    /**
+     * Returns whether a position may play in a slot. Sleeper has slot types
+     * Otto reads leniently, so there only the position already in the slot
+     * is known to be legal.
+     */
+    private boolean accepts(int slot, String position) {
+        return slot(slot).modelledExactly() ? slot(slot).accepts(position)
+                : position != null && occupant(slot).map(positions::get)
+                        .filter(position::equals).isPresent();
     }
 
     /**
@@ -143,23 +189,23 @@ final class LineupImpact {
     Optional<Cover> cover(int slot) {
         return movable.keySet().stream()
                 .filter(playerId -> !roster.starters().contains(playerId))
+                .filter(playerId -> !claimed.contains(playerId))
                 .flatMap(playerId -> cover(playerId, slot).stream())
                 .max(Comparator.comparingDouble((Cover cover) -> movable.get(cover.playerId()))
                         .thenComparing(Cover::playerId));
     }
 
     private Optional<Cover> cover(String bench, int open) {
-        List<Slot> slots = week.startingSlots();
-        List<String> starters = roster.starters();
-        if (slots.get(open).accepts(positions.get(bench))) {
-            return Optional.of(new Cover(bench, slots.get(open), Optional.empty()));
+        String position = positions.get(bench);
+        if (accepts(open, position)) {
+            return Optional.of(new Cover(bench, slot(open), Optional.empty()));
         }
-        return IntStream.range(0, Math.min(starters.size(), slots.size()))
-                .filter(slot -> slot != open && slots.get(slot).accepts(positions.get(bench)))
-                .filter(slot -> movable.containsKey(starters.get(slot))
-                        && slots.get(open).accepts(positions.get(starters.get(slot))))
-                .mapToObj(slot -> new Cover(bench, slots.get(slot), Optional.of(
-                        new Shift(starters.get(slot), slots.get(open)))))
+        return IntStream.range(0, week.startingSlots().size())
+                .filter(slot -> slot != open && accepts(slot, position))
+                .filter(slot -> movableStarter(slot).filter(starter ->
+                        accepts(open, positions.get(starter))).isPresent())
+                .mapToObj(slot -> new Cover(bench, slot(slot), Optional.of(new Shift(
+                        movableStarter(slot).orElseThrow(), slot(open)))))
                 .findFirst();
     }
 

@@ -18,8 +18,11 @@ class RosterMoveDetector {
     /** The fact holding the key of the bench edge that asks for the same swap. */
     static final String SWAP_KEY = "swapKey";
 
-    /** The fact naming the player whose empty slot the message already fills. */
-    static final String FILLS_SLOT_OF = "fillsSlotOf";
+    /** The fact holding how the key of any bench edge that starts the same player begins. */
+    static final String STARTS_KEY = "startsKey";
+
+    /** The fact holding the index of the starting slot the message fills. */
+    static final String FILLS_SLOT = "fillsSlot";
 
     private final RosterMoves moves;
 
@@ -46,12 +49,17 @@ class RosterMoveDetector {
 
     private static Map<String, String> facts(RosterMove move, LeagueWeek league) {
         Map<String, String> facts = new HashMap<>(Map.of(RosterMove.WHY_FACT, move.why()));
-        if (move.swap() != null) {
-            league.week().weekKey().ifPresent(week -> facts.put(SWAP_KEY, BenchEdgeDetector.key(
-                    week, move.swap().starting(), move.swap().sitting())));
-        }
-        if (move.fillsHisSlot()) {
-            facts.put(FILLS_SLOT_OF, move.playerId());
+        league.week().weekKey().ifPresent(week -> {
+            if (move.settled() != null) {
+                facts.put(SWAP_KEY, BenchEdgeDetector.key(week, move.settled().starting(),
+                        move.settled().sitting()));
+            }
+            if (move.starts() != null) {
+                facts.put(STARTS_KEY, BenchEdgeDetector.key(week, move.starts(), ""));
+            }
+        });
+        if (move.fillsSlot() != null) {
+            facts.put(FILLS_SLOT, String.valueOf(move.fillsSlot()));
         }
         return Map.copyOf(facts);
     }
