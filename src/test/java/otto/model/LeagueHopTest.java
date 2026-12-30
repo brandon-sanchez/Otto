@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import otto.harness.MutableClock;
 import otto.harness.RecordedTraces;
 import otto.scope.LeagueScope;
-import otto.traces.Traces;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,7 +28,7 @@ class LeagueHopTest {
                     new ModelProperties(List.of("openai"),
                             new ModelProperties.Breaker(3, Duration.ofMinutes(5)), budgets,
                             null, null)),
-            budgets, new Traces(new RecordedTraces(), "777001"), Clock.systemUTC());
+            budgets, new RecordedTraces().traces(), Clock.systemUTC());
 
     @Test
     void aModelCallRunsForTheLeagueItsCallerWasWorkingFor() {

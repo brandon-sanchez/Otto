@@ -55,8 +55,8 @@ public class AccountDeletion {
             Delete your saved advice history?
 
             This deletes every Decision Record of advice I've given you, the outcomes \
-            I recorded for that advice, the article text I stored with it, and my log of \
-            how each AI call went, in every league. It can't be undone.
+            I recorded for that advice, the article text I stored with it, the chats I \
+            saved, and my log of how each AI call went, in every league. It can't be undone.
 
             Your settings, Watchlist and league data stay. Advice I give after this is \
             saved as usual.
@@ -66,8 +66,8 @@ public class AccountDeletion {
 
     private static final String DELETED = """
             Done. I deleted all your saved advice history: every Decision Record, the \
-            outcomes I recorded, the article text I stored and my log of AI calls. Advice I give from now on \
-            is saved as usual.""";
+            outcomes I recorded, the article text I stored, the chats I saved and my log \
+            of AI calls. Advice I give from now on is saved as usual.""";
 
     private static final String START_AGAIN = " Send /deleteaccount to start again.";
 

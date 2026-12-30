@@ -1,5 +1,8 @@
 package otto.board;
 
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+
 import java.util.Optional;
 
 import otto.settings.Settings;
@@ -11,6 +14,11 @@ import otto.snapshot.RosterSnapshot;
  * range and target; this decides whether a dollar amount may be stated
  * at all and, when it may, the lowest and highest legal bid.
  */
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind")
+@JsonSubTypes({
+        @JsonSubTypes.Type(value = BidPolicy.NoBids.class, name = "no-bids"),
+        @JsonSubTypes.Type(value = BidPolicy.Withheld.class, name = "withheld"),
+        @JsonSubTypes.Type(value = BidPolicy.Verified.class, name = "verified")})
 sealed interface BidPolicy {
 
     /**

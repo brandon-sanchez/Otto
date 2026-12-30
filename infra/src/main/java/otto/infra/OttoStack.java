@@ -132,9 +132,24 @@ public class OttoStack extends Stack {
 
     /**
      * The prefix the record of each model call is stored under in the
-     * traces bucket. The app spells it too, in {@code TraceKeys}.
+     * traces bucket. The app spells it too, in {@code TraceKind}.
      */
     private static final String CALLS_PREFIX = "calls/";
+
+    /**
+     * The prefix the text of each chat answer is stored under in the
+     * traces bucket. The app spells it too, in {@code TraceKind}.
+     */
+    private static final String CHAT_TEXT_PREFIX = "chat-text/";
+
+    /** Mirrors the days in {@code TraceKind}. */
+    private static final int CHAT_TEXT_DAYS = 30;
+
+    /**
+     * The prefix the answers marked as not helpful are stored under in
+     * the traces bucket. The app spells it too, in {@code TraceKind}.
+     */
+    private static final String UNHELPFUL_PREFIX = "unhelpful/";
 
     private static final int DAYS_PER_SEASON = 365;
 
@@ -230,7 +245,7 @@ public class OttoStack extends Stack {
                 .build();
         CfnOutput.Builder.create(this, "TracesBucket")
                 .value(traces.getBucketName())
-                .description("How each model call went; objects expire")
+                .description("How each model call went and what chat said; objects expire")
                 .build();
     }
 
@@ -375,11 +390,22 @@ public class OttoStack extends Stack {
                 .encryption(BucketEncryption.S3_MANAGED)
                 .blockPublicAccess(BlockPublicAccess.BLOCK_ALL)
                 .enforceSsl(true)
-                .lifecycleRules(List.of(LifecycleRule.builder()
-                        .id("expire-calls")
-                        .prefix(CALLS_PREFIX)
-                        .expiration(Duration.days(DAYS_PER_SEASON))
-                        .build()))
+                .lifecycleRules(List.of(
+                        LifecycleRule.builder()
+                                .id("expire-calls")
+                                .prefix(CALLS_PREFIX)
+                                .expiration(Duration.days(DAYS_PER_SEASON))
+                                .build(),
+                        LifecycleRule.builder()
+                                .id("expire-chat-text")
+                                .prefix(CHAT_TEXT_PREFIX)
+                                .expiration(Duration.days(CHAT_TEXT_DAYS))
+                                .build(),
+                        LifecycleRule.builder()
+                                .id("expire-unhelpful")
+                                .prefix(UNHELPFUL_PREFIX)
+                                .expiration(Duration.days(DAYS_PER_SEASON))
+                                .build()))
                 .removalPolicy(RemovalPolicy.RETAIN)
                 .build();
     }
@@ -389,7 +415,9 @@ public class OttoStack extends Stack {
         functions.forEach(function -> function.addToRolePolicy(PolicyStatement.Builder.create()
                 .effect(Effect.ALLOW)
                 .actions(List.of("s3:PutObject"))
-                .resources(List.of(traces.arnForObjects(CALLS_PREFIX + "*")))
+                .resources(List.of(traces.arnForObjects(CALLS_PREFIX + "*"),
+                        traces.arnForObjects(CHAT_TEXT_PREFIX + "*"),
+                        traces.arnForObjects(UNHELPFUL_PREFIX + "*")))
                 .build()));
     }
 

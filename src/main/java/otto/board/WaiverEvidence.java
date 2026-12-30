@@ -18,6 +18,7 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
 
 import otto.advice.BundlePlayer;
@@ -118,13 +119,19 @@ public class WaiverEvidence {
      *        stands
      */
     public record Screen(EvidenceBundle bundle, Map<String, DirectoryPlayer> candidates,
-            List<Candidate> screened, JsonNode comparisons, RosterSnapshot user,
+            List<Candidate> screened, ObjectNode comparisons, RosterSnapshot user,
             FaabEvidence.Bidding bidding, Set<String> trendingOnly, DropRanking drops) {
 
         public Screen {
             candidates = Collections.unmodifiableMap(new LinkedHashMap<>(candidates));
             screened = List.copyOf(screened);
             trendingOnly = Set.copyOf(trendingOnly);
+        }
+
+        /** Returns the comparisons with the rules the board is checked against. */
+        JsonNode comparisonsWith(BoardRules rules) {
+            ObjectNode recorded = comparisons.deepCopy();
+            return recorded.set(BoardRules.RECORDED_AS, OttoJson.MAPPER.valueToTree(rules));
         }
     }
 

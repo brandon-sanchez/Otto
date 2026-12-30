@@ -460,7 +460,7 @@ class OttoStackTest {
     }
 
     @Test
-    void tracesExpireAfterASeasonAndKeepNoOldVersions() {
+    void tracesExpireAndKeepNoOldVersions() {
         Map<?, ?> traces = (Map<?, ?>) template.findResources("AWS::S3::Bucket").entrySet().stream()
                 .filter(bucket -> bucket.getKey().startsWith("Traces"))
                 .findFirst().orElseThrow().getValue().get("Properties");
@@ -470,6 +470,14 @@ class OttoStackTest {
         assertThat(traces.get("LifecycleConfiguration")).isEqualTo(Map.of("Rules", List.of(Map.of(
                 "Id", "expire-calls",
                 "Prefix", "calls/",
+                "Status", "Enabled",
+                "ExpirationInDays", 365), Map.of(
+                "Id", "expire-chat-text",
+                "Prefix", "chat-text/",
+                "Status", "Enabled",
+                "ExpirationInDays", 30), Map.of(
+                "Id", "expire-unhelpful",
+                "Prefix", "unhelpful/",
                 "Status", "Enabled",
                 "ExpirationInDays", 365))));
     }
@@ -491,12 +499,13 @@ class OttoStackTest {
 
     /** A drift would show up only as a denied write in production. */
     @Test
-    void theTracePrefixIsTheOneTheAppWritesUnder() throws IOException {
+    void theTracePrefixesAndDaysAreTheOnesTheAppUses() throws IOException {
         String app = Files.readString(Path.of("..", "src", "main", "java", "otto", "traces",
-                "TraceKeys.java"));
+                "TraceKind.java"));
 
-        assertThat(app).contains("\"calls\"");
-        assertThat(template.toJSON().toString()).contains("/calls/*");
+        assertThat(app).contains("(\"calls\", 365)", "(\"chat-text\", 30)",
+                "(\"unhelpful\", 365)");
+        assertThat(template.toJSON().toString()).contains("/calls/*", "/chat-text/*", "/unhelpful/*");
     }
 
     @Test

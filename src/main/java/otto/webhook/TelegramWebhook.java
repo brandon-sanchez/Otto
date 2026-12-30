@@ -16,6 +16,7 @@ import otto.OttoProperties;
 import otto.account.AccountDeletion;
 import otto.alerts.AlertActions;
 import otto.ask.LeagueAsk;
+import otto.ask.NotHelpful;
 import otto.board.WaiverBoardOptions;
 import otto.scope.LeagueScope;
 import otto.storage.OttoJson;
@@ -60,17 +61,19 @@ public class TelegramWebhook {
     private final AlertActions alertActions;
     private final WaiverBoardOptions boardOptions;
     private final LeagueAsk ask;
+    private final NotHelpful notHelpful;
     private final AccountDeletion accountDeletion;
     private final TelegramClient telegram;
 
     public TelegramWebhook(OttoProperties properties, AlertActions alertActions,
-            WaiverBoardOptions boardOptions, LeagueAsk ask, AccountDeletion accountDeletion,
-            TelegramClient telegram) {
+            WaiverBoardOptions boardOptions, LeagueAsk ask, NotHelpful notHelpful,
+            AccountDeletion accountDeletion, TelegramClient telegram) {
         this.webhookSecret = properties.telegram().webhookSecret();
         this.chatId = properties.telegram().chatId();
         this.alertActions = alertActions;
         this.boardOptions = boardOptions;
         this.ask = ask;
+        this.notHelpful = notHelpful;
         this.accountDeletion = accountDeletion;
         this.telegram = telegram;
     }
@@ -114,17 +117,14 @@ public class TelegramWebhook {
     }
 
     /**
-     * A refused tap is answered, so the wording has to be true. Only one
-     * of the two refusals is about who tapped. Telegram stops quoting
-     * the message a button hangs on once it is about two days old, and
-     * the tap then names no chat, so the user's own tap on an Alert he
-     * left for a day or two lands here. Telling him he is a stranger
-     * would be false; the Alert is the thing that is out of date.
+     * Telegram stops quoting a button's message after about two days, so
+     * a tap on an older one names no chat even when it is the user's
+     * own.
      */
     private String refusalFor(JsonNode callback) {
         if (callback.path("message").path("chat").path("id").asText("").isEmpty()) {
-            log.warn("Tap dropped: it names no chat, so the alert it acts on is too old");
-            return "That alert is too old to act on, so ask me about it instead.";
+            log.warn("Tap dropped: it names no chat, so the message it acts on is too old");
+            return "That message is too old to act on, so ask me about it instead.";
         }
         log.warn("Tap dropped: it is not from the chat the assistant serves");
         return "I don't answer this chat.";
@@ -164,9 +164,16 @@ public class TelegramWebhook {
         }
         for (LeagueAsk.Reply reply : ask.answer(text)) {
             reply.leagueId().ifPresentOrElse(
-                    league -> LeagueScope.run(league, () -> telegram.sendMessage(reply.text())),
-                    () -> telegram.sendMessage(reply.text()));
+                    league -> LeagueScope.run(league, () -> send(reply)),
+                    () -> send(reply));
         }
+    }
+
+    private void send(LeagueAsk.Reply reply) {
+        reply.notHelpfulTap().ifPresentOrElse(
+                tap -> telegram.sendWithButtons(reply.text(),
+                        List.of(new InlineButton("Not helpful", tap))),
+                () -> telegram.sendMessage(reply.text()));
     }
 
     private void answerTap(JsonNode callback) {
@@ -175,6 +182,11 @@ public class TelegramWebhook {
         if (deletion.isPresent()) {
             acknowledge(callback, deletion.get().ack());
             deletion.get().message().ifPresent(telegram::sendMessage);
+            return;
+        }
+        Optional<String> marked = notHelpful.answer(data);
+        if (marked.isPresent()) {
+            acknowledge(callback, marked.get());
             return;
         }
         Matcher tap = TAP.matcher(data);
