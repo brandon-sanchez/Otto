@@ -21,7 +21,7 @@ class RankRowsTest {
     private static final String CARRY_SHARE = "🟢 Carry share: <b>14th</b> of 79 (57%)";
     private static final String SNAPS = "🟢 Snap share: <b>15th</b> of 128 (63%)";
     private static final String TARGETS = "🟡 Target share: <b>16th</b> of 60 (12%)";
-    private static final String YARDS = "🟠 Yards before contact per carry: <b>40th</b> of 62 "
+    private static final String YARDS = "🟠 Yards per carry: <b>40th</b> of 62 "
             + "(1.9, on 167 carries)";
     private static final String POINTS = "Bucky Irving has <b>159.1</b> points over 9 games "
             + "(17.7 per game).";

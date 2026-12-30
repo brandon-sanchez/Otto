@@ -16,11 +16,10 @@ import otto.nflverse.NextGenStats;
 public enum Position {
 
     QB("quarterbacks", Set.of("qb", "quarterback"), NextGenStats.Kind.PASSING,
-            List.of(PlayerStat.PRESSURED_RATE)),
+            List.of()),
 
     RB("running backs", Set.of("rb", "running back", "back", "backfield"),
-            NextGenStats.Kind.RUSHING, List.of(PlayerStat.CARRY_SHARE, PlayerStat.TARGET_SHARE,
-                    PlayerStat.YARDS_BEFORE_CONTACT_PER_CARRY)),
+            NextGenStats.Kind.RUSHING, List.of(PlayerStat.CARRY_SHARE, PlayerStat.TARGET_SHARE)),
 
     WR("wide receivers", Set.of("wr", "receiver", "wide receiver"), NextGenStats.Kind.RECEIVING,
             List.of(PlayerStat.TARGET_SHARE, PlayerStat.TARGETS_PER_GAME)),
@@ -54,7 +53,10 @@ public enum Position {
         return nextGenKind;
     }
 
-    /** Returns the player stats a matchup item ranks at the position, the lead one first. */
+    /**
+     * Returns the player stats a matchup item ranks at the position, the lead
+     * one first; empty for a quarterback.
+     */
     public List<PlayerStat> playerStats() {
         return playerStats;
     }

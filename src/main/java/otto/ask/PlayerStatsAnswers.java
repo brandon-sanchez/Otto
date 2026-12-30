@@ -37,7 +37,7 @@ import otto.sleeper.SleeperAdapter;
 /**
  * Answers "what was his snap share last week?" and "what advanced stats
  * can you see?" in chat. Code reads one player's stored usage, Next Gen
- * and PFR figures and his league ranks for a week, his team's last few
+ * figures and his league ranks for a week, his team's last few
  * games or the season so far; the model lays them out as a short,
  * scannable answer under the {@link AdviceCheck}, copying the rank lines
  * code wrote, so every number the user reads is one code computed. An answer that fails the check twice is

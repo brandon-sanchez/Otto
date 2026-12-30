@@ -30,9 +30,7 @@ import static org.assertj.core.api.Assertions.within;
  * The rankings weekly stats hold five tight ends over weeks 1 to 3:
  * Philadelphia's caught 11 targets in his one game, San Francisco's 24
  * in three, Buffalo's and Atlanta's 18 each, and Green Bay's 9. A wide
- * receiver plays alongside them. The rankings register places the PFR
- * ball carriers and passers at their positions, and a punter it lists
- * is dropped by the register feed, as every non-skill position is.
+ * receiver plays alongside them.
  */
 class LeagueRankingsScenarioTest extends WireSeamTest {
 
@@ -42,9 +40,6 @@ class LeagueRankingsScenarioTest extends WireSeamTest {
     private static final String ATL_TE = "00-0042003";
     private static final String GB_TE = "00-0042004";
     private static final String GADSDEN = "00-0040189";
-    private static final String BARKLEY = "00-0034844";
-    private static final String JACOBS = "00-0033856";
-    private static final String GUERENDO = "00-0039146";
     private static final String LOVE = "00-0036264";
     private static final String PURDY = "00-0036389";
     private static final String RUSH = "00-0035542";
@@ -65,7 +60,7 @@ class LeagueRankingsScenarioTest extends WireSeamTest {
     private void feedsReady() {
         SleeperStubs.healthyInSeason(sleeper);
         NflverseStubs.healthy(nflverse);
-        NflverseStubs.pressureSeason(nflverse);
+        NflverseStubs.passingSeason(nflverse);
         OutboundStubs.telegramOk(telegram);
     }
 
@@ -137,86 +132,9 @@ class LeagueRankingsScenarioTest extends WireSeamTest {
 
     @Test
     void aDefenseStatIsRankedOnlyAgainstThePositionsItDescribes() {
-        assertThatThrownBy(() -> rankings().defenses(DefenseStat.PRESSURE_RATE, Position.TE))
+        assertThatThrownBy(() -> rankings().defenses(DefenseStat.BLITZ_RATE, Position.TE))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("pressure rate");
-    }
-
-    @Test
-    void aDefenseWithNoMeasuredGameIsUnrankedOnPressureRate() {
-        feedsReady();
-        feeds.updateIfDue();
-
-        Ranking pressure = rankings().defenses(DefenseStat.PRESSURE_RATE, Position.QB).orElseThrow();
-
-        assertThat(pressure.ranked().getFirst().id()).isEqualTo("MIN");
-        assertThat(pressure.placement("SF").orElseThrow().value())
-                .isCloseTo(29.0 / 111.0, within(1e-9));
-        assertThat(pressure.placement("CLE")).isEmpty();
-        assertThat(pressure.unranked()).extracting(Ranking.Unranked::id, Ranking.Unranked::reason)
-                .contains(tuple("CLE", Ranking.Reason.MISSING));
-        assertThat(pressure.weeks()).isEqualTo(new Ranking.Weeks("2026", false, 1, 4));
-        assertThat(pressure.stat().direction()).isEqualTo(Direction.HIGHER_IS_WORSE);
-    }
-
-    @Test
-    void defensesRankByYardsBeforeContactAllowedPerCarry() {
-        feedsReady();
-        feeds.updateIfDue();
-
-        Ranking contact = rankings().defenses(DefenseStat.YARDS_BEFORE_CONTACT_ALLOWED, Position.RB)
-                .orElseThrow();
-
-        Ranking.Placement carolina = contact.placement("CAR").orElseThrow();
-        assertThat(carolina.rankFromBottom()).as("allows the most, the easiest").isEqualTo(1);
-        assertThat(carolina.value()).isCloseTo(60.0 / 22, within(1e-9));
-        Ranking.Placement jets = contact.placement("NYJ").orElseThrow();
-        assertThat(jets.rank()).as("allows the least, the toughest").isEqualTo(1);
-        assertThat(contact.population().size()).isEqualTo(17);
-        assertThat(contact.weeks()).isEqualTo(new Ranking.Weeks("2026", false, 1, 4));
-    }
-
-    @Test
-    void runningBacksRankByYardsBeforeContactPerCarryFromTheirFirstCarry() {
-        feedsReady();
-        feeds.updateIfDue();
-
-        Ranking backs = rankings().players(PlayerStat.YARDS_BEFORE_CONTACT_PER_CARRY, Position.RB)
-                .orElseThrow();
-
-        assertThat(backs.ranked()).extracting(Ranking.Placement::name).containsExactly(
-                "Saquon Barkley", "Bijan Robinson", "James Cook", "Christian McCaffrey",
-                "Isaac Guerendo", "Josh Jacobs");
-        assertThat(backs.placement(BARKLEY).orElseThrow().value())
-                .isCloseTo(58.0 / 22, within(1e-9));
-        assertThat(backs.placement(JACOBS).orElseThrow().sample()).isEqualTo(51);
-        assertThat(backs.placement(GUERENDO).orElseThrow().sample()).isEqualTo(6);
-        assertThat(backs.unranked()).isEmpty();
-        assertThat(backs.population().describe()).isEqualTo("of 6 running backs");
-        assertThat(backs.unmatched()).as("carriers the register cannot place")
-                .hasSize(12)
-                .contains("Running Back ARI");
-        assertThat(backs.weeks()).isEqualTo(new Ranking.Weeks("2026", false, 1, 3));
-    }
-
-    @Test
-    void quarterbacksRankByPressuredRateFromTheirFirstDropback() {
-        feedsReady();
-        feeds.updateIfDue();
-
-        Ranking passers = rankings().players(PlayerStat.PRESSURED_RATE, Position.QB).orElseThrow();
-
-        assertThat(passers.ranked()).extracting(Ranking.Placement::name)
-                .containsExactly("Jordan Love", "Matthew Stafford", "Josh Allen", "Cooper Rush",
-                        "Brock Purdy");
-        assertThat(passers.placement(LOVE).orElseThrow().value())
-                .isCloseTo(37.0 / 132, within(1e-9));
-        assertThat(passers.placement(PURDY).orElseThrow().sample()).isEqualTo(89);
-        assertThat(passers.placement(RUSH).orElseThrow().sample()).isEqualTo(46);
-        assertThat(passers.unranked()).extracting(Ranking.Unranked::id)
-                .doesNotContain("JohnCa02");
-        assertThat(passers.stat().direction()).isEqualTo(Direction.HIGHER_IS_WORSE);
-        assertThat(passers.unmatched()).contains("Jared Goff").doesNotContain("Brock Purdy");
+                .hasMessageContaining("blitz rate");
     }
 
     @Test

@@ -12,7 +12,7 @@ import otto.nflverse.FeedId;
 /**
  * Writes what the line of scrimmage means for one player, one compact fact per
  * figure. A quarterback gets the pass-rush figures and a running back the
- * run-blocking ones. None of it comes from Pro Football Reference.
+ * run-blocking ones.
  */
 final class LineFacts {
 

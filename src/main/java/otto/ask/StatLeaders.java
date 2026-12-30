@@ -101,10 +101,6 @@ public final class StatLeaders {
         }
         WeekSpan span = new WeekSpan(first, last);
         PlayerStat ranked = parsed.get();
-        if (!ranked.spansWeeks() && !span.equals(WeekSpan.SEASON)) {
-            return ToolAnswer.unavailable("I can only rank %s over the whole season so far."
-                    .formatted(ranked.label()));
-        }
         Optional<Ranking> ranking = at.isPresent()
                 ? rankings.players(ranked, at.get(), span)
                 : rankings.allPlayers(ranked, span);

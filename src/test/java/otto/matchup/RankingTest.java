@@ -117,7 +117,6 @@ class RankingTest {
                 .isEqualTo("of 3 tight ends");
         assertThat(ranking.weeks()).isEqualTo(WEEKS_1_TO_6);
         assertThat(ranking.stat().direction()).isEqualTo(Direction.HIGHER_IS_BETTER);
-        assertThat(PlayerStat.PRESSURED_RATE.direction()).isEqualTo(Direction.HIGHER_IS_WORSE);
     }
 
     @Test
@@ -135,8 +134,8 @@ class RankingTest {
     }
 
     @Test
-    void aDefenseThatPressuresTheMostRanksFirstAsTheToughestMatchup() {
-        Ranking ranking = Ranking.rank(DefenseStat.PRESSURE_RATE, Position.QB, WEEKS_1_TO_6, List.of(
+    void aDefenseThatBlitzesTheMostRanksFirstAsTheToughestMatchup() {
+        Ranking ranking = Ranking.rank(DefenseStat.BLITZ_RATE, Position.QB, WEEKS_1_TO_6, List.of(
                 new Ranking.Measurement("NO", "NO", 0.29, 6),
                 new Ranking.Measurement("MIN", "MIN", 0.41, 6)));
 
@@ -146,21 +145,16 @@ class RankingTest {
     }
 
     @Test
-    void aPlayerStatRanksTheMostFirstAndItsToneFollowsItsDirection() {
+    void aPlayerStatRanksTheMostFirstAsGoodNews() {
         Ranking targets = Ranking.rank(PlayerStat.TARGETS_PER_GAME, Position.TE, WEEKS_1_TO_6, List.of(
                 tightEnd("a", 8.0, 48), tightEnd("b", 3.0, 18)));
-        Ranking pressured = Ranking.rank(PlayerStat.PRESSURED_RATE, Position.QB, WEEKS_1_TO_6, List.of(
-                new Ranking.Measurement("q1", "Q1", 0.40, 200),
-                new Ranking.Measurement("q2", "Q2", 0.20, 200)));
 
         assertThat(targets.tone(targets.placement("a").orElseThrow())).isEqualTo(Tone.GOOD);
-        assertThat(pressured.placement("q1").orElseThrow().rank()).isEqualTo(1);
-        assertThat(pressured.tone(pressured.placement("q1").orElseThrow())).isEqualTo(Tone.BAD);
     }
 
     @Test
     void aDefensePopulationNeedsNoSampleClauseWhenOneGameIsEnough() {
-        Ranking ranking = Ranking.rank(DefenseStat.PRESSURE_RATE, Position.QB,
+        Ranking ranking = Ranking.rank(DefenseStat.BLITZ_RATE, Position.QB,
                 new Ranking.Weeks("2025", true, 1, 18), List.of(
                         new Ranking.Measurement("MIN", "MIN", 0.41, 17),
                         new Ranking.Measurement("NO", "NO", 0.29, 17)));

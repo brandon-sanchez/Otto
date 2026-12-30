@@ -22,7 +22,6 @@ import otto.nflverse.NflverseFeed;
 import otto.nflverse.NflverseStore;
 import otto.nflverse.PbpParticipation;
 import otto.nflverse.PlayerIdMap;
-import otto.nflverse.RushingAdvancedStats;
 import otto.nflverse.Schedule;
 
 /**
@@ -109,8 +108,6 @@ public class MatchupFacts {
         TARGETS_AGAINST_THE_BLITZ,
         /** His share of his team's dropbacks last season; never for a quarterback. */
         LAST_SEASON_DROPBACKS,
-        /** What he makes after first contact; only for a running back. */
-        RUSHING_CONTACT,
         /** His Next Gen Stats tracking figures. */
         NEXT_GEN,
         /** How hard the rest of his team's schedule is. */
@@ -234,7 +231,6 @@ public class MatchupFacts {
                 case TARGETS_AGAINST_THE_BLITZ ->
                     MatchupFact.single(this::targetsAgainstTheBlitz);
                 case LAST_SEASON_DROPBACKS -> MatchupFact.single(this::lastSeasonDropbacks);
-                case RUSHING_CONTACT -> MatchupFact.single(this::rushingContact);
                 case NEXT_GEN -> MatchupFact.single(this::nextGenStats);
                 case REST_OF_SEASON -> MatchupFact.single(this::restOfSeason);
             };
@@ -256,7 +252,7 @@ public class MatchupFacts {
                             this::opponentItem,
                             each -> defenseRanks(each, List.of(DefenseStat.POINTS_ALLOWED)),
                             each -> playerRanks(each,
-                                    List.of(each.position().playerStats().getFirst())))))
+                                    each.position().playerStats().stream().limit(1).toList()))))
                     .orElse(List.of());
         }
 
@@ -474,36 +470,6 @@ public class MatchupFacts {
                                 now, "how often he is targeted when his team is blitzed",
                                 facts);
                     }));
-        }
-
-        private Optional<EvidenceItem> rushingContact(Subject subject) {
-            if (subject.position() != Position.RB) {
-                return Optional.empty();
-            }
-            String playerId = subject.playerId();
-            String fullName = subject.name();
-            List<RushingAdvancedStats.RushLine> lines = sources.rushingContact().runner(playerId);
-            Optional<RushingAdvancedStats> stats = store.rushingAdvancedStats();
-            int carries = lines.stream().mapToInt(RushingAdvancedStats.RushLine::carries).sum();
-            if (carries == 0 || stats.isEmpty()) {
-                return Optional.empty();
-            }
-            int afterContact = lines.stream()
-                    .mapToInt(RushingAdvancedStats.RushLine::yardsAfterContact).sum();
-            Map<String, String> facts = new LinkedHashMap<>();
-            facts.put("subject", fullName);
-            facts.put("yardsAfterContactPerCarry",
-                    String.format(Locale.ROOT, "%.1f", (double) afterContact / carries));
-            facts.put("brokenTackles", String.valueOf(lines.stream()
-                    .mapToInt(RushingAdvancedStats.RushLine::brokenTackles).sum()));
-            facts.put("sample", RankWords.count(carries, "carries"));
-            facts.put("weeks", RankWords.weeks(new Ranking.Weeks(stats.get().season(),
-                    stats.get().priorSeasonFinal(), lines.getFirst().week(),
-                    lines.getLast().week())));
-            return Optional.of(new EvidenceItem(PREFIX + "rushing-contact-" + playerId,
-                    PlayerStat.YARDS_BEFORE_CONTACT_PER_CARRY.source(),
-                    store.newestPublished(PlayerStat.YARDS_BEFORE_CONTACT_PER_CARRY.feeds()),
-                    now, "what he makes after first contact this season", facts));
         }
 
         private Optional<EvidenceItem> lastSeasonDropbacks(Subject subject) {

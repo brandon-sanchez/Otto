@@ -27,15 +27,6 @@ public enum DefenseStat implements RankedStat {
             EnumSet.of(Position.RB), "games", false,
             List.of(FeedId.WEEKLY_STATS)),
 
-    /** Yards before contact allowed per carry, over every opposing ball carrier. */
-    YARDS_BEFORE_CONTACT_ALLOWED("yards before contact allowed per carry",
-            Direction.HIGHER_IS_BETTER, EnumSet.of(Position.RB), "games", false,
-            List.of(FeedId.RUSHING_ADVANCED_STATS)),
-
-    /** Pressures per opposing dropback, from {@code PressureRates}. */
-    PRESSURE_RATE("pressure rate", Direction.HIGHER_IS_WORSE, EnumSet.of(Position.QB), "games",
-            true, List.of(FeedId.PFR_DEFENSE, FeedId.PLAY_BY_PLAY)),
-
     /**
      * Blitzed dropbacks per opposing dropback, from {@code BlitzRates}.
      * Its sample is the dropbacks the defense faced.

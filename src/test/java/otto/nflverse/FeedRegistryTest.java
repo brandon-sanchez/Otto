@@ -32,6 +32,17 @@ class FeedRegistryTest {
                         .isEqualTo(DocumentPlacement.FEED));
     }
 
+    /**
+     * Pro Football Reference's data-use terms rule out prompting a model with
+     * its content, and any stored figure can end up in a prompt.
+     */
+    @Test
+    void noFeedIsBuiltFromProFootballReference() {
+        assertThat(Feeds.ALL).extracting(FeedSpec::tag)
+                .doesNotContain("pfr_advstats", "draft_picks", "combine");
+        assertThat(Feeds.SNAP_COUNTS.asset("2026")).isEqualTo("snap_counts_new_2026.csv");
+    }
+
     @Test
     void storedDocumentNamesNeverMove() {
         Map<FeedId, String> names = Feeds.ALL.stream()
@@ -44,9 +55,6 @@ class FeedRegistryTest {
                 Map.entry(FeedId.WEEKLY_ROSTERS, "nflverse-weekly-rosters"),
                 Map.entry(FeedId.DEPTH_CHARTS, "nflverse-depth-charts"),
                 Map.entry(FeedId.FTN_CHARTING, "nflverse-ftn-charting"),
-                Map.entry(FeedId.PFR_DEFENSE, "nflverse-pfr-defense"),
-                Map.entry(FeedId.PFR_PASSING, "nflverse-pfr-passing"),
-                Map.entry(FeedId.RUSHING_ADVANCED_STATS, "nflverse-advstats-rush"),
                 Map.entry(FeedId.PBP_PARTICIPATION, "nflverse-pbp-participation"),
                 Map.entry(FeedId.NGS_PASSING, "nflverse-ngs-passing"),
                 Map.entry(FeedId.NGS_RECEIVING, "nflverse-ngs-receiving"),

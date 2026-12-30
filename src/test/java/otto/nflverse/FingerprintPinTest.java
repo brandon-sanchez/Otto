@@ -114,26 +114,6 @@ class FingerprintPinTest {
     }
 
     @Test
-    void pfrDefenseContent() {
-        pin(Feeds.PFR_DEFENSE, 1, -8736477101758348270L,
-                new PfrDefense.GamePressures("2026_01_SF_LA", 1, "SF", "LAR", 8));
-    }
-
-    @Test
-    void pfrPassingContent() {
-        pin(Feeds.PFR_PASSING, 2, -4226278003542835917L,
-                new PfrPassing.PasserLine("2026_01_SF_LA", 1, "SF", "LAR", "PurdBr00",
-                        "Brock Purdy", 3));
-    }
-
-    @Test
-    void rushingAdvancedStatsContent() {
-        pin(Feeds.RUSHING_ADVANCED_STATS, 1, 4459309022501489508L,
-                new RushingAdvancedStats.RushLine("McCaCh01", "Christian McCaffrey",
-                        "2026_01_SF_LA", 1, "SF", "LAR", 18, 41, 52, 3));
-    }
-
-    @Test
     void pbpParticipationContent() {
         pin(Feeds.PBP_PARTICIPATION, 1, 5781561941494782773L,
                 new PbpParticipation.TeamGame("2025_01_KC_LAC", 1, "KC", "LAC", 8, 3, 5,

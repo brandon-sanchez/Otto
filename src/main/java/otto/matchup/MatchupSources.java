@@ -16,7 +16,7 @@ import otto.storage.JsonStore;
  * nflverse documents and the player directory, and the models derived
  * from them. Each derived model is built the first time it is asked for
  * and then kept, so one advice run or one league-rank answer builds
- * {@link PlayerUsage}, {@link PressureRates} and the rest once however
+ * {@link PlayerUsage}, {@link BlitzRates} and the rest once however
  * many players and stats it covers, and every fact agrees with the same
  * copy of each source.
  *
@@ -33,10 +33,8 @@ public final class MatchupSources {
     private final LastSeasonContext lastSeason;
 
     private Optional<PlayerUsage> usage;
-    private Optional<PressureRates> pressureRates;
     private final Map<WeekSpan, Optional<BlitzRates>> blitzRates = new HashMap<>();
     private final Map<WeekSpan, Optional<LeaguePlays>> plays = new HashMap<>();
-    private RushingContact rushingContact;
     private Optional<ScheduleStrength> scheduleStrength;
     private Optional<RouteEstimates> routes;
     private Optional<PersonnelEstimates> personnel;
@@ -78,21 +76,6 @@ public final class MatchupSources {
     }
 
     /**
-     * Returns the pressure rates; empty when a PFR file, the play-by-play
-     * or the player register is not stored, or they cover different seasons.
-     */
-    public Optional<PressureRates> pressureRates() {
-        if (pressureRates == null) {
-            pressureRates = store.pfrDefense().flatMap(defense -> store.pfrPassing()
-                    .flatMap(passing -> store.playByPlay()
-                            .flatMap(plays -> store.players()
-                                    .flatMap(players -> PressureRates.of(defense, passing, plays,
-                                            players)))));
-        }
-        return pressureRates;
-    }
-
-    /**
      * Returns the blitz rates; empty when the play-by-play, the charting
      * or the player register is not stored, or they cover different seasons.
      */
@@ -127,14 +110,6 @@ public final class MatchupSources {
                 .orElse(OptionalInt.empty());
         return latest.isPresent() && latest.getAsInt() > WeekSpan.RECENT_WEEKS
                 ? Optional.of(WeekSpan.recent(latest.getAsInt())) : Optional.empty();
-    }
-
-    /** Returns each runner's and each defense's contact figures. */
-    public RushingContact rushingContact() {
-        if (rushingContact == null) {
-            rushingContact = RushingContact.from(store);
-        }
-        return rushingContact;
     }
 
     /**

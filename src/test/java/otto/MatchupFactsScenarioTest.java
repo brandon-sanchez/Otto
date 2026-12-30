@@ -135,27 +135,6 @@ class MatchupFactsScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void aRunnersYardsAfterContactAndBrokenTacklesAreSummedOverHisCarries() {
-        SleeperStubs.healthyInSeason(sleeper);
-        NflverseStubs.afterWeek3(nflverse);
-        OutboundStubs.telegramOk(telegram);
-        feeds.updateIfDue();
-
-        List<EvidenceItem> items = matchups.forWeek(OptionalInt.of(4), clock.instant())
-                .about("4034", "Christian McCaffrey", "RB", "SF");
-
-        EvidenceItem contact = items.stream()
-                .filter(item -> item.id().equals("matchup-rushing-contact-4034"))
-                .findFirst().orElseThrow(() -> new AssertionError("no contact item in " + items));
-        assertThat(contact.source()).isEqualTo("nflverse:pfr_advstats");
-        assertThat(contact.facts())
-                .containsEntry("yardsAfterContactPerCarry", "2.6")
-                .containsEntry("brokenTackles", "8")
-                .containsEntry("sample", "59 carries")
-                .containsEntry("weeks", "weeks 1 to 3 of 2026");
-    }
-
-    @Test
     void lastSeasonsDropbackShareIsLabelledWithTheWeeksPlayedSince() {
         SleeperStubs.healthyInSeason(sleeper);
         NflverseStubs.afterWeek3(nflverse);
@@ -187,8 +166,7 @@ class MatchupFactsScenarioTest extends WireSeamTest {
         assertThat(full.size()).isGreaterThan(brief.size());
         assertThat(brief).extracting(EvidenceItem::id).allSatisfy(id -> assertThat(id)
                 .isIn("matchup-opponent-" + QUARTERBACK,
-                        "matchup-defense-points-allowed-" + QUARTERBACK,
-                        "matchup-player-pressured-rate-" + QUARTERBACK));
+                        "matchup-defense-points-allowed-" + QUARTERBACK));
         assertThat(brief).extracting(EvidenceItem::id)
                 .contains("matchup-opponent-" + QUARTERBACK);
     }

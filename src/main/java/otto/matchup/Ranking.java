@@ -14,7 +14,7 @@ import otto.format.Dot;
  *
  * <p>Ranks follow the football analyst's convention. Among defenses, rank 1 is
  * the toughest matchup and the last the easiest, so "1st in fantasy points
- * allowed" allows the fewest and "1st in pressure rate" pressures the most, the
+ * allowed" allows the fewest and "1st in blitz rate" blitzes the most, the
  * same way round as {@code DefenseVersusPosition}. Among remaining schedules,
  * rank 1 is the hardest. Among players, rank 1 is the most of the stat.
  * {@link #tone(Placement)} says whether a rank is good or bad news for the
@@ -31,16 +31,13 @@ import otto.format.Dot;
  * @param population who is ranked, which is everyone in {@code ranked}
  * @param ranked the ranked entries, rank 1 first; ties are in id order
  * @param unranked the entries that were measured but not ranked, in id order
- * @param unmatched the source's names that the player register cannot place at
- *        any position, so they are in no population; sorted
  */
 public record Ranking(RankedStat stat, Position position, Weeks weeks, Population population,
-        List<Placement> ranked, List<Unranked> unranked, List<String> unmatched) {
+        List<Placement> ranked, List<Unranked> unranked) {
 
     public Ranking {
         ranked = List.copyOf(ranked);
         unranked = List.copyOf(unranked);
-        unmatched = List.copyOf(unmatched);
     }
 
     /**
@@ -172,13 +169,7 @@ public record Ranking(RankedStat stat, Position position, Weeks weeks, Populatio
         unranked.sort(Comparator.comparing(Unranked::id));
         return new Ranking(stat, position, weeks,
                 new Population(group, eligible.size(), minimumSample, stat.sampleUnit()),
-                placements(eligible), unranked, List.of());
-    }
-
-    /** Returns this ranking with the source's names the register cannot place. */
-    public Ranking withUnmatched(List<String> names) {
-        return new Ranking(stat, position, weeks, population, ranked, unranked,
-                names.stream().distinct().sorted().toList());
+                placements(eligible), unranked);
     }
 
     /** Returns the entry's place, or empty when it is unranked or was never measured. */

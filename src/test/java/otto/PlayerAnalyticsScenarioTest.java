@@ -231,16 +231,16 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void figuresFromProFootballReferenceStayOut() {
+    void aRunningBacksCarryShareIsRankedInFullAndInBrief() {
         ravensSeasonPublished();
         download();
 
-        List<EvidenceItem> henry = evidence(HENRY, "Derrick Henry", "RB");
+        List<EvidenceItem> full = evidence(HENRY, "Derrick Henry", "RB");
+        List<EvidenceItem> brief = analytics.forWeek(OptionalInt.of(6), clock.instant())
+                .briefEvidenceAbout(HENRY, "Derrick Henry", "RB", "BAL");
 
-        assertThat(henry).extracting(EvidenceItem::source)
-                .isNotEmpty()
-                .noneMatch(source -> source.contains("pfr_advstats"));
-        assertThat(facts(henry, "matchup-player-carry-share-3198")).containsKey("value");
+        assertThat(facts(full, "matchup-player-carry-share-3198")).containsKey("value");
+        assertThat(facts(brief, "matchup-player-carry-share-3198")).containsKey("value");
     }
 
     @Test
@@ -656,17 +656,15 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void aQuarterbackWhoseOnlyUsageRankIsProFootballReferencesHasAUsageGap() {
+    void aQuarterbackHasAUsageGapBecauseNoUsageStatRanksHim() {
         ravensSeasonPublished();
-        NflverseStubs.pressureSeason(nflverse);
+        NflverseStubs.passingSeason(nflverse);
         download();
 
         List<EvidenceItem> love = evidence("8135", "Jordan Love", "QB", "GB");
 
         assertThat(facts(love, "unknown-8135")).containsEntry("usageRanks",
                 "unknown: Otto ranks quarterbacks on no usage stat");
-        assertThat(love).extracting(EvidenceItem::source)
-                .noneMatch(source -> source.contains("pfr_advstats"));
     }
 
     @Test
@@ -838,7 +836,7 @@ class PlayerAnalyticsScenarioTest extends WireSeamTest {
     @Test
     void aQuarterbackWhoQualifiesIsRanked() {
         ravensSeasonPublished();
-        NflverseStubs.pressureSeason(nflverse);
+        NflverseStubs.passingSeason(nflverse);
         download();
 
         assertThat(facts(evidence("8135", "Jordan Love", "QB", "GB"), "passing-efficiency-8135"))
