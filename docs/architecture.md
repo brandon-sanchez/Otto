@@ -208,7 +208,7 @@ One CDK stack in Java, [`OttoStack`](../infra/src/main/java/otto/infra/OttoStack
 | S3 documents bucket | Documents that grow with the season, such as snapshots, the player directory and the event log, plus the nflverse feeds. Versioned, with old versions kept for 7 days. |
 | DynamoDB table | Small records, one item each, such as settings, the watchlist, the conversation, alert deliveries, the news cache, market values and game-day forecasts. Pay per request, with point-in-time recovery. |
 | S3 Decision Records bucket | One record per recommendation run. Object Lock in governance mode, and writes that can only create, never replace. Copied article text expires after 3 seasons by default. |
-| S3 traces bucket | How each model call went ([ADR-0015](adr/0015-model-call-traces.md)). No lock and no old versions, so an expired or deleted trace is gone. |
+| S3 traces bucket | How each model call went, and what chat said for 30 days ([ADR-0015](adr/0015-model-call-traces.md)). No lock and no old versions, so an expired or deleted trace is gone. |
 | Parameter Store | The bot token, chat id, webhook secret and model keys, as SecureStrings read once at startup. |
 | CloudWatch alarms | An error alarm on `ERROR` log lines, and a heartbeat alarm that fires if the Check stops logging for 15 minutes. Both email the owner. Logs are kept for 14 days. |
 | Alarm topic | The SNS topic the alarms publish to, which emails the owner. The two main functions also publish to it when a data source goes down and when it comes back, once each per outage. They may publish to this topic and no other. A broken feed never reaches the Telegram chat. |
@@ -242,9 +242,10 @@ flowchart LR
 
 The tests run the real application. Each scenario test boots the full Spring context and calls the same entry points production uses: the Check, the webhook and the scheduled jobs. WireMock servers stand in for Sleeper, Telegram, nflverse, the team sites, FantasyCalc, Open-Meteo and the model, replaying recorded responses. Storage goes to a fresh temporary directory, and the clock is fixed, so a test of "30 minutes before kickoff" moves the clock instead of waiting.
 
-- `mvn test` runs about 1,050 tests in the app and makes no network calls.
+- `mvn test` runs about 1,700 tests in the app and makes no network calls.
 - `mvn -f infra/pom.xml test` synthesizes the CDK template and checks what it promises: the schedules, the alarms, the bucket rules and the things that must be absent.
 - `mvn test -Preal-model` runs about 30 scenario tests against the real model with your `OPENAI_API_KEY`. They judge the decisions and structured fields the model produced, never its wording. Each reply goes on a review sheet at `target/real-model-owner-review.md` so a person can check the voice.
+- `RealModelReplayTest`, in the same suite, asks for saved answers again to compare two prompts ([guide](improving-prompts.md)). It runs only when given cases.
 - The multi-league tests run a redraft league and a dynasty league side by side, and every single-league test still passes unchanged.
 
 ## What it costs
@@ -271,6 +272,7 @@ Packages under `src/main/java/otto` are grouped by feature.
 | `sleeper`, `nflverse`, `research`, `directory` | Data sources, the news cache and the player directory |
 | `followed`, `league` | Multiple leagues and each league's rules |
 | `model` | `ModelChain`, the provider fallback |
-| `traces` | How each model call went, and where that is kept |
+| `report` | The command that prints how each prompt version has done ([guide](improving-prompts.md)) |
+| `traces` | How each model call went, what chat said, and where both are kept |
 | `telegram`, `aws`, `storage`, `account` | Telegram, the Lambda handlers, storage backends and account deletion |
 | `format` | Telegram HTML escaping and cleanup, and the colored dots |

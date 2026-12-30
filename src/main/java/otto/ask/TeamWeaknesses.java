@@ -24,6 +24,7 @@ import otto.advice.CheckedAdvice;
 import otto.advice.EvidenceBundle;
 import otto.advice.FriendVoice;
 import otto.advice.RankConvention;
+import otto.advice.RecordedForms;
 import otto.advice.ToolAnswer;
 import otto.analytics.PlayerAnalytics;
 import otto.ceiling.Ceiling;
@@ -40,6 +41,7 @@ import otto.market.MarketFormat;
 import otto.market.MarketValues;
 import otto.offers.Offer;
 import otto.offers.TradeOffers;
+import otto.records.DecisionRecord;
 import otto.records.RunKind;
 import otto.sleeper.SourceResult;
 import otto.snapshot.RosterSnapshot;
@@ -67,7 +69,7 @@ import otto.trade.TradeWindows;
  * names them.
  */
 @Component
-public class TeamWeaknesses {
+public class TeamWeaknesses implements RecordedForms {
 
     private static final int MAX_LENGTH = 1800;
 
@@ -163,6 +165,11 @@ public class TeamWeaknesses {
         this.advice = advice;
         this.form = AdviceForm.of("team-weaknesses", INSTRUCTIONS, (bundle, reply) ->
                 QuietHabits.failHabitMentions(check.check(bundle, reply)));
+    }
+
+    @Override
+    public Optional<AdviceForm<?>> formFor(DecisionRecord record) {
+        return record.kind() == RunKind.TEAM_WEAKNESSES ? Optional.of(form) : Optional.empty();
     }
 
     /**

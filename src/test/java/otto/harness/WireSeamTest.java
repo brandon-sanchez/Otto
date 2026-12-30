@@ -30,10 +30,14 @@ import org.springframework.test.context.DynamicPropertySource;
 import otto.OttoProperties;
 import otto.advice.FriendVoice;
 import otto.advice.MatchupWording;
+import otto.advice.RecordedForms;
 import otto.followed.LeagueDocumentNaming;
 import otto.format.TelegramHtml;
+import otto.records.DecisionRecord;
+import otto.records.ModelExchange;
 import otto.storage.DocumentNaming;
 import otto.storage.OttoJson;
+import otto.traces.ChatText;
 import otto.traces.ModelCall;
 import otto.traces.Traces;
 
@@ -129,12 +133,14 @@ public abstract class WireSeamTest {
     @Autowired
     protected RecordingOperatorAlerts operator;
 
-    /** How each model call went; read it with {@link #modelCalls}. */
     @Autowired
-    protected RecordedTraces traceObjects;
+    private RecordedTraces traceObjects;
 
     @Autowired
     private Traces traces;
+
+    @Autowired
+    private List<RecordedForms> recordedForms;
 
     @Autowired
     private otto.sleeper.SleeperCache sleeperCache;
@@ -177,6 +183,30 @@ public abstract class WireSeamTest {
     }
 
     /**
+     * Holds every answer a scenario records to being checked again from
+     * its record alone, with the same result. A record that lacks what
+     * its checks need could not be replayed against a new prompt.
+     */
+    @AfterEach
+    void everyRecordedAnswerChecksTheSameAgain() {
+        for (DecisionRecord record : storedRecords()) {
+            List<ModelExchange> answered = record.exchanges().stream()
+                    .filter(exchange -> RecordedAdvice.reply(exchange).isPresent()).toList();
+            if (answered.isEmpty()) {
+                continue;
+            }
+            RecordedAdvice advice = RecordedAdvice.of(record, recordedForms).orElseThrow(() ->
+                    new AssertionError("No writer can check a recorded " + record.kind()));
+            for (ModelExchange exchange : answered) {
+                assertThat(advice.form().check(advice.bundle(),
+                        RecordedAdvice.reply(exchange).orElseThrow()).messages())
+                        .as("the checks of a recorded %s, run again", record.kind())
+                        .isEqualTo(exchange.checkFailures());
+            }
+        }
+    }
+
+    /**
      * Holds every document a scenario touches to the rule that keeps the
      * leagues apart: each kind of document is listed as belonging to one
      * league or as shared by every league, so a new kind cannot quietly
@@ -204,7 +234,7 @@ public abstract class WireSeamTest {
      * prompt speaks as someone else and the opening stays cacheable.
      */
     @AfterEach
-    void everySystemMessageOpensWithTheSharedPersona() throws IOException {
+    protected void everySystemMessageOpensWithTheSharedPersona() throws IOException {
         try {
             for (String body : modelRequests) {
                 for (JsonNode message : OttoJson.MAPPER.readTree(body).path("messages")) {
@@ -222,8 +252,22 @@ public abstract class WireSeamTest {
 
     /** Returns how every model call so far in this test went, once each is saved. */
     protected List<ModelCall> modelCalls() {
+        return savedTraces().calls();
+    }
+
+    protected static List<DecisionRecord> storedRecords() {
+        return RecordedAdvice.recordsUnder(storageDir.resolve("decision-records/records"));
+    }
+
+    /** Waits for the saves to finish, then returns what they saved. */
+    protected RecordedTraces savedTraces() {
         traces.flush();
-        return traceObjects.calls();
+        return traceObjects;
+    }
+
+    /** Waits for the saves to finish, then returns each saved chat answer. */
+    protected List<ChatText> chatTexts() {
+        return savedTraces().chatTexts();
     }
 
     /** Asserts the operator heard that a data source is down, in words holding every fragment. */

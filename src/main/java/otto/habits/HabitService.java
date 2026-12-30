@@ -11,10 +11,12 @@ import org.springframework.stereotype.Component;
 import otto.OttoProperties;
 import otto.advice.AdviceAnswer;
 import otto.advice.AdviceCheck;
+import otto.advice.AdviceForm;
 import otto.advice.AdviceResult;
 import otto.advice.AdviceWriter;
 import otto.advice.CheckFailure;
 import otto.advice.EvidenceBundle;
+import otto.advice.RecordedForms;
 import otto.check.WeekFacts;
 import otto.directory.DirectoryPlayer;
 import otto.directory.PlayerDirectory;
@@ -43,7 +45,7 @@ import otto.storage.OttoJson;
  * no model call.
  */
 @Component
-public class HabitService {
+public class HabitService implements RecordedForms {
 
     private static final String WITHHELD = "my answer about your habits did not pass my "
             + "fact checks, so I am not sending it";
@@ -63,6 +65,11 @@ public class HabitService {
         this.check = check;
         this.runs = runs;
         this.userId = properties.userId();
+    }
+
+    @Override
+    public Optional<AdviceForm<?>> formFor(DecisionRecord record) {
+        return record.kind() == RunKind.HABITS ? Optional.of(new HabitForm(check)) : Optional.empty();
     }
 
     /** How one habits question was answered. */

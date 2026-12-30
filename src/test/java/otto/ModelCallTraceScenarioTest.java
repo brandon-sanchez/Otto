@@ -167,7 +167,7 @@ class ModelCallTraceScenarioTest extends WireSeamTest {
         assertThat(calls.getFirst().usage().input()).isNull();
         assertThat(calls.getFirst().costUsd()).isNull();
         assertThat(calls.getLast()).satisfies(call -> {
-            assertThat(call.prompt()).isEqualTo("chat");
+            assertThat(call.prompt()).isEqualTo("chat-brief");
             assertThat(call.reasoningLevel()).isEqualTo("low");
             assertThat(call.usage().input()).as("cached tokens included").isEqualTo(6000);
             assertThat(call.usage().cacheRead()).isEqualTo(3000);
@@ -247,7 +247,7 @@ class ModelCallTraceScenarioTest extends WireSeamTest {
         checkWithAnEdge();
 
         assertThat(modelCalls()).hasSizeGreaterThan(3);
-        assertThat(traceObjects.everything()).doesNotContain("Zebediah", "Purple", "please",
+        assertThat(savedTraces().textUnder("calls/")).doesNotContain("Zebediah", "Purple", "please",
                 "Jacobs", "18.0", "analyst", "Sleeper", "test-llm-key", "test-bot-token",
                 "test-anthropic-key", "test-gemini-key", WEBHOOK_SECRET,
                 String.valueOf(USER_CHAT_ID));

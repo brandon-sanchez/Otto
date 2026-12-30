@@ -24,6 +24,7 @@ import otto.storage.DocumentNaming;
  * <p>Small means a record whose size is settled by its shape: the user's
  * Settings, Watchlist and Mutes, one conversation trimmed to its newest turns,
  * three markers, the list of followed leagues, the league the chat is about,
+ * whether chats are saved,
  * the data sources that are down, the forecasts for one day of games, each
  * Alert delivery record, where each waiver board's full list resumes, one day
  * of one format's market values, and the research cache: one player's stories,
@@ -59,6 +60,7 @@ public enum DocumentPlacement {
             "account-deletion-request",
             "followed-leagues",
             "chat-league",
+            "saved-chats",
             "source-outages",
             "game-weather");
 

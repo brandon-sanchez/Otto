@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 
 import otto.harness.MutableClock;
 import otto.harness.RecordedTraces;
-import otto.traces.Traces;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -30,7 +29,7 @@ class CheckDeadlineTest {
                     Duration.ofMinutes(5)), budgets, null, null));
     private final ModelChain chain = new ModelChain(
             List.of(new ChatProvider("openai", "m", "none", null)), breakers, budgets,
-            new Traces(new RecordedTraces(), "777001"), Clock.systemUTC());
+            new RecordedTraces().traces(), Clock.systemUTC());
 
     @Test
     void aRunWhoseWholeBudgetNoLongerFitsTheCheckIsNotStarted() {

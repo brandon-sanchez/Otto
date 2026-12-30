@@ -19,6 +19,7 @@ import otto.advice.AdviceWriter;
 import otto.advice.EvidenceBundle;
 import otto.advice.FriendVoice;
 import otto.advice.RankConvention;
+import otto.advice.RecordedForms;
 import otto.advice.ToolAnswer;
 import otto.directory.PlayerLookup;
 import otto.market.DraftPick;
@@ -44,7 +45,7 @@ import otto.storage.OttoJson;
  * the chat. An answer that fails the check twice is withheld.
  */
 @Component
-public class MarketValueAnswers {
+public class MarketValueAnswers implements RecordedForms {
 
     private static final String INSTRUCTIONS = AdvicePrompt.preamble(
             "about what one player or draft pick is worth on the trade market in their league",
@@ -96,6 +97,11 @@ public class MarketValueAnswers {
         this.records = records;
         this.userId = properties.userId();
         this.clock = clock;
+    }
+
+    @Override
+    public Optional<AdviceForm<?>> formFor(DecisionRecord record) {
+        return record.kind() == RunKind.MARKET_VALUE ? Optional.of(form) : Optional.empty();
     }
 
     /**

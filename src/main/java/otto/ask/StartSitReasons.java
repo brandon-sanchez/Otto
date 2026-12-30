@@ -29,10 +29,12 @@ import otto.advice.EvidenceBundle;
 import otto.advice.EvidenceItem;
 import otto.advice.FriendVoice;
 import otto.advice.RankConvention;
+import otto.advice.RecordedForms;
 import otto.analytics.PlayerAnalytics;
 import otto.format.TelegramHtml;
 import otto.lineup.ProjectionTable;
 import otto.records.Candidate;
+import otto.records.DecisionRecord;
 import otto.records.Outcome;
 import otto.records.RunKind;
 import otto.sleeper.SleeperAdapter;
@@ -43,7 +45,7 @@ import otto.sleeper.SleeperAdapter;
  * call.
  */
 @Component
-class StartSitReasons {
+class StartSitReasons implements RecordedForms {
 
     private static final int MAX_LENGTH_PER_CALL = 240;
 
@@ -107,6 +109,13 @@ class StartSitReasons {
                                     .toList())
                     : verdict;
         });
+    }
+
+    @Override
+    public Optional<AdviceForm<?>> formFor(DecisionRecord record) {
+        return record.kind() == RunKind.LINEUP_REASONS
+                || record.kind() == RunKind.PLAYER_COMPARISON
+                ? Optional.of(form) : Optional.empty();
     }
 
     record Player(String playerId, String name, String position, String team,

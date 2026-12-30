@@ -12,10 +12,6 @@ import java.util.regex.Pattern;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.node.TextNode;
 import org.springframework.stereotype.Component;
 
 import otto.storage.OttoJson;
@@ -123,10 +119,10 @@ public class DecisionRecords {
         Map<String, String> articleText = articleText(record);
         if (!articleText.isEmpty()) {
             objects.putIfAbsent(key(ARTICLE_TEXT, record.userId(), record.leagueId(),
-                    record.runId()), json(redacted(OttoJson.MAPPER.valueToTree(articleText))));
+                    record.runId()), json(credentials.redact(OttoJson.MAPPER.valueToTree(articleText))));
         }
         if (objects.putIfAbsent(key(RECORDS, record.userId(), record.leagueId(), record.runId()),
-                json(redacted(OttoJson.MAPPER.valueToTree(withoutArticleText(record)))))) {
+                json(credentials.redact(OttoJson.MAPPER.valueToTree(withoutArticleText(record)))))) {
             return record;
         }
         return read(record.userId(), record.leagueId(), record.runId())
@@ -172,7 +168,7 @@ public class DecisionRecords {
     }
 
     private void writeOnce(String key, Object value) {
-        byte[] bytes = json(redacted(OttoJson.MAPPER.valueToTree(value)));
+        byte[] bytes = json(credentials.redact(OttoJson.MAPPER.valueToTree(value)));
         if (objects.putIfAbsent(key, bytes)) {
             return;
         }
@@ -182,24 +178,6 @@ public class DecisionRecords {
             throw new IllegalStateException("Decision Record object " + key
                     + " already holds a different record; a run id is never rewritten");
         }
-    }
-
-    private JsonNode redacted(JsonNode node) {
-        if (node.isTextual()) {
-            return TextNode.valueOf(credentials.redact(node.textValue()));
-        }
-        if (node.isObject()) {
-            ObjectNode copy = OttoJson.MAPPER.createObjectNode();
-            node.properties().forEach(property ->
-                    copy.set(property.getKey(), redacted(property.getValue())));
-            return copy;
-        }
-        if (node.isArray()) {
-            ArrayNode copy = OttoJson.MAPPER.createArrayNode();
-            node.forEach(element -> copy.add(redacted(element)));
-            return copy;
-        }
-        return node;
     }
 
     private static String key(String root, String userId, String leagueId, String runId) {

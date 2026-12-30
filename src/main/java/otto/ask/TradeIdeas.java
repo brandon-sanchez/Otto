@@ -3,9 +3,10 @@ package otto.ask;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -22,6 +23,7 @@ import otto.advice.CheckedAdvice;
 import otto.advice.EvidenceBundle;
 import otto.advice.FriendVoice;
 import otto.advice.RankConvention;
+import otto.advice.RecordedForms;
 import otto.advice.ToolAnswer;
 import otto.analytics.PlayerAnalytics;
 import otto.format.TelegramHtml;
@@ -33,6 +35,7 @@ import otto.offers.Offer;
 import otto.offers.TradeOffers;
 import otto.offers.TradeShape;
 import otto.records.Candidate;
+import otto.records.DecisionRecord;
 import otto.records.RunKind;
 import otto.sleeper.SourceResult;
 import otto.trade.TradeWindow;
@@ -50,7 +53,7 @@ import otto.trade.TradeWindows;
  * waivers.
  */
 @Component
-public class TradeIdeas {
+public class TradeIdeas implements RecordedForms {
 
     /** Telegram's limit is 4096 characters; this keeps a long list inside it. */
     private static final int LONGEST = 4000;
@@ -102,7 +105,7 @@ public class TradeIdeas {
     private final TradeWindows tradeWindows;
     private final PlayerAnalytics analytics;
     private final CheckedAdvice advice;
-    private final AdviceCheck check;
+    private final AdviceForm<AdviceAnswer> form;
 
     public TradeIdeas(UserWeekLoader loader, TradeOffers offers, TeamWeaknesses weaknesses,
             HabitService habits, TradeWindows tradeWindows, PlayerAnalytics analytics,
@@ -114,7 +117,12 @@ public class TradeIdeas {
         this.tradeWindows = tradeWindows;
         this.analytics = analytics;
         this.advice = advice;
-        this.check = check;
+        this.form = form(check);
+    }
+
+    @Override
+    public Optional<AdviceForm<?>> formFor(DecisionRecord record) {
+        return record.kind() == RunKind.TRADE_IDEAS ? Optional.of(form) : Optional.empty();
     }
 
     /**
@@ -234,7 +242,7 @@ public class TradeIdeas {
                 TradeIdeaEvidence.bundle(facts, TradeIdeaEvidence.playerItems(found, league,
                         analytics.forWeek(league.week().weekNumber(), now)), maxLength, now),
                 lean, now);
-        return advice.write(bundle, form(found), new CheckedAdvice.Run(RUN_ID_PREFIX,
+        return advice.write(bundle, form, new CheckedAdvice.Run(RUN_ID_PREFIX,
                         List.of(league.league().leagueId()), RunKind.TRADE_IDEAS,
                         league.league(), candidates(found), "explanation"), now, delivery,
                         () -> TradeIdeaEvidence.verifiedMessage(facts))
@@ -246,7 +254,7 @@ public class TradeIdeas {
      * one manager may name only the players in that manager's offers, so
      * an offer can never ask for a player the partner doesn't have.
      */
-    private AdviceForm<AdviceAnswer> form(List<Offer> found) {
+    private static AdviceForm<AdviceAnswer> form(AdviceCheck check) {
         return AdviceForm.of("trade-ideas", INSTRUCTIONS, (bundle, reply) -> {
             AdviceCheck.Verdict<AdviceAnswer> verdict =
                     QuietHabits.failHabitMentions(check.check(bundle, reply));
@@ -259,28 +267,23 @@ public class TradeIdeas {
                 return verdict;
             }
             List<CheckFailure> failures = new ArrayList<>(verdict.failures());
-            failures.addAll(AdviceRule.OFFERS.broken(misplaced(bundle, found,
+            failures.addAll(AdviceRule.OFFERS.broken(misplaced(bundle,
                     TelegramHtml.words(answer.get().message()))));
             return AdviceCheck.Verdict.checked(answer.get(), failures);
         });
     }
 
-    private static List<String> misplaced(EvidenceBundle bundle, List<Offer> found,
-            String message) {
+    private static List<String> misplaced(EvidenceBundle bundle, String message) {
+        Map<String, Set<String>> traded = TradeIdeaEvidence.playersByManager(bundle);
         List<String> failures = new ArrayList<>();
         for (String sentence : SENTENCE_END.split(message)) {
-            List<String> managers = found.stream().map(Offer::partner).distinct()
+            List<String> managers = traded.keySet().stream()
                     .filter(sentence::contains).toList();
             if (managers.size() != 1) {
                 continue;
             }
             String manager = managers.getFirst();
-            List<String> theirs = found.stream()
-                    .filter(offer -> offer.partner().equals(manager))
-                    .flatMap(offer -> Stream.concat(offer.gets().stream(),
-                            offer.gives().stream()))
-                    .map(Offer.Piece::name)
-                    .toList();
+            Set<String> theirs = traded.get(manager);
             bundle.players().stream()
                     .map(BundlePlayer::fullName)
                     .filter(sentence::contains)

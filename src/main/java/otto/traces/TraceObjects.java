@@ -7,7 +7,12 @@ package otto.traces;
  */
 public interface TraceObjects {
 
-    /** Stores the bytes under a key, replacing what it held. */
+    /**
+     * Stores the bytes under a key, replacing what it held.
+     *
+     * @param key a {@link TraceKind}'s user prefix, then the day as
+     *        {@code 2026-12-29/}, then the object's name
+     */
     void put(String key, byte[] bytes);
 
     /** Removes every object under a key prefix. */

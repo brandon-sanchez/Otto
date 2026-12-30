@@ -18,6 +18,7 @@ import otto.advice.AnswerDelivery;
 import otto.advice.CheckedAdvice;
 import otto.advice.EvidenceBundle;
 import otto.advice.FriendVoice;
+import otto.advice.RecordedForms;
 import otto.advice.ToolAnswer;
 import otto.buysell.Assessment;
 import otto.buysell.BuySellReader;
@@ -25,6 +26,7 @@ import otto.directory.DirectoryPlayer;
 import otto.directory.PlayerLookup;
 import otto.league.LeagueWeek;
 import otto.records.Candidate;
+import otto.records.DecisionRecord;
 import otto.records.RunKind;
 import otto.sleeper.SleeperAdapter;
 import otto.sleeper.SourceResult;
@@ -38,7 +40,7 @@ import otto.snapshot.RosterSnapshot;
  * the answer is sent. An answer that fails the check twice is withheld.
  */
 @Component
-public class BuyLowSellHigh {
+public class BuyLowSellHigh implements RecordedForms {
 
     /** The most players of each side one answer explains. */
     static final int MOST_PER_SIDE = 3;
@@ -94,6 +96,11 @@ public class BuyLowSellHigh {
         this.reader = reader;
         this.advice = advice;
         this.form = AdviceForm.of("buy-low-sell-high", INSTRUCTIONS, check::check);
+    }
+
+    @Override
+    public Optional<AdviceForm<?>> formFor(DecisionRecord record) {
+        return record.kind() == RunKind.BUY_LOW_SELL_HIGH ? Optional.of(form) : Optional.empty();
     }
 
     /** Which players a league-wide answer looks for. */
