@@ -91,10 +91,10 @@ class RosterMoveScenarioTest extends WireSeamTest {
         check(week(6, AFTER_THE_TRADE).startingHarrison());
 
         onlyMoveReads("""
-                🔁 <b>Start Josh Jacobs over Marvin Harrison Jr. this week.</b> Houston just \
-                traded for Harrison, and I can't tell yet how much they'll use him.
+                🔁 <b>Start Josh Jacobs over Marvin Harrison Jr. this week.</b> Harrison was \
+                just traded to Houston, so I'd wait and see how much they use him.
 
-                Don't drop Harrison. I'll text you if he's worth starting again.""", """
+                Don't drop Harrison though. I'll text you if he's worth starting again.""", """
                 Players traded mid-season usually get less work at first. Since 2017 they've gone \
                 from about 10 targets and carries a game to 7 in their first two games.
 
@@ -132,9 +132,9 @@ class RosterMoveScenarioTest extends WireSeamTest {
 
         onlyMoveReads("""
                 🔁 <b>Start Josh Jacobs over Marvin Harrison Jr. this week.</b> Harrison didn't \
-                get enough work in his first game for Houston to trust him yet.
+                get much work in his first game for Houston, so I'd sit him for now.
 
-                Don't drop him yet. That was only one game.""", """
+                Don't drop him yet though, because that was only one game.""", """
                 Harrison had 4 targets and scored 6.4 points in his first game for Houston.
 
                 He averaged 3 targets and 4.9 points a game in Arizona.
@@ -147,8 +147,8 @@ class RosterMoveScenarioTest extends WireSeamTest {
         check(week(13, Instant.parse("2026-12-01T18:00:00Z")).benchingHarrison()
                 .projecting(RosterMoveLeague.HARRISON, 150));
 
-        onlyMoveReads("🔁 <b>Start Marvin Harrison Jr. over James Cook this week.</b> Harrison is "
-                + "scoring about twice as much since the trade to Houston.", """
+        onlyMoveReads("🔁 <b>Start Marvin Harrison Jr. over James Cook this week.</b> Harrison has "
+                + "been scoring about twice as much since he got traded to Houston.", """
                 He went from 3 targets a game in Arizona to 4 in Houston, and from 4.9 points a \
                 game to 8.6.
 
@@ -173,23 +173,91 @@ class RosterMoveScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void theFreeAgentWhoTookAnInjuredStartersWorkIsWorthAdding() {
+    void aBetterPlayerOnTheBenchStartsWhileThePickupWaits() {
         check(week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster());
 
         onlyMoveReads("""
-                ➕ <b>Pick up Tank Bigsby.</b> Saquon Barkley is on injured reserve and can't \
-                play again this regular season.
+                ➕ <b>Pick up Tank Bigsby.</b> Saquon Barkley is on injured reserve for the rest \
+                of the regular season, so I'd move him to your IR spot and add Bigsby for now.
 
-                Move Barkley to your IR spot, then use his roster spot on Bigsby. The Eagles \
-                split the work without Barkley, and Bigsby did more with it.
-
-                This week he's projected for more points than Dallas Goedert on your bench.""", """
+                Bigsby could turn into a starter or flex option later, but this week I'd start \
+                Josh Jacobs in Barkley's spot. Jacobs has had a couple of good games lately.""", """
                 Last week AJ Dillon had 14 carries and 4 targets for 7.8 points. Bigsby had 12 \
                 carries and 2 targets for 13.7.
 
                 That's only one game, so the split could change.
 
-                This week, Bigsby is projected for 11.6 points and Goedert for 10.5.""");
+                This week, Bigsby is projected for 11.6 points and Jacobs for 12.5. Jacobs has \
+                averaged 13.7 points over his last three games.""");
+    }
+
+    @Test
+    void aBenchReceiverStartsInTheFlexWhenABackCanLeaveIt() {
+        check(week(17, AFTER_WEEK_16).startingBarkley().userRosters(RosterMoveLeague.WALLACE)
+                .withAFullRoster().projecting(RosterMoveLeague.WALLACE, 130));
+
+        assertThat(moves()).singleElement().satisfies(event -> assertThat(event.facts().get("text"))
+                .endsWith("but this week I'd start Harrison Wallace III in your Flex spot and "
+                        + "move James Cook to RB. Wallace has had a couple of good games lately."));
+    }
+
+    @Test
+    void aBetterProjectionAloneDoesNotStartThePickupOverAPlayerInForm() {
+        check(week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster()
+                .projecting(RosterMoveLeague.BIGSBY, 136));
+
+        assertThat(moves()).singleElement().satisfies(event -> assertThat(event.facts().get("text"))
+                .contains("this week I'd start Josh Jacobs in Barkley's spot."));
+    }
+
+    @Test
+    void aPickupBetterThanTheWholeBenchStarts() {
+        check(week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster()
+                .projecting(RosterMoveLeague.BIGSBY, 160));
+
+        assertThat(moves()).singleElement().satisfies(event -> {
+            assertThat(event.facts().get("text")).endsWith("\n\nI'd start Bigsby in Barkley's "
+                    + "spot this week too, because you don't have a better option on your bench.");
+            assertThat(event.facts().get("why"))
+                    .contains("\n\nThis week, Bigsby is projected for 16.0 points and Jacobs for "
+                            + "12.5.");
+        });
+    }
+
+    @Test
+    void theHurtStartersSlotIsCoveredInOneMessage() {
+        check(week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster());
+
+        assertThat(eventLog.all()).filteredOn(event -> event.type() == EventType.ALERT_SENT)
+                .extracting(Event::key)
+                .contains("alert:legality:2026-w17:slot2:4866:locked-out");
+        assertThat(messagesSent()).isEqualTo(1);
+    }
+
+    @Test
+    void aPickupStaysOnTheBenchWhenTheHurtPlayerLeavesNoSlot() {
+        check(week(17, AFTER_WEEK_16).withBarkleyOnTheUsersReserve());
+
+        assertThat(moves()).singleElement().satisfies(event -> assertThat(event.facts().get("text"))
+                .endsWith("so I'd use your open roster spot on Bigsby for now.\n\nBigsby could "
+                        + "turn into a starter or flex option later, but I'd keep him on your "
+                        + "bench this week."));
+    }
+
+    @Test
+    void aPickupBetterThanAHealthyStarterNamesHim() {
+        check(week(17, AFTER_WEEK_16).withBarkleyOnTheUsersReserve()
+                .projecting(RosterMoveLeague.BIGSBY, 180));
+
+        assertThat(moves()).singleElement().satisfies(event -> assertThat(event.facts().get("text"))
+                .endsWith("\n\nI'd start Bigsby over James Cook this week too."));
+    }
+
+    @Test
+    void aBackupIsNotWorthHoldingInTheLastWeekOfTheSeason() {
+        check(week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster().endingInWeek17());
+
+        assertThat(moves()).isEmpty();
     }
 
     @Test
@@ -202,31 +270,11 @@ class RosterMoveScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void aFreeAgentWhoWouldStartSaysSo() {
-        check(week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster()
-                .projecting(RosterMoveLeague.BIGSBY, 160));
-
-        assertThat(moves()).singleElement().satisfies(event -> {
-            assertThat(event.facts().get("text")).endsWith("\n\nHe'd start for you this week.");
-            assertThat(event.facts().get("why"))
-                    .endsWith("\n\nThis week, Bigsby is projected for 16.0 points.");
-        });
-    }
-
-    @Test
-    void thePickupSaysHowToMakeRoom() {
-        check(week(17, AFTER_WEEK_16).withBarkleyOnTheUsersReserve());
-
-        assertThat(moves()).singleElement().satisfies(event -> assertThat(event.facts().get("text"))
-                .contains("\n\nYou have an open roster spot for him. The Eagles split"));
-    }
-
-    @Test
     void aRedraftManagerWithNoReserveSlotIsToldToDropHim() {
         check(week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster().withNoReserveSlots());
 
         assertThat(moves()).singleElement().satisfies(event -> assertThat(event.facts().get("text"))
-                .contains("Drop Barkley to make room, because he can't help you again this season."));
+                .contains("so I'd drop him and add Bigsby for now."));
     }
 
     @Test
@@ -235,8 +283,18 @@ class RosterMoveScenarioTest extends WireSeamTest {
                 .dynasty());
 
         assertThat(moves()).singleElement().satisfies(event -> assertThat(event.facts().get("text"))
-                .contains("You'll need to drop someone to make room for him.")
-                .doesNotContain("Drop Barkley"));
+                .contains("so I'd add Bigsby for now. You'll need to drop someone to make room.")
+                .doesNotContain("drop him"));
+    }
+
+    @Test
+    void aDynastyManagerKeepsHimForNextYear() {
+        check(week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster().dynasty()
+                .endingInWeek17());
+
+        assertThat(moves()).singleElement().satisfies(event -> assertThat(event.facts().get("text"))
+                .contains("so I'd move him to your IR spot until next year and add Bigsby for now.")
+                .contains("Bigsby could turn into a starter or flex option next year, but"));
     }
 
     @Test
@@ -244,9 +302,7 @@ class RosterMoveScenarioTest extends WireSeamTest {
         check(week(17, AFTER_WEEK_16).startingBarkley().rivalRosters(RosterMoveLeague.BIGSBY));
 
         assertThat(moves()).singleElement().satisfies(event -> assertThat(event.facts().get("text"))
-                .startsWith("➕ <b>Pick up AJ Dillon.</b>")
-                .contains("The Eagles split the work without Barkley, and Dillon is still "
-                        + "available."));
+                .startsWith("➕ <b>Pick up AJ Dillon.</b>"));
     }
 
     @Test
@@ -305,7 +361,8 @@ class RosterMoveScenarioTest extends WireSeamTest {
 
                 That's only one game, so the split could change.
 
-                This week, Bigsby is projected for 11.6 points and Goedert for 10.5.""");
+                This week, Bigsby is projected for 11.6 points and Jacobs for 12.5. Jacobs has \
+                averaged 13.7 points over his last three games.""");
         llm.verify(postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
                 .withRequestBody(matchingJsonPath("$.messages[?(@.role == 'assistant')].content",
                         containing("Pick up Tank Bigsby."))));

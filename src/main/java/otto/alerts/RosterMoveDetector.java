@@ -18,6 +18,9 @@ class RosterMoveDetector {
     /** The fact holding the key of the bench edge that asks for the same swap. */
     static final String SWAP_KEY = "swapKey";
 
+    /** The fact naming the player whose empty slot the message already fills. */
+    static final String FILLS_SLOT_OF = "fillsSlotOf";
+
     private final RosterMoves moves;
 
     RosterMoveDetector(RosterMoves moves) {
@@ -46,6 +49,9 @@ class RosterMoveDetector {
         if (move.swap() != null) {
             league.week().weekKey().ifPresent(week -> facts.put(SWAP_KEY, BenchEdgeDetector.key(
                     week, move.swap().starting(), move.swap().sitting())));
+        }
+        if (move.fillsHisSlot()) {
+            facts.put(FILLS_SLOT_OF, move.playerId());
         }
         return Map.copyOf(facts);
     }

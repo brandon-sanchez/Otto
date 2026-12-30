@@ -6,6 +6,10 @@ import java.util.Locale;
 import otto.advice.BundlePlayer;
 import otto.format.TelegramHtml;
 import otto.matchup.TeamNames;
+import otto.moves.Backfill.ThisWeek.HoldPickup;
+import otto.moves.Backfill.ThisWeek.StartBenchPlayer;
+import otto.moves.Backfill.ThisWeek.StartPickup;
+import otto.moves.Backfill.ThisWeek.StartPickupOver;
 
 /**
  * Writes roster move messages. Each opens with the action in bold and one
@@ -17,6 +21,9 @@ final class MoveWording {
     private static final String PARAGRAPH = "\n\n";
     private static final String TRADE = "🔁 ";
     private static final String PICKUP = "➕ ";
+
+    private static final String ONLY_ONE_GAME =
+            "Don't drop him yet though, because that was only one game.";
 
     private static final double ABOUT_TWICE = 1.75;
     private static final double MORE_THAN_TWICE = 2.5;
@@ -38,11 +45,11 @@ final class MoveWording {
 
     static Text justTraded(TradeEffect trade, Swap swap) {
         String player = surname(trade.player());
-        String next = "Don't drop %s.".formatted(player) + (trade.comparable()
+        String next = "Don't drop %s though.".formatted(player) + (trade.comparable()
                 ? " I'll text you if he's worth starting again."
                 : "");
-        return trade(swap, "%s just traded for %s, and I can't tell yet how much they'll use him."
-                        .formatted(subject(trade.to()), player) + PARAGRAPH + next,
+        return trade(swap, "%s was just traded to %s, so I'd wait and see how much they use him."
+                        .formatted(player, object(trade.to())) + PARAGRAPH + next,
                 "Players traded mid-season usually get less work at first. Since 2017 they've "
                         + "gone from about 10 targets and carries a game to 7 in their first "
                         + "two games.");
@@ -58,10 +65,9 @@ final class MoveWording {
             case SAME_WORK -> "%s got about as much work in %s as he did %s.".formatted(player,
                     newTeam, oldTeam);
             case LESS_WORK -> "%s got less work in %s than he did %s.".formatted(player, newTeam,
-                    oldTeam) + PARAGRAPH + "Don't drop him yet. That was only one game.";
-            case TOO_LITTLE_WORK -> "%s didn't get enough work in %s to trust him yet."
-                    .formatted(player, newTeam)
-                    + PARAGRAPH + "Don't drop him yet. That was only one game.";
+                    oldTeam) + PARAGRAPH + ONLY_ONE_GAME;
+            case TOO_LITTLE_WORK -> "%s didn't get much work in %s, so I'd sit him for now."
+                    .formatted(player, newTeam) + PARAGRAPH + ONLY_ONE_GAME;
         };
         Workload.Line game = trade.after().latest();
         Workload.Line before = trade.before().perGame();
@@ -73,7 +79,7 @@ final class MoveWording {
     }
 
     static Text settled(TradeEffect trade, Swap swap) {
-        return trade(swap, "%s is scoring %s since the trade to %s.".formatted(
+        return trade(swap, "%s has been scoring %s since he got traded to %s.".formatted(
                 surname(trade.player()), howMuch(trade.pointsAfterOverBefore()),
                 object(trade.to())), beforeAndAfter(trade));
     }
@@ -164,47 +170,56 @@ final class MoveWording {
                 pointsBefore, pointsAfter);
     }
 
-    static Text pickup(Backfill backfill, Room room) {
+    /**
+     * @param finalWeek whether this is the league's last week of the season
+     * @param playersCarryOver whether the user keeps players into next season
+     */
+    static Text pickup(Backfill backfill, Room room, boolean finalWeek,
+            boolean playersCarryOver) {
         String hurt = surname(backfill.hurt());
         String pickup = surname(backfill.pickup().player());
-        String out = backfill.outForSeason()
-                ? "can't play again this regular season."
-                : "has to miss at least four games.";
-        String makeRoom = switch (room) {
-            case OPEN_SPOT -> "You have an open roster spot for him.";
-            case HURT_PLAYER_TO_IR -> "Move %s to your IR spot, then use his roster spot on %s."
-                    .formatted(hurt, pickup);
-            case DROP_HURT_PLAYER -> "Drop %s to make room, because he can't help you again "
-                    .formatted(hurt) + "this season.";
-            case DROP_SOMEONE -> "You'll need to drop someone to make room for him.";
+        String out = backfill.outForSeason() ? "for the rest of the regular season"
+                : "for at least four games";
+        String nextYear = backfill.outForSeason() && playersCarryOver ? " until next year" : "";
+        String advice = switch (room) {
+            case OPEN_SPOT -> "I'd use your open roster spot on %s for now.".formatted(pickup);
+            case HURT_PLAYER_TO_IR -> "I'd move him to your IR spot%s and add %s for now."
+                    .formatted(nextYear, pickup);
+            case DROP_HURT_PLAYER -> "I'd drop him and add %s for now.".formatted(pickup);
+            case DROP_SOMEONE -> "I'd add %s for now. You'll need to drop someone to make room."
+                    .formatted(pickup);
         };
         String message = PICKUP + bold("Pick up %s.", backfill.pickup().player())
-                + " %s is on injured reserve and %s".formatted(
-                        TelegramHtml.escape(backfill.hurt()), out)
-                + PARAGRAPH + makeRoom + " " + split(backfill, hurt, pickup)
-                + PARAGRAPH + backfill.beats()
-                        .map(bench -> "This week he's projected for more points than %s on your "
-                                .formatted(TelegramHtml.escape(bench.player())) + "bench.")
-                        .orElse("He'd start for you this week.");
+                + " %s is on injured reserve %s, so %s".formatted(
+                        TelegramHtml.escape(backfill.hurt()), out, advice)
+                + PARAGRAPH + thisWeek(backfill.thisWeek(), hurt, pickup,
+                        finalWeek ? "next year" : "later");
         return new Text(message, backfillWhy(backfill, pickup));
     }
 
-    private static String split(Backfill backfill, String hurt, String pickup) {
-        if (backfill.other().isEmpty()) {
-            return backfill.most()
-                    ? "%s got most of the work without %s.".formatted(pickup, hurt)
-                    : "%s got more work than any other %s %s without %s.".formatted(pickup,
-                            TeamNames.nickname(backfill.team()), switch (backfill.position()) {
-                                case "RB" -> "back";
-                                case "TE" -> "tight end";
-                                default -> "receiver";
-                            }, hurt);
-        }
-        String shared = "The %s split the work without %s, and %s ".formatted(
-                TeamNames.nickname(backfill.team()), hurt, pickup);
-        return shared + (backfill.pickup().line().points() > backfill.other().get().line().points()
-                ? "did more with it."
-                : "is still available.");
+    private static String thisWeek(Backfill.ThisWeek plan, String hurt, String pickup,
+            String later) {
+        String hold = "%s could turn into a starter or flex option %s".formatted(pickup, later);
+        return switch (plan) {
+            case StartPickup _ -> ("I'd start %s in %s's spot this week too, because you don't "
+                    + "have a better option on your bench.").formatted(pickup, hurt);
+            case StartPickupOver over -> "I'd start %s over %s this week too.".formatted(pickup,
+                    TelegramHtml.escape(over.starter()));
+            case StartBenchPlayer bench -> "%s, but this week I'd start %s. %s %s.".formatted(hold,
+                    place(bench, hurt), surname(bench.player().player()),
+                    bench.player().goodLately() ? "has had a couple of good games lately"
+                            : "is the best fit on your bench");
+            case HoldPickup _ -> hold + ", but I'd keep him on your bench this week.";
+        };
+    }
+
+    private static String place(StartBenchPlayer bench, String hurt) {
+        String player = TelegramHtml.escape(bench.player().player());
+        return bench.moved()
+                .map(moved -> "%s in your %s spot and move %s to %s".formatted(player,
+                        bench.slot().label(), TelegramHtml.escape(moved.starter()),
+                        moved.to().label()))
+                .orElseGet(() -> "%s in %s's spot".formatted(player, hurt));
     }
 
     private static String backfillWhy(Backfill backfill, String pickup) {
@@ -220,11 +235,18 @@ final class MoveWording {
                         points(his.points())));
         return games + PARAGRAPH + "That's only one game, so %s could change.".formatted(
                 backfill.other().isPresent() ? "the split" : "his role")
-                + PARAGRAPH + "This week, %s is projected for %s%s.".formatted(pickup,
-                        points(backfill.projected()), backfill.beats()
-                                .map(bench -> " and %s for %s".formatted(surname(bench.player()),
-                                        number(bench.projected())))
-                                .orElse(""));
+                + PARAGRAPH + "This week, %s is projected for %s%s".formatted(pickup,
+                        points(backfill.projected()), backfill.rival()
+                                .map(MoveWording::rival).orElse("."));
+    }
+
+    private static String rival(Backfill.Rival rival) {
+        String player = surname(rival.player());
+        String projected = " and %s for %s.".formatted(player, number(rival.projected()));
+        return rival.recent().size() < 2 ? projected : projected
+                + " %s has averaged %s over his last %s games.".formatted(player,
+                        points(rival.recentAverage().orElseThrow()),
+                        rival.recent().size() == 2 ? "two" : "three");
     }
 
     private static String work(Workload.Line line, boolean back) {
@@ -253,10 +275,6 @@ final class MoveWording {
 
     private static String withOnePeriod(String sentence) {
         return sentence.endsWith("..") ? sentence.substring(0, sentence.length() - 1) : sentence;
-    }
-
-    private static String subject(String team) {
-        return TeamNames.city(team).orElseGet(() -> "The " + TeamNames.nickname(team));
     }
 
     private static String object(String team) {

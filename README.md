@@ -40,7 +40,7 @@ When OpenAI is down, Otto asks Anthropic Claude, then Google Gemini. When all th
 | A team's own injury report says something Sleeper doesn't show yet | Yes |
 | A healthy player's role shrinks, in the news or in his snaps | Yes |
 | A running back, receiver or tight end on your roster is traded to another NFL team | Yes, if it means someone else should start this week, or that he should |
-| A player on your roster goes on injured reserve and a free agent takes over his work | Yes, once his team has played without him, if that free agent would start for you or clearly beats your weakest bench player |
+| A player on your roster goes on injured reserve and a free agent takes over his work | Yes, once his team has played without him, if that free agent would start for you or clearly beats your weakest bench player. It also says who to start this week, which may be someone already on your bench |
 | It is the evening before waiver claims are due | Yes, the waiver board |
 | Another manager claims, or drops, a player on your watchlist | Yes |
 | Anyone in the league trades, including commissioner edits | Yes |
