@@ -54,7 +54,9 @@ class Doubts {
                         .flatMap(DirectoryPlayer::injury))
                 .flatMap(InjuryNames::bodyPart)
                 .map(InjuryNames::withArticle);
-        return new Doubt(playerId, name, team, injury,
+        boolean inFull = report.flatMap(Report::practice).filter(Practice.FULL::equals)
+                .isPresent();
+        return new Doubt(playerId, name, team, injury, inFull,
                 report.map(held -> chance(held, gsisId, week))
                         .orElseGet(Chance.NoFinalReport::new));
     }

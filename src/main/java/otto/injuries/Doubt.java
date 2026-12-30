@@ -7,10 +7,11 @@ import java.util.Optional;
  *
  * @param injury how a message names his injury, such as "a rib injury";
  *        empty when nobody lists it
+ * @param practicedInFull whether he did at his team's last practice of the week
  * @param chance how often players like him have played, or why Otto can't say
  */
 record Doubt(String playerId, String player, String team, Optional<String> injury,
-        Chance chance) {
+        boolean practicedInFull, Chance chance) {
 
     sealed interface Chance {
 
@@ -30,8 +31,8 @@ record Doubt(String playerId, String player, String team, Optional<String> injur
                 && known.odds().verdict() == PlayOdds.Verdict.ALMOST_CERTAIN;
     }
 
-    /** Whether his team's final report is out and leaves real doubt. */
+    /** Whether his team's final report is out and he didn't practice in full. */
     boolean worthABackup() {
-        return !almostCertain() && !(chance instanceof Chance.NoFinalReport);
+        return !practicedInFull && !(chance instanceof Chance.NoFinalReport);
     }
 }
