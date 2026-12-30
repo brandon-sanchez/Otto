@@ -18,11 +18,11 @@ public record TeamInjuryListing(Optional<String> injury, Optional<Practice> last
      * regular-season week. Empty until the team's final report is read, and
      * when that report calls him anything else.
      *
-     * @param team the Sleeper abbreviation of the team he plays for
+     * @param team the Sleeper abbreviation of the team he plays for, null when he has none
      */
     public static Optional<TeamInjuryListing> questionable(PlayerResearch research, String team,
             int week) {
-        return Optional.ofNullable(OfficialTeams.all().get(team))
+        return Optional.ofNullable(team).map(OfficialTeams.all()::get)
                 .flatMap(official -> research.byStoryKey("%s:%s".formatted(official.host(),
                         TeamRun.injuryReportId("REG-" + week))))
                 .filter(TeamFact::saysQuestionable)

@@ -10,6 +10,9 @@ import org.springframework.stereotype.Component;
 
 import otto.advice.AnswerDelivery;
 import otto.advice.ToolAnswer;
+import otto.injuries.InjuryNote;
+import otto.injuries.QuestionableStarters;
+import otto.league.LeagueWeek;
 import otto.league.UserWeek;
 import otto.lineup.GameWeek;
 import otto.records.RunKind;
@@ -31,11 +34,14 @@ public class LineupAnswers {
     private final UserWeekLoader loader;
     private final LineupPlanner planner;
     private final StartSitReasons reasons;
+    private final QuestionableStarters questionable;
 
-    LineupAnswers(UserWeekLoader loader, LineupPlanner planner, StartSitReasons reasons) {
+    LineupAnswers(UserWeekLoader loader, LineupPlanner planner, StartSitReasons reasons,
+            QuestionableStarters questionable) {
         this.loader = loader;
         this.planner = planner;
         this.reasons = reasons;
+        this.questionable = questionable;
     }
 
     /** The week a question covers, or why Otto cannot plan it. */
@@ -77,10 +83,22 @@ public class LineupAnswers {
         };
     }
 
-    private static LineupPlanner.LineupPlan written(Target.Week target,
+    private LineupPlanner.LineupPlan written(Target.Week target,
             LineupPlanner.LineupPlan plan, Instant now) {
         return plan.withMessage(LineupMessage.write(target.team(), plan, now, target.number(),
-                target.finishedWeek()));
+                target.finishedWeek(), injuryNotes(target.team(), now)));
+    }
+
+    /** Returns nothing for a later week, because an injury report covers only the week in hand. */
+    private List<String> injuryNotes(UserWeek team, Instant now) {
+        if (!(loader.leagueWeek() instanceof SourceResult.Ok<LeagueWeek> league)
+                || !league.value().week().weekKey().equals(team.weekKey())) {
+            return List.of();
+        }
+        return questionable.notes(league.value(), team.roster(), planner.bestLineup(team, now),
+                        now).stream()
+                .map(InjuryNote::message)
+                .toList();
     }
 
     private LineupPlanner.LineupPlan explained(Target.Week target, LineupPlanner.LineupPlan plan,

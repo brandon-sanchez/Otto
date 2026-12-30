@@ -442,6 +442,30 @@ public final class NflverseStubs {
     }
 
     /**
+     * This season's injury reports with one more player on them.
+     *
+     * @param practice his last practice as nflverse writes it, such as
+     *        "Limited Participation in Practice"
+     */
+    public static void questionable(WireMockServer nflverse, int week, String team,
+            String gsisId, String position, String injury, String practice) {
+        injuryReport(nflverse, listed(week, team, gsisId, position, injury, "Questionable",
+                practice));
+    }
+
+    /** Publishes the injury report with these {@link #listed} lines added. */
+    public static void injuryReport(WireMockServer nflverse, String... lines) {
+        stubBody(nflverse, INJURIES_2026_PATH, Fixtures.read("nflverse/injuries-2026.csv")
+                + String.join("", lines));
+    }
+
+    public static String listed(int week, String team, String gsisId, String position,
+            String injury, String status, String practice) {
+        return "2026,REG,REG,%s,%d,%s,%s,,,,%s,,%s,%s,,%s\n".formatted(team, week, gsisId,
+                position, injury, status, injury, practice);
+    }
+
+    /**
      * {@link #rosterMovesThrough} with the real 2025 and 2026 games of Alvin
      * Kamara, Travis Etienne and Kenneth Walker III.
      */

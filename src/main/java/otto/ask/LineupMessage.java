@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import otto.advice.Prose;
 import otto.directory.PlayerHealth;
@@ -58,9 +59,11 @@ final class LineupMessage {
      * @param finishedWeek the week just finished when the user asked
      *        about "this week" after its last game, which is why the
      *        plan covers the next one; null otherwise
+     * @param injuryNotes what to do about each Questionable starter, as
+     *        Telegram HTML
      */
     static String write(UserWeek team, LineupPlanner.LineupPlan plan, Instant now, int week,
-            Integer finishedWeek) {
+            Integer finishedWeek, List<String> injuryNotes) {
         List<SleeperAdapter.Game> schedule = team.week().games()
                 .map(GameWeek::schedule)
                 .orElse(List.of());
@@ -90,7 +93,10 @@ final class LineupMessage {
         if (late) {
             lines.add("You can also ask me about week %d.".formatted(week + 1));
         }
-        return String.join("\n", lines) + "\n\n" + lineup(plan);
+        return Stream.of(Stream.of(String.join("\n", lines)), injuryNotes.stream(),
+                        Stream.of(lineup(plan)))
+                .flatMap(part -> part)
+                .collect(Collectors.joining("\n\n"));
     }
 
     private static List<String> gamesLeft(List<SleeperAdapter.Game> schedule, Instant now) {

@@ -59,22 +59,18 @@ record TeamFact(String player, String position, String injury,
 
     private static final String LISTED_QUESTIONABLE = "listed as questionable";
 
-    /** Reads back what {@link #detail()} writes. */
     private static final Pattern INJURY = Pattern.compile("^Injury: (.+?)\\.(?: Practice: |$)");
     private static final Pattern LAST_PRACTICE = Pattern.compile(
             "Practice: (?:.*, )?\\w+ ([a-z ]+)\\.$");
 
-    /** Returns whether a kept injury report says the team called him Questionable. */
     static boolean saysQuestionable(ResearchItem report) {
         return report.headline().endsWith(LISTED_QUESTIONABLE);
     }
 
-    /** Returns the injury in a detail {@link #detail()} wrote; empty when it holds none. */
     static Optional<String> injuryIn(String detail) {
         return firstGroup(INJURY, detail);
     }
 
-    /** Returns the last day's practice in a detail {@link #detail()} wrote. */
     static Optional<Practice> lastPracticeIn(String detail) {
         return firstGroup(LAST_PRACTICE, detail).flatMap(words -> Stream.of(Participation.values())
                 .filter(participation -> participation.words.equals(words))

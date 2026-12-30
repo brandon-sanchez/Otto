@@ -14,6 +14,7 @@ import otto.advice.AnswerDelivery;
 import otto.advice.ToolAnswer;
 import otto.check.WeekFacts;
 import otto.format.TelegramHtml;
+import otto.injuries.QuestionableStarters;
 import otto.lineup.ProjectionTable;
 import otto.matchup.Position;
 import otto.records.RunKind;
@@ -26,11 +27,14 @@ class ComparisonAnswers {
     private final UserWeekLoader loader;
     private final PlayerAnalysis players;
     private final StartSitReasons reasons;
+    private final QuestionableStarters questionable;
 
-    ComparisonAnswers(UserWeekLoader loader, PlayerAnalysis players, StartSitReasons reasons) {
+    ComparisonAnswers(UserWeekLoader loader, PlayerAnalysis players, StartSitReasons reasons,
+            QuestionableStarters questionable) {
         this.loader = loader;
         this.players = players;
         this.reasons = reasons;
+        this.questionable = questionable;
     }
 
     /**
@@ -58,8 +62,18 @@ class ComparisonAnswers {
         String table = comparison.players().stream()
                 .map(ComparisonAnswers::row)
                 .collect(Collectors.joining("\n", "----- COMPARISON -----\n", ""));
-        return comparison.withMessage(Stream.concat(Stream.of(table, comparison.call()),
-                why.values().stream()).collect(Collectors.joining("\n\n")));
+        return comparison.withMessage(Stream.of(Stream.of(table, comparison.call()),
+                        why.values().stream(), doubt(comparison, week).stream())
+                .flatMap(part -> part)
+                .collect(Collectors.joining("\n\n")));
+    }
+
+    private Optional<String> doubt(PlayerAnalysis.Comparison comparison, WeekFacts week) {
+        if (comparison.edge() == null) {
+            return Optional.empty();
+        }
+        StartSitReasons.Call call = call(comparison);
+        return questionable.pickedOver(call.start().playerId(), call.sit().playerId(), week);
     }
 
     private static StartSitReasons.Call call(PlayerAnalysis.Comparison comparison) {
