@@ -73,7 +73,7 @@ class ToolLeagueNeedTest {
     @ValueSource(strings = {"get_roster_status", "recommend_lineup", "whatif_lineup",
             "compare_players", "get_game_outlook", "rank_waiver_targets",
             "manage_waiver_preferences",
-            "get_player_ceiling", "get_standings", "analyze_playoff_race", "get_team_roster",
+            "get_injury_outlook", "get_player_ceiling", "get_standings", "analyze_playoff_race", "get_team_roster",
             "review_habits", "get_team_weaknesses", "get_team_directions",
             "manage_team_direction", "evaluate_trade", "suggest_trades", "get_market_value",
             "find_buy_low_sell_high", "judge_injured_player", "get_league_settings",

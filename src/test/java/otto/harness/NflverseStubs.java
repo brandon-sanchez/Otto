@@ -453,6 +453,12 @@ public final class NflverseStubs {
                 practice));
     }
 
+    /** Moves Saquon Barkley's placement on injured reserve to another day. */
+    public static void barkleyReservedOn(WireMockServer nflverse, String day) {
+        stubBody(nflverse, TRANSACTIONS_2026_PATH, Fixtures.read("nflverse/transactions-2026.csv")
+                .replace("2026-12-23,reserve-list", day + ",reserve-list"));
+    }
+
     /** Publishes the injury report with these {@link #listed} lines added. */
     public static void injuryReport(WireMockServer nflverse, String... lines) {
         stubBody(nflverse, INJURIES_2026_PATH, Fixtures.read("nflverse/injuries-2026.csv")

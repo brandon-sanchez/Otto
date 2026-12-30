@@ -32,7 +32,12 @@ final class InjuryWording {
             boolean benchStillOpen) {
     }
 
-    static InjuryNote start(Doubt doubt, Optional<Cover> cover) {
+    /** How a reason opens: "He's" right under the headline, or his name when it stands apart. */
+    enum Subject {
+        PRONOUN, NAME
+    }
+
+    static InjuryNote start(Doubt doubt, Optional<Cover> cover, Subject subject) {
         boolean late = cover.filter(known -> late(known.kickoff())).isPresent();
         String player = TelegramHtml.escape(doubt.player());
         String action = switch (doubt.chance()) {
@@ -48,8 +53,9 @@ final class InjuryWording {
         String next = doubt.almostCertain() ? ""
                 : cover.map(known -> PARAGRAPH + plan(doubt, known)).orElse("");
         return new InjuryNote(doubt.playerId(), doubt.player(),
-                TelegramHtml.bold(action.formatted(player)), surname(doubt.player())
-                        + " is Questionable"
+                TelegramHtml.bold(action.formatted(player)),
+                (subject == Subject.NAME ? surname(doubt.player()) + " is" : "He's")
+                        + " Questionable"
                         + doubt.injury().map(injury -> " with " + injury).orElse("") + when
                         + likelihood(doubt.chance(), !when.isEmpty()) + next,
                 why(doubt));
@@ -116,6 +122,51 @@ final class InjuryWording {
             return "plays just before him";
         }
         return his.equals(day(cover.kickoff(), false)) ? "plays later that day" : "plays " + his;
+    }
+
+    /** Writes whether a Questionable player the user doesn't start is likely to play. */
+    static InjuryNote willHePlay(Doubt doubt) {
+        String headline = switch (doubt.chance()) {
+            case Chance.Known(PlayOdds odds) -> switch (odds.verdict()) {
+                case ALMOST_CERTAIN -> "%s should play.";
+                case LIKELY -> "%s will probably play.";
+                case UNSURE -> "%s could go either way.";
+            };
+            case Chance.NoFinalReport _, Chance.TooLittleToGoOn _ ->
+                    "I can't say yet if %s will play.";
+        };
+        String likelihood = switch (doubt.chance()) {
+            case Chance.Known(PlayOdds odds) -> switch (odds.verdict()) {
+                case ALMOST_CERTAIN -> likelihood(doubt.chance(), false);
+                case LIKELY -> ", but players like him usually do.";
+                case UNSURE -> odds.practice() == Practice.LIMITED
+                        ? " and was limited in practice."
+                        : " and didn't practice, so it's close to a coin flip.";
+            };
+            case Chance.NoFinalReport _ -> ", and I haven't seen his team's final injury "
+                    + "report yet.";
+            case Chance.TooLittleToGoOn _ -> ", and I don't have enough to go on.";
+        };
+        return new InjuryNote(doubt.playerId(), doubt.player(),
+                TelegramHtml.bold(headline.formatted(TelegramHtml.escape(doubt.player()))),
+                "He's Questionable"
+                        + doubt.injury().map(injury -> " with " + injury).orElse("") + likelihood,
+                why(doubt));
+    }
+
+    static InjuryNote alreadyKickedOff(String playerId, String player) {
+        return new InjuryNote(playerId, player, TelegramHtml.bold(
+                "It's too late to change %s this week.".formatted(TelegramHtml.escape(player))),
+                "His game has already started.",
+                "Sleeper locks a player when his game kicks off.");
+    }
+
+    static InjuryNote doubtful(String playerId, String player, Optional<String> injury) {
+        return new InjuryNote(playerId, player, TelegramHtml.bold("Don't count on %s this week."
+                .formatted(TelegramHtml.escape(player))), "He's Doubtful"
+                + injury.map(each -> " with " + each).orElse("")
+                + ", and players listed that way almost never play.",
+                "Since 2023, only 1 of 179 fantasy players listed as Doubtful has played.");
     }
 
     /**

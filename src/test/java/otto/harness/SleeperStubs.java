@@ -1,5 +1,7 @@
 package otto.harness;
 
+import java.time.Instant;
+
 import com.github.tomakehurst.wiremock.WireMockServer;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -68,6 +70,20 @@ public final class SleeperStubs {
         stubJson(sleeper, ROSTERS_PATH, "sleeper/rosters-pre-draft.json", "rosters-v1");
         stubJson(sleeper, USERS_PATH, "sleeper/users.json", "users-v1");
         stubJson(sleeper, STATE_PATH, "sleeper/state-nfl.json", "state-v1");
+    }
+
+    /** Stubs a player's feed with one Rotowire story of this title. */
+    public static void stubStory(WireMockServer server, String playerId, String title,
+            Instant published) {
+        server.stubFor(get(urlPathEqualTo("/players/nfl/" + playerId + "/news"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("""
+                                [{"metadata": {"title": "%s", "description": "His team said so."},
+                                "source": "rotowire", "sport": "nfl", "player_id": "%s",
+                                "source_key": "1", "published": %d}]""".formatted(title,
+                                playerId, published.toEpochMilli()))));
     }
 
     /**

@@ -53,8 +53,10 @@ public final class RosterPlans {
     /** The id of the plan that moves the player to IR and adds a free agent in his place. */
     public static final String MOVE_TO_IR_ADD = "ir-add";
 
+    /** The id of the plan that moves the player to IR and adds nobody. */
+    public static final String MOVE_TO_IR = "ir";
+
     private static final String HOLD_ADD = "hold-add";
-    private static final String MOVE_TO_IR = "ir";
     private static final String STAY_ON_IR = "stay-on-ir";
     private static final String ACTIVATE = "activate";
     private static final String TAXI = "taxi";

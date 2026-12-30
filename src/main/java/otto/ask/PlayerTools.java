@@ -26,12 +26,13 @@ public class PlayerTools {
     private final TeamTendencies teamTendencies;
     private final LeagueRankLookup leagueRanks;
     private final RosterMoveAnswers rosterMoves;
+    private final InjuryAnswers injuries;
     private final Clock clock;
 
     public PlayerTools(PlayerAnalysis players, PlayerCeiling ceilings,
             PlayerStatsAnswers playerStats, TeamUsage teamUsage,
             TeamTendencies teamTendencies, LeagueRankLookup leagueRanks,
-            RosterMoveAnswers rosterMoves, Clock clock) {
+            RosterMoveAnswers rosterMoves, InjuryAnswers injuries, Clock clock) {
         this.players = players;
         this.ceilings = ceilings;
         this.playerStats = playerStats;
@@ -39,6 +40,7 @@ public class PlayerTools {
         this.teamTendencies = teamTendencies;
         this.leagueRanks = leagueRanks;
         this.rosterMoves = rosterMoves;
+        this.injuries = injuries;
         this.clock = clock;
     }
 
@@ -76,6 +78,29 @@ public class PlayerTools {
         return CheckedAnswers.of(context).offer(
                 rosterMoves.answer(player, Boolean.TRUE.equals(why), clock.instant()),
                 RosterMoveAnswers.Answer::message);
+    }
+
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
+    @Tool(name = "get_injury_outlook", description = """
+            What one hurt player's injury means for the user: how likely a
+            Questionable player is to play and who can replace him, or, for
+            a player who is out, when he may be back and whether to hold,
+            drop or stash him. Already written: send its message word for
+            word. Call this for "will he play?", "should I drop him?",
+            "should I hold on to him?", "is he worth stashing?" and "how
+            long is he out?" about a hurt player, and for "why?" after an
+            answer that said a player is Questionable or out. To trade for
+            a hurt player, use judge_injured_player.""")
+    public ToolAnswer<InjuryAnswers.Answer> getInjuryOutlook(
+            @ToolParam(description = "The hurt player, by name or Sleeper player id")
+            String player,
+            @ToolParam(required = false, description = """
+                    true when the user asks why, after an answer about this
+                    player's injury.""")
+            Boolean why, ToolContext context) {
+        return CheckedAnswers.of(context).offer(
+                injuries.answer(player, Boolean.TRUE.equals(why), clock.instant()),
+                InjuryAnswers.Answer::message);
     }
 
     @LeagueNeed(LeagueNeed.When.ALWAYS)

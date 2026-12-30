@@ -92,6 +92,11 @@ public final class RosterMoveLeague {
         return this;
     }
 
+    public RosterMoveLeague injured(String playerId, String designation, String bodyPart) {
+        ((ObjectNode) players.get(playerId)).put("injury_body_part", bodyPart);
+        return injured(playerId, designation);
+    }
+
     public RosterMoveLeague onTeam(String playerId, String team) {
         ((ObjectNode) players.get(playerId)).put("team", team);
         return this;
@@ -124,6 +129,16 @@ public final class RosterMoveLeague {
 
     public RosterMoveLeague rivalRosters(String playerId) {
         players(RIVAL).add(playerId);
+        return this;
+    }
+
+    public RosterMoveLeague nobodyRosters(String playerId) {
+        ArrayNode players = players(USER);
+        for (int index = players.size() - 1; index >= 0; index--) {
+            if (playerId.equals(players.get(index).asText())) {
+                players.remove(index);
+            }
+        }
         return this;
     }
 
