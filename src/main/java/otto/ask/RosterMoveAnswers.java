@@ -16,6 +16,7 @@ import otto.events.Event;
 import otto.events.EventLog;
 import otto.moves.RosterMove;
 import otto.moves.RosterMoves;
+import otto.moves.RosterMoves.TradeRecord;
 
 /**
  * Answers "why?" about a roster move message Otto sent, and what an NFL
@@ -66,10 +67,15 @@ public class RosterMoveAnswers {
     }
 
     private ToolAnswer<Answer> trade(DirectoryPlayer player) {
-        return ToolAnswer.from(loader.week(), week -> moves.tradeEffect(player, week)
-                .map(message -> answered(player, message))
-                .orElseGet(() -> ToolAnswer.unavailable("I have no NFL trade on record for %s "
-                        .formatted(player.fullName()) + "this season")));
+        return ToolAnswer.from(loader.week(), week -> switch (moves.tradeOf(player, week)) {
+            case TradeRecord.Traded(String message) -> answered(player, message);
+            case TradeRecord.NotTraded _ -> ToolAnswer.unavailable(
+                    "I have no NFL trade on record for %s this season"
+                            .formatted(player.fullName()));
+            case TradeRecord.Unknown _ -> ToolAnswer.unavailable(
+                    ("I can't check this season's NFL trades for %s right now, so he may have "
+                            + "been traded").formatted(player.fullName()));
+        });
     }
 
     private static ToolAnswer<Answer> answered(DirectoryPlayer player, String message) {

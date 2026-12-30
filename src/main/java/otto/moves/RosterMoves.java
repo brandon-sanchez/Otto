@@ -150,19 +150,37 @@ public class RosterMoves {
         }
     }
 
+    /** What the stored NFL moves say about one player's latest trade this season. */
+    public sealed interface TradeRecord {
+
+        /** @param message what it did to his work and points, as Telegram HTML */
+        record Traded(String message) implements TradeRecord {
+        }
+
+        record NotTraded() implements TradeRecord {
+        }
+
+        /** The stored files are missing or can't be matched to him, so he may have been traded. */
+        record Unknown() implements TradeRecord {
+        }
+    }
+
     /**
      * Describes what the latest NFL trade of a player this season did to
-     * his work and points, as Telegram HTML. Reads the stored nflverse files.
+     * his work and points. Reads the stored nflverse files.
      *
      * @param week says how the user's league scores his games
-     * @return empty when he hasn't been traded this season, or the stored
-     *         files are missing
      */
-    public Optional<String> tradeEffect(DirectoryPlayer player, WeekFacts week) {
-        return sources().flatMap(sources -> sources.ids().gsisFor(player.playerId())
-                .flatMap(gsisId -> latest(sources, gsisId, Kind.TRADED))
-                .map(move -> MoveWording.tradeEffect(effect(player.fullName(),
-                        player.position(), move, sources, week))));
+    public TradeRecord tradeOf(DirectoryPlayer player, WeekFacts week) {
+        Optional<Sources> sources = sources();
+        Optional<String> gsisId = sources.flatMap(held -> held.ids().gsisFor(player.playerId()));
+        if (gsisId.isEmpty()) {
+            return new TradeRecord.Unknown();
+        }
+        return latest(sources.get(), gsisId.get(), Kind.TRADED)
+                .<TradeRecord>map(move -> new TradeRecord.Traded(MoveWording.tradeEffect(
+                        effect(player.fullName(), player.position(), move, sources.get(), week))))
+                .orElseGet(TradeRecord.NotTraded::new);
     }
 
     private List<RosterMove> weighed(Findings findings, LeagueWeek league, RosterSnapshot roster,
