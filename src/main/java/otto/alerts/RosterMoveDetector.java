@@ -6,8 +6,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import otto.delivery.AlertDeliveryOutbox;
+import otto.injuries.QuestionableStarters;
 import otto.league.LeagueWeek;
 import otto.moves.Outlooks;
 import otto.moves.RosterMove;
@@ -16,6 +20,8 @@ import otto.snapshot.RosterSnapshot;
 
 @Component
 class RosterMoveDetector {
+
+    private static final Logger log = LoggerFactory.getLogger(RosterMoveDetector.class);
 
     /** The fact holding the key of the bench edge that asks for the same swap. */
     static final String SWAP_KEY = "swapKey";
@@ -29,23 +35,35 @@ class RosterMoveDetector {
     /** The fact holding the week and the player whose lineup place the message settles. */
     static final String REPLACES_KEY = "replacesKey";
 
+    /** The fact holding the Questionable starter the message finds a backup for. */
+    static final String BACKS_UP = "backsUp";
+
+    private static final String DOT = "🟡 ";
+
     private final RosterMoves moves;
     private final Outlooks outlooks;
+    private final QuestionableStarters questionable;
+    private final AlertDeliveryOutbox outbox;
 
-    RosterMoveDetector(RosterMoves moves, Outlooks outlooks) {
+    RosterMoveDetector(RosterMoves moves, Outlooks outlooks, QuestionableStarters questionable,
+            AlertDeliveryOutbox outbox) {
         this.moves = moves;
         this.outlooks = outlooks;
+        this.questionable = questionable;
+        this.outbox = outbox;
     }
 
     /**
      * Returns a candidate for each move {@link RosterMoves#affecting} and
-     * {@link Outlooks#affecting} find, with their side effects.
+     * {@link Outlooks#affecting} find, and one for each starter who needs
+     * a backup from free agency, with their side effects.
      */
     List<AlertCandidate> detect(LeagueWeek league, RosterSnapshot roster, Instant now) {
-        return Stream.concat(moves.affecting(league, roster, now).stream(),
+        Stream<AlertCandidate> affecting = Stream.concat(
+                        moves.affecting(league, roster, now).stream(),
                         outlooks.affecting(league, roster, now).stream())
-                .map(move -> candidate(move, league))
-                .toList();
+                .map(move -> candidate(move, league));
+        return Stream.concat(affecting, backups(league, roster, now)).toList();
     }
 
     /** Returns only the moves that matter while no games are played. */
@@ -53,6 +71,35 @@ class RosterMoveDetector {
         return outlooks.affecting(league, roster, now).stream()
                 .map(move -> candidate(move, league))
                 .toList();
+    }
+
+    private Stream<AlertCandidate> backups(LeagueWeek league, RosterSnapshot roster,
+            Instant now) {
+        try {
+            return needingBackups(league, roster, now);
+        } catch (RuntimeException e) {
+            log.error("Cannot work out which Questionable starters need a backup", e);
+            return Stream.empty();
+        }
+    }
+
+    private static String backupKey(String week, String playerId) {
+        return "late-backup:%s:%s".formatted(week, playerId);
+    }
+
+    private Stream<AlertCandidate> needingBackups(LeagueWeek league, RosterSnapshot roster,
+            Instant now) {
+        return league.week().weekKey().map(week ->
+                questionable.needingAPickup(league, roster, playerId -> outbox.alreadySent(
+                                "alert:" + backupKey(week, playerId)), now).stream()
+                        .map(note -> new AlertCandidate(AlertCandidate.Source.ROSTER_MOVE,
+                                backupKey(week, note.playerId()),
+                                note.playerId(), roster.playerTeams().get(note.playerId()),
+                                new Recommendation(note.playerId(), note.player(),
+                                        DOT + note.message(), Confidence.MEDIUM, List.of(),
+                                        List.of()),
+                                Map.of(RosterMove.WHY_FACT, note.why(), BACKS_UP,
+                                        note.playerId())))).orElseGet(Stream::empty);
     }
 
     private static AlertCandidate candidate(RosterMove move, LeagueWeek league) {

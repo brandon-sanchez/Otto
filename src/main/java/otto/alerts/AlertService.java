@@ -360,7 +360,10 @@ public class AlertService {
                         move.facts().get(RosterMoveDetector.SWAP_KEY))
                         || candidate.source() == AlertCandidate.Source.LEGALITY
                                 && candidate.facts().get(LineupLegalityDetector.SLOT_INDEX)
-                                        .equals(move.facts().get(RosterMoveDetector.FILLS_SLOT)))
+                                        .equals(move.facts().get(RosterMoveDetector.FILLS_SLOT))
+                        || candidate.source() == AlertCandidate.Source.TRANSITION
+                                && candidate.playerId().equals(
+                                        move.facts().get(RosterMoveDetector.BACKS_UP)))
                 .findFirst()
                 .map(move -> "key:" + move.key())
                 .orElseGet(() -> candidate.playerId() == null ? "key:" + candidate.key()

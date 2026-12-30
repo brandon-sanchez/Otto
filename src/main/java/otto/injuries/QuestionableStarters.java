@@ -1,12 +1,16 @@
 package otto.injuries;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
@@ -48,10 +52,57 @@ public class QuestionableStarters {
      */
     public List<InjuryNote> notes(LeagueWeek league, RosterSnapshot roster, List<String> lineup,
             Instant now) {
-        if (league.week().weekNumber().isEmpty()) {
+        Backups backups = new Backups(roster, league.week(), lineup, now);
+        return questionable(league, roster, lineup, now)
+                .map(playerId -> note(playerId, league, roster, backups))
+                .toList();
+    }
+
+    /**
+     * Returns a note for each starter the user should pick up a free agent
+     * for: his team's final report leaves him in doubt, his game is one of
+     * the week's last, and nobody on the bench plays late enough to replace him.
+     *
+     * <p>Side effects: storage reads for each Questionable starter who plays late.
+     *
+     * @param told whether the user already heard about a player this week
+     */
+    public List<InjuryNote> needingAPickup(LeagueWeek league, RosterSnapshot roster,
+            Predicate<String> told, Instant now) {
+        List<String> late = questionable(league, roster, roster.starters(), now)
+                .filter(playerId -> kickoff(playerId, league, roster)
+                        .filter(InjuryWording::late).isPresent())
+                .sorted(Comparator.comparing((String playerId) -> !told.test(playerId)))
+                .toList();
+        if (late.stream().allMatch(told) || benchCovers(late, league, roster, now)) {
             return List.of();
         }
-        Backups backups = new Backups(roster, league.week(), lineup, now);
+        Backups backups = new Backups(roster, league.week(), roster.starters(), now);
+        List<InjuryNote> notes = new ArrayList<>();
+        for (String playerId : late) {
+            Doubt doubt = doubt(playerId, league, roster);
+            if (doubt.worthABackup()) {
+                Cover cover = cover(playerId, kickoff(playerId, league, roster).orElseThrow(),
+                        league, roster, backups);
+                if (!told.test(playerId) && cover.backup().filter(Backup::pickup).isPresent()) {
+                    notes.add(InjuryWording.start(doubt, Optional.of(cover)));
+                }
+            }
+        }
+        return notes;
+    }
+
+    private static boolean benchCovers(List<String> starters, LeagueWeek league,
+            RosterSnapshot roster, Instant now) {
+        Backups backups = new Backups(roster, league.week(), roster.starters(), now);
+        return starters.stream().allMatch(playerId -> backups.onBench(playerId).isPresent());
+    }
+
+    private static Stream<String> questionable(LeagueWeek league, RosterSnapshot roster,
+            List<String> lineup, Instant now) {
+        if (league.week().weekNumber().isEmpty()) {
+            return Stream.empty();
+        }
         return lineup.stream()
                 .filter(Objects::nonNull)
                 .filter(playerId -> roster.playerHealth().get(playerId)
@@ -59,9 +110,7 @@ public class QuestionableStarters {
                 .filter(playerId -> PlayerPositions.SKILL.contains(
                         league.week().positionOf(roster, playerId).orElse("")))
                 .filter(playerId -> !league.week().games().map(games -> games.locked(
-                        roster.playerTeams().get(playerId), now)).orElse(false))
-                .map(playerId -> note(playerId, league, roster, backups))
-                .toList();
+                        roster.playerTeams().get(playerId), now)).orElse(false));
     }
 
     /**
@@ -90,21 +139,32 @@ public class QuestionableStarters {
 
     private InjuryNote note(String playerId, LeagueWeek league, RosterSnapshot roster,
             Backups backups) {
-        String team = roster.playerTeams().get(playerId);
-        Doubt doubt = doubts.about(playerId, roster.playerNames().getOrDefault(playerId, playerId),
-                team, league.week().weekNumber().orElseThrow());
-        Optional<Instant> kickoff = league.week().games().flatMap(games -> games.lockFor(team));
-        if (doubt.almostCertain()) {
-            return InjuryWording.start(doubt, kickoff.map(time ->
-                    new Cover(time, Optional.empty(), false, true)));
-        }
+        Doubt doubt = doubt(playerId, league, roster);
+        return InjuryWording.start(doubt, kickoff(playerId, league, roster)
+                .map(kickoff -> doubt.almostCertain() ? new Cover(kickoff, Optional.empty(), false, true)
+                        : cover(playerId, kickoff, league, roster, backups)));
+    }
+
+    private Doubt doubt(String playerId, LeagueWeek league, RosterSnapshot roster) {
+        return doubts.about(playerId, roster.playerNames().getOrDefault(playerId, playerId),
+                roster.playerTeams().get(playerId), league.week().weekNumber().orElseThrow());
+    }
+
+    private Cover cover(String playerId, Instant kickoff, LeagueWeek league,
+            RosterSnapshot roster, Backups backups) {
         Optional<Backup> backup = backups.onBench(playerId)
                 .or(() -> backups.freeAgent(playerId, directory.read()
                         .map(PlayerDirectory::players).orElse(Map.of()).values(),
                         rostered(league), settings.edgeThreshold()));
-        boolean full = league.league().activeRosterSpots() <= roster.activePlayerCount();
-        return InjuryWording.start(doubt, kickoff.map(time -> new Cover(time, backup, full,
-                backups.benchStillOpen())));
+        return new Cover(kickoff, backup,
+                league.league().activeRosterSpots() <= roster.activePlayerCount(),
+                backups.benchStillOpen());
+    }
+
+    private static Optional<Instant> kickoff(String playerId, LeagueWeek league,
+            RosterSnapshot roster) {
+        return league.week().games()
+                .flatMap(games -> games.lockFor(roster.playerTeams().get(playerId)));
     }
 
     private static Set<String> rostered(LeagueWeek league) {

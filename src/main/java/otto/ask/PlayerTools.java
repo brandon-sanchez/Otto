@@ -61,7 +61,7 @@ public class PlayerTools {
             What an NFL trade did to a player: his targets, carries and
             fantasy points a game before and after it. Also the numbers
             behind a message Otto sent about an NFL trade or injury, which
-            opens with 🔁 or ➕. Already written: send its message word for
+            opens with 🔁, ➕ or 🟡. Already written: send its message word for
             word. Call this for "how has he done since the trade?", "did
             the trade hurt him?", and for "why?" right after such a
             message. This is about trades between NFL teams, never trades

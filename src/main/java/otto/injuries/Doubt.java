@@ -29,4 +29,9 @@ record Doubt(String playerId, String player, String team, Optional<String> injur
         return chance instanceof Chance.Known known
                 && known.odds().verdict() == PlayOdds.Verdict.ALMOST_CERTAIN;
     }
+
+    /** Whether his team's final report is out and leaves real doubt. */
+    boolean worthABackup() {
+        return !almostCertain() && !(chance instanceof Chance.NoFinalReport);
+    }
 }
