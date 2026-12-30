@@ -122,6 +122,10 @@ final class LineupImpact {
         claimed.add(playerId);
     }
 
+    boolean claimed(String playerId) {
+        return claimed.contains(playerId);
+    }
+
     void claimSlot(int slot) {
         claimedSlots.add(slot);
     }

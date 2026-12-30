@@ -24,6 +24,9 @@ class RosterMoveDetector {
     /** The fact holding the index of the starting slot the message fills. */
     static final String FILLS_SLOT = "fillsSlot";
 
+    /** The fact holding the week and the player whose lineup place the message settles. */
+    static final String REPLACES_KEY = "replacesKey";
+
     private final RosterMoves moves;
 
     RosterMoveDetector(RosterMoves moves) {
@@ -47,6 +50,10 @@ class RosterMoveDetector {
                 facts(move, league));
     }
 
+    static String replacesKey(String week, String playerId) {
+        return week + ":" + playerId;
+    }
+
     private static Map<String, String> facts(RosterMove move, LeagueWeek league) {
         Map<String, String> facts = new HashMap<>(Map.of(RosterMove.WHY_FACT, move.why()));
         league.week().weekKey().ifPresent(week -> {
@@ -56,6 +63,9 @@ class RosterMoveDetector {
             }
             if (move.starts() != null) {
                 facts.put(STARTS_KEY, BenchEdgeDetector.key(week, move.starts(), ""));
+            }
+            if (move.replaces() != null) {
+                facts.put(REPLACES_KEY, replacesKey(week, move.replaces()));
             }
         });
         if (move.fillsSlot() != null) {

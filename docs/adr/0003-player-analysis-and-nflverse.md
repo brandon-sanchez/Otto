@@ -339,8 +339,8 @@ per regular-season game, keyed by gsis id:
   names no complete pick for has no draft capital: undrafted and
   unrecorded look the same in the file, so neither is claimed.
 - **The transaction list** (`transactions/transactions_YYYY.csv`) gives
-  each NFL roster move with a date and no time. Only trades and
-  injured-reserve placements are kept. `trades/trades.csv` is not used
+  each NFL roster move with a date and no time. Only trades,
+  signings and injured-reserve placements are kept. `trades/trades.csv` is not used
   for trades because nflverse stopped updating it in April 2026. A
   player's status on Sleeper stays the source of urgent injury alerts.
 
