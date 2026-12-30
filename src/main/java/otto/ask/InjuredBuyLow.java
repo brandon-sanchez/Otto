@@ -17,11 +17,13 @@ import otto.advice.CheckedAdvice;
 import otto.advice.EvidenceBundle;
 import otto.advice.EvidenceItem;
 import otto.advice.FriendVoice;
+import otto.advice.RecordedForms;
 import otto.advice.ToolAnswer;
 import otto.directory.DirectoryPlayer;
 import otto.directory.PlayerLookup;
 import otto.league.LeagueWeek;
 import otto.records.Candidate;
+import otto.records.DecisionRecord;
 import otto.records.RunKind;
 import otto.sleeper.SourceResult;
 import otto.snapshot.RosterSnapshot;
@@ -40,7 +42,7 @@ import otto.trade.RestOfSeasonProjections;
  * evidence before the answer is sent.
  */
 @Component
-public class InjuredBuyLow {
+public class InjuredBuyLow implements RecordedForms {
 
     private static final int MAX_LENGTH = 1000;
 
@@ -85,6 +87,11 @@ public class InjuredBuyLow {
         this.injuredValues = injuredValues;
         this.advice = advice;
         this.form = AdviceForm.of("injured-buy-low", INSTRUCTIONS, check::check);
+    }
+
+    @Override
+    public Optional<AdviceForm<?>> formFor(DecisionRecord record) {
+        return record.kind() == RunKind.INJURED_BUY_LOW ? Optional.of(form) : Optional.empty();
     }
 
     /**

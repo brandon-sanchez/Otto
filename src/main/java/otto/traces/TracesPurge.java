@@ -19,8 +19,8 @@ public final class TracesPurge {
      *         key, before anything is deleted
      */
     public void deleteUser(String userId) {
-        for (String root : TraceKeys.ROOTS) {
-            objects.deleteAll(TraceKeys.userPrefix(root, userId));
+        for (TraceKind kind : TraceKind.values()) {
+            objects.deleteAll(kind.userPrefix(userId));
         }
     }
 }

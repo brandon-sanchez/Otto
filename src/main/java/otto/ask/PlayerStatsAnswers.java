@@ -19,6 +19,7 @@ import otto.advice.EvidenceBundle;
 import otto.advice.EvidenceItem;
 import otto.advice.FriendVoice;
 import otto.advice.RankConvention;
+import otto.advice.RecordedForms;
 import otto.advice.ToolAnswer;
 import otto.directory.DirectoryPlayer;
 import otto.directory.PlayerLookup;
@@ -29,6 +30,7 @@ import otto.matchup.Position;
 import otto.nflverse.PlayerUsage;
 import otto.nflverse.Schedule;
 import otto.records.Candidate;
+import otto.records.DecisionRecord;
 import otto.records.RunKind;
 import otto.sleeper.SleeperAdapter;
 
@@ -42,7 +44,7 @@ import otto.sleeper.SleeperAdapter;
  * withheld.
  */
 @Component
-public class PlayerStatsAnswers {
+public class PlayerStatsAnswers implements RecordedForms {
 
     private static final String RUN_ID_PREFIX = "player-stats-";
 
@@ -119,6 +121,11 @@ public class PlayerStatsAnswers {
             }
             return verdict;
         });
+    }
+
+    @Override
+    public Optional<AdviceForm<?>> formFor(DecisionRecord record) {
+        return record.kind() == RunKind.PLAYER_STATS ? Optional.of(form) : Optional.empty();
     }
 
     /**

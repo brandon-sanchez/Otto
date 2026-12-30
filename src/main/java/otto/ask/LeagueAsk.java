@@ -42,14 +42,16 @@ public class LeagueAsk {
     private final FollowedLeagues leagues;
     private final LeagueListChat leagueList;
     private final ChatLeague chatLeague;
+    private final SavedChats savedChats;
     private final Clock clock;
 
     public LeagueAsk(AskService ask, FollowedLeagues leagues, LeagueListChat leagueList,
-            ChatLeague chatLeague, Clock clock) {
+            ChatLeague chatLeague, SavedChats savedChats, Clock clock) {
         this.ask = ask;
         this.leagues = leagues;
         this.leagueList = leagueList;
         this.chatLeague = chatLeague;
+        this.savedChats = savedChats;
         this.clock = clock;
     }
 
@@ -59,8 +61,22 @@ public class LeagueAsk {
      * @param leagueId the league the reply is about, which it is sent
      *        for so that it names its league; empty for a reply that is
      *        the same in every league or about no one league
+     * @param notHelpfulTap what a "Not helpful" button under the reply
+     *        posts back, for {@link NotHelpful#answer}; empty for words
+     *        no model wrote
      */
-    public record Reply(Optional<String> leagueId, String text) {
+    public record Reply(Optional<String> leagueId, String text,
+            Optional<String> notHelpfulTap) {
+
+        private static Reply fromOtto(Optional<String> leagueId, String text) {
+            return new Reply(leagueId, text, Optional.empty());
+        }
+
+        private static Reply of(Optional<String> leagueId, AskService.Reply.Answered answered) {
+            return new Reply(leagueId, answered.text(), answered.fromModel()
+                    ? Optional.of(NotHelpful.tapFor(Trace.current().id(), leagueId))
+                    : Optional.empty());
+        }
     }
 
     /**
@@ -69,8 +85,8 @@ public class LeagueAsk {
      * <p>Everything done for the message is one {@link Trace}.
      *
      * <p>Side effects: the Ask loop's, once per league answered; the
-     * league list's write when the message changes it; and one write of
-     * the chat's league when the message settles or unsettles it.
+     * league list's write or the saved-chats switch's when the
+     * message changes it; and one write of the chat's league when the message settles or unsettles it.
      *
      * @return the replies to send, in order: one per league answered,
      *         or one alone when the answer is the same in every league
@@ -80,9 +96,10 @@ public class LeagueAsk {
     }
 
     private List<Reply> answerTraced(String message) {
-        Optional<String> listReply = leagueList.reply(message);
+        Optional<String> listReply = leagueList.reply(message)
+                .or(() -> savedChats.reply(message));
         if (listReply.isPresent()) {
-            return List.of(new Reply(Optional.empty(), listReply.get()));
+            return List.of(Reply.fromOtto(Optional.empty(), listReply.get()));
         }
         List<FollowedLeague> followed = leagues.followed();
         Instant now = clock.instant();
@@ -96,7 +113,7 @@ public class LeagueAsk {
             case LeagueChoice.Choice.NoneYet none ->
                     List.of(sameInEveryLeague(none.question()).orElseGet(() -> {
                         chatLeague.waitFor(none.question(), now);
-                        return new Reply(Optional.empty(), whichLeague(followed));
+                        return Reply.fromOtto(Optional.empty(), whichLeague(followed));
                     }));
             case LeagueChoice.Choice.InOne one -> {
                 Reply reply = answerIn(one.league(), one.question(), one.named(),
@@ -135,7 +152,7 @@ public class LeagueAsk {
     private Optional<Reply> sameInEveryLeague(String question) {
         return switch (ask.answerBeforeLeague(question)) {
             case AskService.Reply.Answered answered ->
-                    Optional.of(new Reply(Optional.empty(), answered.text()));
+                    Optional.of(Reply.of(Optional.empty(), answered));
             case AskService.Reply.LeagueNeeded _ -> Optional.empty();
         };
     }
@@ -149,8 +166,8 @@ public class LeagueAsk {
         AskService.Reply.Answered answered =
                 LeagueScope.call(league.leagueId(), () -> ask.answer(question, pick));
         boolean namesLeague = named || answered.about() == AskService.About.LEAGUE;
-        return new Reply(namesLeague ? Optional.of(league.leagueId()) : Optional.empty(),
-                answered.text());
+        return Reply.of(namesLeague ? Optional.of(league.leagueId()) : Optional.empty(),
+                answered);
     }
 
     /**
@@ -186,7 +203,7 @@ public class LeagueAsk {
     }
 
     private static Reply couldNotAnswer(FollowedLeague league) {
-        return new Reply(Optional.of(league.leagueId()),
+        return Reply.fromOtto(Optional.of(league.leagueId()),
                 "I couldn't answer that for this league just now. Ask me again about it.");
     }
 

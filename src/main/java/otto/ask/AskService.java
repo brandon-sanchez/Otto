@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
 import org.slf4j.Logger;
@@ -33,9 +34,12 @@ import otto.advice.FriendVoice;
 import otto.advice.Sha256;
 import otto.model.ModelChain;
 import otto.model.OpenCall;
+import otto.scope.LeagueScope;
 import otto.traces.CallEnding;
+import otto.traces.ChatText;
 import otto.traces.NoAnswer;
 import otto.traces.PromptId;
+import otto.traces.Trace;
 
 /**
  * Lane A: the Ask loop. Free text goes to a tool-calling agent loop
@@ -65,7 +69,9 @@ public class AskService {
             you cannot see rather than filling the gap.
 
             The user makes every roster change themselves in the Sleeper app,
-            so recommend and never claim to have acted.
+            so recommend and never claim to have acted. When they ask whether you save
+            these chats, or ask you to stop, tell them to send /savechats, which shows
+            the setting and how to change it.
 
             A waiver preference is in force only while
             manage_waiver_preferences reports it, whatever the
@@ -194,12 +200,13 @@ public class AskService {
     private final ToolCallingManager toolCalling;
     private final ConversationStore conversation;
     private final RosterMoveAnswers rosterMoves;
+    private final SavedChats savedChats;
     private final Clock clock;
 
     public AskService(ModelChain chain, LineupTools lineupTools, PlayerTools playerTools,
             TradeTools tradeTools, TeamTools teamTools, SettingsTools settingsTools,
             ToolCallingManager toolCalling, ConversationStore conversation,
-            RosterMoveAnswers rosterMoves, Clock clock) {
+            RosterMoveAnswers rosterMoves, SavedChats savedChats, Clock clock) {
         this.chain = chain;
         Object[] tools = {lineupTools, playerTools, tradeTools, teamTools, settingsTools};
         this.toolCallbacks = List.of(ToolCallbacks.from(tools));
@@ -209,14 +216,20 @@ public class AskService {
         this.toolCalling = toolCalling;
         this.conversation = conversation;
         this.rosterMoves = rosterMoves;
+        this.savedChats = savedChats;
         this.clock = clock;
     }
 
     /** What one Ask came to. */
     public sealed interface Reply {
 
-        /** A reply to send. */
-        record Answered(String text, About about) implements Reply {
+        /**
+         * A reply to send.
+         *
+         * @param fromModel false when no model answered and the text
+         *        says so
+         */
+        record Answered(String text, About about, boolean fromModel) implements Reply {
         }
 
         /** The answer depends on a league and none is chosen, so nothing was answered. */
@@ -243,10 +256,6 @@ public class AskService {
 
         /** No league is chosen, so the loop stops at a tool that needs one. */
         record NoLeague() implements Mode {
-        }
-
-        default String instructions() {
-            return this instanceof NoLeague ? NO_LEAGUE_CHOSEN : "";
         }
 
         default List<ConversationStore.Turn> window(ConversationStore conversation,
@@ -281,8 +290,11 @@ public class AskService {
     /** What the model and its tools came to in one run of the loop. */
     private sealed interface Loop {
 
-        /** @param text the reply, never blank */
-        record Said(String text, ToolUse tools) implements Loop {
+        /**
+         * @param text the reply, never blank
+         * @param fromTool whether a tool's checked answer is the reply
+         */
+        record Said(String text, ToolUse tools, boolean fromTool) implements Loop {
         }
 
         record LeagueNeeded() implements Loop {
@@ -295,8 +307,8 @@ public class AskService {
      * never recorded: a spell of them would otherwise evict the real
      * conversation and come back to the model as its own prior words.
      *
-     * <p>Side effects: model calls, whatever the tools it calls do, and
-     * one write of the conversation.
+     * <p>Side effects: model calls, whatever the tools it calls do, one
+     * write of the conversation, and what {@link SavedChats#save} keeps.
      *
      * @param pick how the league in scope was picked, which the chat
      *        tools read from their context
@@ -333,15 +345,26 @@ public class AskService {
     private Reply ask(String question, Mode mode) {
         Instant now = clock.instant();
         List<ConversationStore.Turn> window = mode.window(conversation, now);
-        return switch (run(prompt(question, window, mode, now), mode)) {
+        List<Message> messages = prompt(question, window, mode, now);
+        PromptId prompt = new PromptId(promptName(question, mode),
+                Sha256.hex(messages.getFirst().getText()).substring(0, 12));
+        Transcript transcript = new Transcript();
+        BiConsumer<String, Boolean> save = (reply, fromTool) -> savedChats.save(
+                new ChatText(Trace.current().id(), now, LeagueScope.bound().orElse(null), prompt,
+                        transcript.said(), reply, fromTool), Trace.current());
+        ModelChain.Result<Loop> result = chain.call(ModelChain.CallSite.ASK,
+                turn -> converse(turn, prompt, messages, mode, transcript));
+        return switch (result) {
             case ModelChain.Result.Exhausted<Loop> exhausted -> {
+                save.accept(null, false);
                 log.warn("Ask loop failed: {}", exhausted.reason());
                 yield new Reply.Answered(exhausted.anyReached() ? EMPTY_ANSWER : UNREACHABLE,
-                        About.NOTHING);
+                        About.NOTHING, false);
             }
             case ModelChain.Result.Answered<Loop>(_, Loop.LeagueNeeded _, _) ->
                     new Reply.LeagueNeeded();
             case ModelChain.Result.Answered<Loop>(_, Loop.Said said, _) -> {
+                save.accept(said.text(), said.fromTool());
                 About about = mode instanceof Mode.LeagueInScope ? about(said.tools(), window)
                         : About.EVERY_LEAGUE;
                 if (about == About.LEAGUE) {
@@ -349,7 +372,7 @@ public class AskService {
                 } else {
                     conversation.recordForEveryLeague(now, question, said.text());
                 }
-                yield new Reply.Answered(said.text(), about);
+                yield new Reply.Answered(said.text(), about, true);
             }
         };
     }
@@ -368,12 +391,6 @@ public class AskService {
         };
     }
 
-    private ModelChain.Result<Loop> run(List<Message> messages, Mode mode) {
-        PromptId prompt = new PromptId("chat",
-                Sha256.hex(messages.getFirst().getText()).substring(0, 12));
-        return chain.call(ModelChain.CallSite.ASK, turn -> converse(turn, prompt, messages, mode));
-    }
-
     /**
      * Spring AI's tool-calling advisor can return a tool's result without
      * a second model reply only for a tool marked {@code returnDirect},
@@ -381,13 +398,14 @@ public class AskService {
      * answer goes out as it is depends on what else the model called, so
      * the loop runs here.
      */
-    private Loop converse(ModelChain.Turn turn, PromptId prompt, List<Message> start, Mode mode)
-            throws ModelChain.UnusableReply {
+    private Loop converse(ModelChain.Turn turn, PromptId prompt, List<Message> start, Mode mode,
+            Transcript transcript) throws ModelChain.UnusableReply {
         ChatClient chat = turn.provider().chat();
         List<Message> history = start;
         ToolUse tools = ToolUse.NONE;
         while (true) {
             List<Message> sent = history;
+            transcript.sent(sent);
             OpenCall call = turn.ask(prompt, null, 1, () -> chat.prompt()
                     .messages(sent)
                     .tools(toolCallbacks)
@@ -402,7 +420,7 @@ public class AskService {
                     throw new ModelChain.UnusableReply("The model answered with no content.");
                 }
                 call.answered();
-                return new Loop.Said(text, tools);
+                return new Loop.Said(text, tools, false);
             }
             List<AssistantMessage.ToolCall> calls = toolCalls(response);
             boolean needsLeague = calls.stream()
@@ -423,12 +441,13 @@ public class AskService {
             try {
                 ToolExecutionResult executed =
                         turn.timed(() -> toolCalling.executeToolCalls(withTools, response));
+                history = executed.conversationHistory();
+                transcript.sent(history);
                 Optional<String> checked = round.answerToSendAsIs();
                 if (checked.isPresent()) {
                     ending = CallEnding.ANSWERED_BY_TOOL;
-                    return new Loop.Said(checked.get(), tools);
+                    return new Loop.Said(checked.get(), tools, true);
                 }
-                history = executed.conversationHistory();
             } finally {
                 call.calledTools(ending, runs.ended());
             }
@@ -441,11 +460,27 @@ public class AskService {
                 .toList();
     }
 
+    /** Each way the instructions are put together is a prompt of its own, to compare over time. */
+    private static String promptName(String question, Mode mode) {
+        return "chat" + (wantsDepth(question) ? "-deep" : "-brief")
+                + (mode instanceof Mode.NoLeague ? "-no-league" : "");
+    }
+
+    /**
+     * Returns the instructions a question is answered under.
+     *
+     * @param leagueChosen whether the league it is about is settled
+     *        before the model is asked
+     */
+    public static String instructions(String question, boolean leagueChosen) {
+        return SYSTEM + (wantsDepth(question) ? DEEP : BRIEF)
+                + (leagueChosen ? "" : NO_LEAGUE_CHOSEN);
+    }
+
     private List<Message> prompt(String question, List<ConversationStore.Turn> window,
             Mode mode, Instant now) {
         List<Message> messages = new ArrayList<>();
-        messages.add(new SystemMessage(SYSTEM + (wantsDepth(question) ? DEEP : BRIEF)
-                + mode.instructions()));
+        messages.add(new SystemMessage(instructions(question, mode instanceof Mode.LeagueInScope)));
         List<RosterMoveAnswers.Message> sent = mode instanceof Mode.LeagueInScope
                 ? rosterMoves.recent(now) : List.of();
         int next = 0;
@@ -470,7 +505,7 @@ public class AskService {
      * counts however long it runs; otherwise only a short message does,
      * so "I want more points from my flex" stays a fresh question.
      */
-    private boolean wantsDepth(String question) {
+    private static boolean wantsDepth(String question) {
         String normalized = question.trim().toLowerCase(Locale.ROOT)
                 .replaceAll("[^a-z ]", " ")
                 .replaceAll(" +", " ")
