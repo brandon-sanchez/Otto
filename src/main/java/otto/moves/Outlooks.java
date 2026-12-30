@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
-import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +22,7 @@ import otto.nflverse.ExpectedPoints;
 import otto.nflverse.NflverseStore;
 import otto.nflverse.PlayerIdMap;
 import otto.nflverse.Players;
+import otto.nflverse.Transactions;
 import otto.nflverse.Transactions.Kind;
 import otto.nflverse.Transactions.Move;
 import otto.sleeper.LeagueRules;
@@ -34,7 +34,7 @@ import otto.snapshot.RosterSnapshot;
  * in leagues where the user keeps players.
  *
  * <p>In a dynasty league, before the season's first game, it finds an aging
- * player whose team added someone just as busy at his position. In a keeper
+ * player whose team added someone nearly as busy at his position. In a keeper
  * league, in its last week, it finds a player who scores clearly more with
  * the team he joined this year and is worth more than keeping him costs.
  */
@@ -45,6 +45,9 @@ public class Outlooks {
 
     private static final ZoneId EASTERN = ZoneId.of("America/New_York");
     private static final int NEWS_DAYS = 30;
+
+    /** Sleeper counts preseason weeks from 1 too, so an early week alone doesn't mean games count. */
+    private static final int PRESEASON_WEEKS = 4;
     private static final int FULL_SEASON_GAMES = 8;
     private static final String RUNNING_BACK = "RB";
 
@@ -65,8 +68,8 @@ public class Outlooks {
         this.eventLog = eventLog;
     }
 
-    /** One player's games in one season, in full PPR scoring. */
-    record Season(String team, int games, double work, double points) {
+    /** A player's season with the last team he played for, in full PPR scoring. */
+    record Season(String team, double workPerGame, double pointsPerGame) {
     }
 
     private record Joined(String playerId, String gsisId, String name, String position,
@@ -85,44 +88,57 @@ public class Outlooks {
             Optional<LeagueRules.LeagueFormat> format = league.league().rules().format();
             boolean due = format.filter(kind -> switch (kind) {
                 case REDRAFT -> false;
-                case DYNASTY -> league.week().weekNumber().orElse(0) <= 1;
+                case DYNASTY -> league.week().weekNumber().orElse(0) <= PRESEASON_WEEKS;
                 case KEEPER -> RosterMoves.finalWeek(league);
             }).isPresent();
-            if (!due || nflverse.transactions().isEmpty() || nflverse.playerIds().isEmpty()) {
+            if (!due) {
                 return List.of();
             }
-            return format.get() == LeagueRules.LeagueFormat.DYNASTY ? crowded(roster, now)
-                    : keepers(league, roster, now);
+            boolean dynasty = format.get() == LeagueRules.LeagueFormat.DYNASTY;
+            Optional<ExpectedPoints> current = nflverse.expectedPoints()
+                    .filter(feed -> !feed.priorSeasonFinal());
+            if (dynasty == current.isPresent()) {
+                return List.of();
+            }
+            Optional<ExpectedPoints> last = nflverse.expectedPointsLastSeason();
+            Optional<Transactions> transactions = nflverse.transactions();
+            Optional<PlayerIdMap> ids = nflverse.playerIds();
+            if (last.isEmpty() || transactions.isEmpty() || ids.isEmpty()) {
+                return List.of();
+            }
+            List<Move> arrivals = transactions.get().rows().stream()
+                    .filter(move -> Set.of(Kind.SIGNED, Kind.TRADED).contains(move.kind()))
+                    .toList();
+            return dynasty ? crowded(roster, ids.get(), arrivals, last.get(), now)
+                    : keepers(league, roster, ids.get(), arrivals, last.get(), current.get(), now);
         } catch (RuntimeException e) {
             log.error("Cannot work out what NFL moves mean for the user's next season", e);
             return List.of();
         }
     }
 
-    private List<RosterMove> crowded(RosterSnapshot roster, Instant now) {
-        Optional<ExpectedPoints> last = nflverse.expectedPointsLastSeason();
+    private List<RosterMove> crowded(RosterSnapshot roster, PlayerIdMap ids, List<Move> all,
+            ExpectedPoints last, Instant now) {
         Optional<Players> register = nflverse.players();
-        boolean played = nflverse.expectedPoints().filter(feed -> !feed.priorSeasonFinal())
-                .isPresent();
-        if (last.isEmpty() || register.isEmpty() || played) {
+        if (register.isEmpty()) {
             return List.of();
         }
         LocalDate today = now.atZone(EASTERN).toLocalDate();
-        List<Move> arrivals = arrivals()
+        List<Move> arrivals = all.stream()
                 .filter(move -> !move.date().isBefore(today.minusDays(NEWS_DAYS)))
                 .sorted(Comparator.comparing(Move::date))
                 .toList();
         return roster.players().stream()
-                .flatMap(playerId -> crowded(playerId, roster, arrivals, last.get(),
+                .flatMap(playerId -> crowded(playerId, roster, ids, arrivals, last,
                         register.get(), today).stream())
                 .toList();
     }
 
     private Optional<RosterMove> crowded(String playerId, RosterSnapshot roster,
-            List<Move> arrivals, ExpectedPoints last, Players register, LocalDate today) {
+            PlayerIdMap ids, List<Move> arrivals, ExpectedPoints last, Players register, LocalDate today) {
         String position = roster.playerPositions().getOrDefault(playerId, "");
         String team = roster.playerTeams().getOrDefault(playerId, "");
-        Optional<String> gsisId = ids().gsisFor(playerId);
+        Optional<String> gsisId = ids.gsisFor(playerId);
         if (!AGING.containsKey(position) || gsisId.isEmpty()) {
             return Optional.empty();
         }
@@ -131,7 +147,8 @@ public class Outlooks {
                 .findFirst().map(player -> player.ageOn(today)).orElse(OptionalInt.empty());
         Optional<Season> his = season(last, gsisId.get(), position);
         if (age.isEmpty() || age.getAsInt() < AGING.get(position)
-                || his.filter(season -> busy(season, position)).isEmpty()) {
+                || his.filter(season -> season.team().equals(team) && busy(season, position))
+                        .isEmpty()) {
             return Optional.empty();
         }
         return arrivals.stream()
@@ -142,7 +159,7 @@ public class Outlooks {
                         .flatMap(player -> season(last, move.gsisId(), position).stream()
                                 .filter(season -> !season.team().equals(team)
                                         && busy(season, position)
-                                        && season.work() >= his.get().work() * AS_BUSY)
+                                        && season.workPerGame() >= his.get().workPerGame() * AS_BUSY)
                                 .map(season -> outlook("crowded", playerId, name(roster, playerId),
                                         move, MoveWording.crowded(name(roster, playerId),
                                                 age.getAsInt(), his.get(), player.name(), season,
@@ -150,26 +167,22 @@ public class Outlooks {
                 .findFirst();
     }
 
-    private List<RosterMove> keepers(LeagueWeek league, RosterSnapshot roster, Instant now) {
-        Optional<ExpectedPoints> last = nflverse.expectedPointsLastSeason();
-        Optional<ExpectedPoints> current = nflverse.expectedPoints()
-                .filter(feed -> !feed.priorSeasonFinal());
-        if (last.isEmpty() || current.isEmpty()) {
-            return List.of();
-        }
+    private List<RosterMove> keepers(LeagueWeek league, RosterSnapshot roster, PlayerIdMap ids,
+            List<Move> arrivals, ExpectedPoints last, ExpectedPoints current, Instant now) {
         return roster.players().stream()
-                .flatMap(playerId -> joined(playerId, roster).stream())
-                .flatMap(joined -> improved(joined, last.get(), current.get()).stream())
+                .flatMap(playerId -> joined(playerId, roster, ids, arrivals).stream())
+                .flatMap(joined -> improved(joined, last, current).stream())
                 .filter(move -> !eventLog.contains("alert:" + move.key()))
                 .filter(move -> worthKeeping(move, league, now))
                 .toList();
     }
 
-    private Optional<Joined> joined(String playerId, RosterSnapshot roster) {
+    private Optional<Joined> joined(String playerId, RosterSnapshot roster,
+            PlayerIdMap ids, List<Move> arrivals) {
         String position = roster.playerPositions().getOrDefault(playerId, "");
         String team = roster.playerTeams().getOrDefault(playerId, "");
-        return ids().gsisFor(playerId).filter(_ -> Workload.COUNTED.contains(position))
-                .flatMap(gsisId -> arrivals()
+        return ids.gsisFor(playerId).filter(_ -> Workload.COUNTED.contains(position))
+                .flatMap(gsisId -> arrivals.stream()
                         .filter(move -> move.gsisId().equals(gsisId) && move.to().equals(team))
                         .max(Comparator.comparing(Move::date))
                         .map(move -> new Joined(playerId, gsisId, name(roster, playerId), position,
@@ -179,12 +192,12 @@ public class Outlooks {
     private static Optional<RosterMove> improved(Joined joined, ExpectedPoints last,
             ExpectedPoints current) {
         Optional<Season> before = season(last, joined.gsisId(), joined.position())
-                .filter(season -> !season.team().equals(joined.team()) && season.points() > 0);
+                .filter(season -> !season.team().equals(joined.team()) && season.pointsPerGame() > 0);
         Optional<Season> after = season(current, joined.gsisId(), joined.position())
                 .filter(season -> season.team().equals(joined.team())
                         && busy(season, joined.position()));
         return before.isPresent() && after.isPresent()
-                && after.get().points() >= before.get().points() * CLEARLY_MORE
+                && after.get().pointsPerGame() >= before.get().pointsPerGame() * CLEARLY_MORE
                 ? Optional.of(outlook("keep", joined.playerId(), joined.name(), joined.move(),
                         MoveWording.keep(joined.name(), before.get(), after.get(), joined.move(),
                                 RUNNING_BACK.equals(joined.position()))))
@@ -198,17 +211,8 @@ public class Outlooks {
                 && quoted.value().keeper().filter(MarketQuote.Keeper::likely).isPresent();
     }
 
-    private PlayerIdMap ids() {
-        return nflverse.playerIds().orElseThrow();
-    }
-
-    private Stream<Move> arrivals() {
-        return nflverse.transactions().orElseThrow().rows().stream()
-                .filter(move -> Set.of(Kind.SIGNED, Kind.TRADED).contains(move.kind()));
-    }
-
     private static boolean busy(Season season, String position) {
-        return season.work() >= (RUNNING_BACK.equals(position) ? Takeover.WORTH_ADDING_BACK
+        return season.workPerGame() >= (RUNNING_BACK.equals(position) ? Takeover.WORTH_ADDING_BACK
                 : Takeover.WORTH_ADDING_RECEIVER);
     }
 
@@ -225,7 +229,7 @@ public class Outlooks {
         List<ExpectedPoints.Line> there = games.stream()
                 .filter(line -> line.team().equals(team)).toList();
         return there.size() < FULL_SEASON_GAMES ? Optional.empty()
-                : Optional.of(new Season(team, there.size(),
+                : Optional.of(new Season(team,
                         there.stream().mapToDouble(line -> orZero(line.targets())
                                 + (RUNNING_BACK.equals(position) ? orZero(line.carries()) : 0))
                                 .average().orElse(0),
@@ -243,7 +247,7 @@ public class Outlooks {
 
     private static RosterMove outlook(String kind, String playerId, String name, Move move,
             MoveWording.Text text) {
-        return new RosterMove(RosterMoves.key(kind, playerId, move.date()), playerId, name, "",
-                null, null, null, null, text.message(), text.why());
+        return new RosterMove("roster-move:%s:%s:%d".formatted(kind, playerId,
+                move.date().getYear()), playerId, name, "", null, null, null, null, null, text.message(), text.why());
     }
 }

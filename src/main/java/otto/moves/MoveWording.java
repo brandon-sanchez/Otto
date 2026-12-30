@@ -294,7 +294,7 @@ final class MoveWording {
                 + " %s is %d, so I'd trade him before his value drops.".formatted(
                         player, age),
                 "%s averaged %s a game last season, and %s averaged %d.".formatted(newcomer,
-                        touches(newcomers, back), player, Math.round(his.work())));
+                        touches(newcomers, back), player, Math.round(his.workPerGame())));
     }
 
     static Text keep(String name, Outlooks.Season before, Outlooks.Season after, Move move,
@@ -302,18 +302,18 @@ final class MoveWording {
         String joined = move.kind() == Kind.TRADED ? "got traded to" : "signed with";
         return new Text(TRADE + bold("Plan to keep %s.", name)
                 + " He's been scoring %s since he %s %s, so I'd hold on to him for next year."
-                        .formatted(howMuch(after.points() / before.points()), joined,
+                        .formatted(howMuch(after.pointsPerGame() / before.pointsPerGame()), joined,
                                 object(move.to())),
                 "He went from %s a game %s last season to %s, and from %s a game to %d."
-                        .formatted(points(before.points()), at(before.team()),
-                                number(after.points()), touches(before, back),
-                                Math.round(after.work()))
+                        .formatted(points(before.pointsPerGame()), at(before.team()),
+                                number(after.pointsPerGame()), touches(before, back),
+                                Math.round(after.workPerGame()))
                         + PARAGRAPH + "Those points are in full PPR scoring. I also checked what "
                         + "keeping him costs in your league, and he's still worth it.");
     }
 
     private static String touches(Outlooks.Season season, boolean back) {
-        return Math.round(season.work()) + (back ? " carries and targets" : " targets");
+        return Math.round(season.workPerGame()) + (back ? " carries and targets" : " targets");
     }
 
     private static String rival(Backfill.Rival rival) {

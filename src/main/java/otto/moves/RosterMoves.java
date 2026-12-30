@@ -291,7 +291,7 @@ public class RosterMoves {
         return points.subList(Math.max(0, points.size() - RECENT_GAMES), points.size());
     }
 
-    static String key(String kind, String playerId, LocalDate date) {
+    private static String key(String kind, String playerId, LocalDate date) {
         return "roster-move:%s:%s:%s".formatted(kind, playerId, date);
     }
 

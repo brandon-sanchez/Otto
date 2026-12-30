@@ -217,7 +217,7 @@ public class CheckRunner {
 
         SnapshotStage stage = snapshotStage(now, league);
         // Most Alerts fire only in season: a draft would otherwise Snipe on
-        // every pick. Before the draft, only a dynasty outlook does.
+        // every pick.
         List<Event> alerts = new ArrayList<>();
         List<Event> newEvents = new ArrayList<>(stage.newDiffEvents());
         Optional<Snapshot> inSeason = stage.snapshot()
