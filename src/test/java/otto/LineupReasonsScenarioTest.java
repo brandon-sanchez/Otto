@@ -136,25 +136,25 @@ class LineupReasonsScenarioTest extends WireSeamTest {
         llm.verify(1, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
                 .withRequestBody(containing(REASONS_REQUEST))
                 .withRequestBody(containing("33% in week 3, down from 73% in weeks 1 to 2")));
-        theUserReads(SWAP + "\\n" + CARRIES_FELL, "Projected <b>145.0 → 148.5</b>");
+        theUserReads(SWAP, "\\n\\n" + CARRIES_FELL, "Projected <b>145.0 → 148.5</b>");
         assertThat(records()).singleElement().satisfies(record ->
                 assertThat(record.outcome()).isEqualTo(new Outcome.Sent(CARRIES_FELL)));
     }
 
     @Test
-    void eachReasonSitsUnderItsOwnSwap() throws IOException {
+    void reasonsFollowTheLineupInTheOrderOfTheSwaps() throws IOException {
         cooksCarriesFallAway();
         goedertAlsoProjectsAboveKelce();
 
         askForTheLineup(reasons(MORE_CATCHES + "\n" + CARRIES_FELL),
                 reasons(CARRIES_FELL + "\n" + MORE_CATCHES));
 
-        theUserReads(SWAP + "\\n" + CARRIES_FELL,
-                GOEDERT_SWAP + "\\n" + MORE_CATCHES);
+        theUserReads(SWAP + "\\n" + GOEDERT_SWAP,
+                "\\n\\n" + CARRIES_FELL + "\\n\\n" + MORE_CATCHES);
     }
 
     @Test
-    void aReasonThatWouldShowOnTwoLinesNeverLandsUnderAnotherSwap() throws IOException {
+    void aReasonThatWouldShowOnTwoLinesIsSentBack() throws IOException {
         cooksCarriesFallAway();
         goedertAlsoProjectsAboveKelce();
 
@@ -162,8 +162,8 @@ class LineupReasonsScenarioTest extends WireSeamTest {
                         + "carries.\n" + MORE_CATCHES),
                 reasons(CARRIES_FELL + "\n" + MORE_CATCHES));
 
-        theUserReads(SWAP + "\\n" + CARRIES_FELL,
-                GOEDERT_SWAP + "\\n" + MORE_CATCHES);
+        theUserReads(SWAP + "\\n" + GOEDERT_SWAP,
+                "\\n\\n" + CARRIES_FELL + "\\n\\n" + MORE_CATCHES);
     }
 
     @Test
@@ -190,7 +190,8 @@ class LineupReasonsScenarioTest extends WireSeamTest {
                         + "Unlike Dallas Goedert, Josh Jacobs is gaining on James Cook."),
                 reasons(CARRIES_FELL + "\n" + MORE_CATCHES));
 
-        theUserReads(SWAP + "\\n" + CARRIES_FELL, GOEDERT_SWAP + "\\n" + MORE_CATCHES);
+        theUserReads(SWAP + "\\n" + GOEDERT_SWAP,
+                "\\n\\n" + CARRIES_FELL + "\\n\\n" + MORE_CATCHES);
     }
 
     @ParameterizedTest
@@ -242,7 +243,7 @@ class LineupReasonsScenarioTest extends WireSeamTest {
 
         askForTheLineup(reasons(agrees));
 
-        theUserReads(SWAP + "\\n" + agrees);
+        theUserReads(SWAP, "\\n\\n" + agrees);
     }
 
     @ParameterizedTest
@@ -269,14 +270,14 @@ class LineupReasonsScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void formattingAroundTwoReasonsStaysOffTheSwapBetweenThem() throws IOException {
+    void formattingAroundTwoReasonsStaysOnTheFirst() throws IOException {
         cooksCarriesFallAway();
         goedertAlsoProjectsAboveKelce();
 
         askForTheLineup(reasons("<b>" + CARRIES_FELL + "\n" + MORE_CATCHES + "</b>"));
 
-        theUserReads(SWAP + "\\n<b>" + CARRIES_FELL + "</b>\\n\\n" + GOEDERT_SWAP + "\\n"
-                + MORE_CATCHES + "\\n\\nProjected");
+        theUserReads(SWAP + "\\n" + GOEDERT_SWAP,
+                "\\n\\n<b>" + CARRIES_FELL + "</b>\\n\\n" + MORE_CATCHES);
     }
 
     @Test
@@ -296,7 +297,7 @@ class LineupReasonsScenarioTest extends WireSeamTest {
 
         askForTheLineup(reasons("James Cook is losing carries."), reasons(CARRIES_FELL));
 
-        theUserReads(SWAP + "\\n" + CARRIES_FELL);
+        theUserReads(SWAP, "\\n\\n" + CARRIES_FELL);
     }
 
     @Test
@@ -313,6 +314,6 @@ class LineupReasonsScenarioTest extends WireSeamTest {
                 .withRequestBody(containing(REASONS_REQUEST))
                 .withRequestBody(containing("\\\"usageTrend\\\":\\\"unknown: "))
                 .withRequestBody(notContaining("carryShare")));
-        theUserReads(SWAP + "\\n" + projectionOnly);
+        theUserReads(SWAP, "\\n\\n" + projectionOnly);
     }
 }

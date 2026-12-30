@@ -68,10 +68,8 @@ public class InjuryOutlooks {
 
     private Optional<InjuryNote> asStarter(DirectoryPlayer player, LeagueWeek league,
             Instant now) {
-        return league.userRoster().stream()
-                .flatMap(roster -> starters.notes(league, roster, roster.starters(), now).stream())
-                .filter(note -> note.playerId().equals(player.playerId()))
-                .findFirst();
+        return league.userRoster()
+                .flatMap(roster -> starters.about(player.playerId(), league, roster, now));
     }
 
     private InjuryNote hold(DirectoryPlayer player, LeagueWeek league, int week, Instant now) {
