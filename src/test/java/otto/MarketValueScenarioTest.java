@@ -252,7 +252,7 @@ class MarketValueScenarioTest extends WireSeamTest {
         assertThat(nacua).isEqualTo(new MarketPlayer("9493", "Puka Nacua", "WR",
                 Optional.of("LAR"), 3972, Optional.of(3972), Optional.of(35), Optional.of(12),
                 Optional.of(17), Optional.of(-5493), Optional.empty(), Optional.of(0.9998),
-                Optional.of(0.0408), Optional.of(25.5), Optional.of(3)));
+                Optional.of(0.0408), Optional.of(25.5), Optional.of(3), Optional.of(2023)));
     }
 
     @Test

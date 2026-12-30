@@ -8,7 +8,8 @@ import java.util.Optional;
  * which is unknown and never zero.
  *
  * @param id the Sleeper player id, or the source's own id for a draft
- *        pick
+ *        pick and, behind {@link #NOT_ON_SLEEPER}, for a player Sleeper
+ *        has no id for yet, such as a college prospect
  * @param name the name the source gives, such as "2027 1st (Early)"
  *        for a pick
  * @param position the source's position, {@code PICK} for a draft pick
@@ -26,6 +27,8 @@ import java.util.Optional;
  *        include him, from 0 to 1
  * @param age in years, with a decimal
  * @param yearsExperience the NFL seasons he has played
+ * @param draftYear the year the NFL drafted him; empty when the source does
+ *        not say
  */
 public record MarketPlayer(
         String id,
@@ -42,10 +45,22 @@ public record MarketPlayer(
         Optional<Double> rosterShare,
         Optional<Double> tradeFrequency,
         Optional<Double> age,
-        Optional<Integer> yearsExperience) {
+        Optional<Integer> yearsExperience,
+        Optional<Integer> draftYear) {
 
     /** The position a draft pick carries on the list. */
     public static final String PICK = "PICK";
+
+    static final String NOT_ON_SLEEPER = "fantasycalc-";
+
+    public MarketPlayer {
+        draftYear = draftYear == null ? Optional.empty() : draftYear;
+    }
+
+    /** Returns his Sleeper player id, or empty for a pick and for a player without one. */
+    public Optional<String> sleeperId() {
+        return pick() || id.startsWith(NOT_ON_SLEEPER) ? Optional.empty() : Optional.of(id);
+    }
 
     /** True for a draft pick rather than a player. */
     public boolean pick() {

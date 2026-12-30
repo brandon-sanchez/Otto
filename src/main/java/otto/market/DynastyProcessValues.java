@@ -27,10 +27,16 @@ public record DynastyProcessValues(LocalDate day, Instant fetchedAt, List<Row> r
      * @param fantasyProsId empty for a pick
      * @param oneQbValue the value in a one-quarterback league
      * @param twoQbValue the value in a Superflex league
+     * @param draftYear the year of his NFL draft, which is set before that
+     *        draft for a college prospect; empty when unknown
      */
     public record Row(String name, String position, Optional<String> team,
             Optional<Double> age, Optional<String> fantasyProsId, int oneQbValue,
-            int twoQbValue) {
+            int twoQbValue, Optional<Integer> draftYear) {
+
+        public Row {
+            draftYear = draftYear == null ? Optional.empty() : draftYear;
+        }
 
         /** Returns the value in a league that starts this many quarterbacks. */
         public int value(int quarterbacks) {

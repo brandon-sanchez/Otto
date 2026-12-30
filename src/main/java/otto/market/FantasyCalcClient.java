@@ -38,9 +38,8 @@ public class FantasyCalcClient {
     }
 
     /**
-     * Reads the current list for one format. A row with no Sleeper id
-     * cannot reach a Sleeper roster and is left out; a pick keeps the
-     * source's own id.
+     * Reads the current list for one format. A pick, and a player Sleeper
+     * has no id for, keeps the source's own id.
      *
      * <p>Side effect: one HTTP request to FantasyCalc.
      */
@@ -64,7 +63,7 @@ public class FantasyCalcClient {
             rows.forEach(row -> player(row).ifPresent(players::add));
             if (players.isEmpty()) {
                 return new SourceResult.Unavailable<>(SOURCE,
-                        "schema drift: no row carries a Sleeper id and a value");
+                        "schema drift: no row carries an id and a value");
             }
             return new SourceResult.Ok<>(List.copyOf(players));
         } catch (Exception e) {
@@ -76,7 +75,9 @@ public class FantasyCalcClient {
 
     private static Optional<MarketPlayer> player(JsonNode row) {
         JsonNode player = row.path("player");
-        String id = player.path("sleeperId").asText("");
+        String sleeperId = player.path("sleeperId").asText("");
+        String id = sleeperId.isBlank() && player.hasNonNull("id")
+                ? MarketPlayer.NOT_ON_SLEEPER + player.get("id").asText() : sleeperId;
         if (id.isBlank() || !row.path("value").isNumber()) {
             return Optional.empty();
         }
@@ -95,7 +96,8 @@ public class FantasyCalcClient {
                 decimal(row.path("maybeRosterPercent")),
                 decimal(row.path("maybeTradeFrequency")),
                 decimal(player.path("maybeAge")),
-                whole(player.path("maybeYoe"))));
+                whole(player.path("maybeYoe")),
+                whole(player.path("maybeDraftInfo").path("year"))));
     }
 
     private static Optional<String> text(JsonNode node) {
