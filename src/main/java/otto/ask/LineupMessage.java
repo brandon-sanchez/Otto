@@ -10,7 +10,6 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import otto.advice.Prose;
 import otto.directory.PlayerHealth;
@@ -24,10 +23,10 @@ import otto.sleeper.SleeperAdapter;
 
 /**
  * Writes a lineup recommendation as the user reads it: a sentence or two that
- * name the week and say what is left of it when it is under way, then each move
- * on a line of its own ("⬆️ Start <b>A</b> over B, +3.4 points") with its
- * reason under it, the projected total before and after, and the lineup as a
- * short list with each player's status beside him.
+ * name the week and say what is left of it when it is under way, the lineup as a
+ * short list with each player's status beside him, then each move on a line of
+ * its own ("⬆️ Start <b>A</b> over B, +3.4 points") with its reason under it, the
+ * projected total before and after, and what to do about injured starters.
  *
  * <p>Every name and number comes from the week's games and the
  * {@link LineupPlanner.LineupPlan}, whose reasons are already checked, so the
@@ -83,20 +82,24 @@ final class LineupMessage {
         } else {
             sentences.add("Here's your week %d lineup.".formatted(week));
         }
-        cannotPlay(team, now, week).ifPresent(sentences::add);
-        List<String> lines = new ArrayList<>();
-        lines.add(String.join(" ", sentences));
-        lines.addAll(recommendation(plan, movable));
 
+        List<String> advice = new ArrayList<>();
+        cannotPlay(team, now, week).ifPresent(advice::add);
+        advice.addAll(recommendation(plan, movable));
+
+        List<String> parts = new ArrayList<>();
+        parts.add(String.join(" ", sentences));
+        parts.add(lineup(plan));
+        if (!advice.isEmpty()) {
+            parts.add(String.join("\n", advice));
+        }
+        parts.addAll(injuryNotes);
         boolean late = !schedule.isEmpty() && finishedWeek == null
                 && kickedOff >= LATE_IN_WEEK_SHARE * schedule.size();
         if (late) {
-            lines.add("You can also ask me about week %d.".formatted(week + 1));
+            parts.add("You can also ask me about week %d.".formatted(week + 1));
         }
-        return Stream.of(Stream.of(String.join("\n", lines)), injuryNotes.stream(),
-                        Stream.of(lineup(plan)))
-                .flatMap(part -> part)
-                .collect(Collectors.joining("\n\n"));
+        return String.join("\n\n", parts);
     }
 
     private static List<String> gamesLeft(List<SleeperAdapter.Game> schedule, Instant now) {

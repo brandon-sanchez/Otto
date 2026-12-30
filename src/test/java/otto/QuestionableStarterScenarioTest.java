@@ -89,8 +89,8 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
 
     private static String note(String text) {
         return Arrays.stream(text.split("\n\n"))
-                .dropWhile(paragraph -> !paragraph.contains("He's Questionable"))
-                .takeWhile(paragraph -> !paragraph.startsWith("-----"))
+                .dropWhile(paragraph -> !paragraph.startsWith("<b>"))
+                .takeWhile(paragraph -> !paragraph.startsWith("You can also ask"))
                 .collect(Collectors.joining("\n\n"));
     }
 
@@ -110,7 +110,10 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
                 I'd put him in your Flex spot and move James Cook to RB. If Jacobs is ruled \
                 out, you can still swap Harrison Wallace III in, because he also plays \
                 Monday.""");
-        assertThat(answer).contains("\n\n----- STARTERS -----").doesNotContain("\n\n\n");
+        assertThat(answer)
+                .containsSubsequence("lineup.\n\n----- STARTERS -----", "----- BENCH -----",
+                        "I'd keep your lineup as it is", "<b>Start Josh Jacobs")
+                .doesNotContain("\n\n\n");
     }
 
     @Test
