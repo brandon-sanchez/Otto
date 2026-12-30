@@ -256,10 +256,6 @@ public class AskService {
         record NoLeague() implements Mode {
         }
 
-        default String instructions() {
-            return this instanceof NoLeague ? NO_LEAGUE_CHOSEN : "";
-        }
-
         default List<ConversationStore.Turn> window(ConversationStore conversation,
                 Instant now) {
             return this instanceof NoLeague ? conversation.windowForEveryLeague(now)
@@ -462,11 +458,27 @@ public class AskService {
                 .toList();
     }
 
+    /** Each way the instructions are put together is a prompt of its own, to compare over time. */
+    private static String promptName(String question, Mode mode) {
+        return "chat" + (wantsDepth(question) ? "-deep" : "-brief")
+                + (mode instanceof Mode.NoLeague ? "-no-league" : "");
+    }
+
+    /**
+     * Returns the instructions a question is answered under.
+     *
+     * @param leagueChosen whether the league it is about is settled
+     *        before the model is asked
+     */
+    public static String instructions(String question, boolean leagueChosen) {
+        return SYSTEM + (wantsDepth(question) ? DEEP : BRIEF)
+                + (leagueChosen ? "" : NO_LEAGUE_CHOSEN);
+    }
+
     private List<Message> prompt(String question, List<ConversationStore.Turn> window,
             Mode mode) {
         List<Message> messages = new ArrayList<>();
-        messages.add(new SystemMessage(SYSTEM + (wantsDepth(question) ? DEEP : BRIEF)
-                + mode.instructions()));
+        messages.add(new SystemMessage(instructions(question, mode instanceof Mode.LeagueInScope)));
         for (ConversationStore.Turn turn : window) {
             messages.add(switch (turn.role()) {
                 case USER -> new UserMessage(turn.text());
@@ -475,12 +487,6 @@ public class AskService {
         }
         messages.add(new UserMessage(question));
         return messages;
-    }
-
-    /** Each way the instructions are put together is a prompt of its own, to compare over time. */
-    private static String promptName(String question, Mode mode) {
-        return "chat" + (wantsDepth(question) ? "-deep" : "-brief")
-                + (mode instanceof Mode.NoLeague ? "-no-league" : "");
     }
 
     /**
