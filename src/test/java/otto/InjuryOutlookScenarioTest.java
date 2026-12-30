@@ -93,7 +93,9 @@ class InjuryOutlookScenarioTest extends WireSeamTest {
         open();
 
         assertThat(about("Josh Jacobs")).isEqualTo("""
-                <b>Hold on to Josh Jacobs.</b> He's out with an ankle injury, and players who \
+                <b>Hold on to Josh Jacobs.</b>
+
+                He's out with an ankle injury, and players who \
                 come back from one usually miss about two games.
 
                 I'd put him in your IR spot, so you can use his roster spot on someone else. He \
@@ -120,7 +122,9 @@ class InjuryOutlookScenarioTest extends WireSeamTest {
         open();
 
         assertThat(about("Josh Jacobs")).isEqualTo("""
-                <b>Hold on to Josh Jacobs if you have the room.</b> He's out with a knee injury, \
+                <b>Hold on to Josh Jacobs if you have the room.</b>
+
+                He's out with a knee injury, \
                 and players who come back from one usually miss about three games. He may not be \
                 back before your season ends.
 
@@ -133,7 +137,7 @@ class InjuryOutlookScenarioTest extends WireSeamTest {
         week15().injured(JACOBS, "Out", "Toe");
         open();
 
-        assertThat(about("Josh Jacobs")).startsWith("<b>Hold on to Josh Jacobs.</b> He's out with "
+        assertThat(about("Josh Jacobs")).startsWith("<b>Hold on to Josh Jacobs.</b>\n\nHe's out with "
                 + "a toe injury. I don't have enough to go on to say how long he'll miss.");
     }
 
@@ -142,7 +146,7 @@ class InjuryOutlookScenarioTest extends WireSeamTest {
         week17().injured(JACOBS, "Out", "Toe").endingInWeek17();
         open();
 
-        assertThat(about("Josh Jacobs")).isEqualTo("<b>You can drop Josh Jacobs.</b> He's out "
+        assertThat(about("Josh Jacobs")).isEqualTo("<b>You can drop Josh Jacobs.</b>\n\nHe's out "
                 + "with a toe injury, and this is the last week of your season.");
     }
 
@@ -153,7 +157,7 @@ class InjuryOutlookScenarioTest extends WireSeamTest {
         SleeperStubs.stubStory(sleeper, JACOBS, "Josh Jacobs out for the season",
                 Instant.parse("2026-12-15T18:00:00Z"));
 
-        assertThat(about("Josh Jacobs")).isEqualTo("<b>You can drop Josh Jacobs.</b> He's out "
+        assertThat(about("Josh Jacobs")).isEqualTo("<b>You can drop Josh Jacobs.</b>\n\nHe's out "
                 + "for the season with a knee injury.");
         assertThat(whyAbout("Josh Jacobs")).isEqualTo("The report from December 15 says: "
                 + "\"Josh Jacobs out for the season\"");
@@ -167,7 +171,7 @@ class InjuryOutlookScenarioTest extends WireSeamTest {
                 Instant.parse("2026-11-10T18:00:00Z"));
 
         assertThat(about("Dallas Goedert")).startsWith("<b>Hold on to Dallas Goedert if you have "
-                + "the room.</b> He's out with a knee injury. The date the news gave for "
+                + "the room.</b>\n\nHe's out with a knee injury. The date the news gave for "
                 + "his return has passed, so I can't "
                 + "say when he'll be back.");
     }
@@ -178,7 +182,7 @@ class InjuryOutlookScenarioTest extends WireSeamTest {
         open();
 
         assertThat(about("Saquon Barkley")).startsWith("<b>Hold on to Saquon Barkley for next "
-                + "year.</b> He's on injured reserve and can't play again this regular season.");
+                + "year.</b>\n\nHe's on injured reserve and can't play again this regular season.");
         assertThat(whyAbout("Saquon Barkley")).startsWith("He went on injured reserve on "
                 + "December 23, and players on it have to miss at least four games.");
     }
@@ -206,7 +210,7 @@ class InjuryOutlookScenarioTest extends WireSeamTest {
         week17().injured(JACOBS, "Doubtful", "Toe");
         open();
 
-        assertThat(about("Josh Jacobs")).isEqualTo("<b>Don't count on Josh Jacobs this week.</b> "
+        assertThat(about("Josh Jacobs")).isEqualTo("<b>Don't count on Josh Jacobs this week.</b>\n\n"
                 + "He's Doubtful with a toe injury, and players listed that way almost never "
                 + "play.");
     }
@@ -218,7 +222,7 @@ class InjuryOutlookScenarioTest extends WireSeamTest {
                 "Limited Participation in Practice");
         open();
 
-        assertThat(about("Josh Jacobs")).isEqualTo("<b>Josh Jacobs will probably play.</b> He's "
+        assertThat(about("Josh Jacobs")).isEqualTo("<b>Josh Jacobs will probably play.</b>\n\nHe's "
                 + "Questionable with a heel injury, but players like him usually do.");
         assertThat(whyAbout("Josh Jacobs")).isEqualTo("He got in a limited practice. Since 2023, "
                 + "good fantasy players in that spot have played about 7 times out of 10.");
@@ -250,7 +254,7 @@ class InjuryOutlookScenarioTest extends WireSeamTest {
                 "Saquon Barkley expected to miss 2-3 weeks",
                 Instant.parse("2026-12-21T18:00:00Z"));
 
-        assertThat(about("Saquon Barkley")).startsWith("<b>You can drop Saquon Barkley.</b> He's "
+        assertThat(about("Saquon Barkley")).startsWith("<b>You can drop Saquon Barkley.</b>\n\nHe's "
                 + "on injured reserve and can't play again this regular season.");
     }
 
@@ -272,7 +276,7 @@ class InjuryOutlookScenarioTest extends WireSeamTest {
         open();
 
         assertThat(about("Josh Jacobs")).isEqualTo("<b>It's too late to change Josh Jacobs this "
-                + "week.</b> His game has already started.");
+                + "week.</b>\n\nHis game has already started.");
     }
 
     @Test
@@ -308,7 +312,7 @@ class InjuryOutlookScenarioTest extends WireSeamTest {
         week15().injured(JACOBS, "Out", "Personal");
         open();
 
-        assertThat(about("Josh Jacobs")).contains("</b> He's out. I don't have enough");
+        assertThat(about("Josh Jacobs")).contains("</b>\n\nHe's out. I don't have enough");
     }
 
     @Test

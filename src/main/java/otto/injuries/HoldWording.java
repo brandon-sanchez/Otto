@@ -14,7 +14,7 @@ import otto.research.ReturnTimeline.Cited;
 
 /**
  * Writes whether a player who is out is worth his roster spot: the answer in
- * bold, when he may be back, a blank line and what to do with him.
+ * bold, when he may be back and what to do with him, each in its own paragraph.
  */
 final class HoldWording {
 
@@ -84,7 +84,7 @@ final class HoldWording {
         String next = next(out, user, call);
         return new InjuryNote(out.playerId(), out.player(),
                 TelegramHtml.bold(call.headline.formatted(TelegramHtml.escape(out.player())))
-                        + " " + status(out, user.seasonLeft()) + tooLate(out, user.carryover())
+                        + PARAGRAPH + status(out, user.seasonLeft()) + tooLate(out, user.carryover())
                         + dropReason(out, user) + (next.isEmpty() ? "" : PARAGRAPH + next),
                 why(out));
     }
