@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 import otto.directory.PlayerHealth;
+import otto.injuries.PlayRates;
 import otto.sleeper.SleeperAdapter.StarterLine;
 
 /**
@@ -35,14 +36,6 @@ final class LineupHabits {
 
     /** Weeks of scoring before the big game, to know what his average is. */
     static final int WEEKS_BEFORE_BIG_GAME = 2;
-
-    /**
-     * Share of Questionable players on the final injury report who played
-     * in 2025, from Footballguys' count:
-     * https://www.footballguys.com/article/2025-chance-to-play-questionable-vs-doubtful
-     */
-    static final String QUESTIONABLE_BASE_RATE = "70.7%";
-    static final String QUESTIONABLE_BASE_SEASON = "2025";
 
     /** A team supplies at least this share of the user's starts to count as favoured. */
     static final double FAVOURED_SHARE = 0.20;
@@ -192,8 +185,9 @@ final class LineupHabits {
         facts.put("played", String.valueOf(starts - satOut));
         facts.put("satOut", String.valueOf(satOut));
         facts.put("playedShare", Math.round(100.0 * (starts - satOut) / starts) + "%");
-        facts.put("baseRate", QUESTIONABLE_BASE_RATE);
-        facts.put("baseRateSeason", QUESTIONABLE_BASE_SEASON);
+        facts.put("baseRate", PlayRates.overall());
+        facts.put("baseRateAmong", PlayRates.AMONG);
+        facts.put("baseRateByPractice", PlayRates.byPractice());
         facts.put("pointsLost", HabitReport.points(lost));
         facts.put("players", String.join(", ", players.stream().map(names).sorted().toList()));
         if (unsettled > 0) {
