@@ -90,15 +90,13 @@ public class LineupAnswers {
     }
 
     /** Returns nothing for a later week, because an injury report covers only the week in hand. */
-    private List<String> injuryNotes(UserWeek team, Instant now) {
+    private List<InjuryNote> injuryNotes(UserWeek team, Instant now) {
         if (!(loader.leagueWeek() instanceof SourceResult.Ok<LeagueWeek> league)
                 || !league.value().week().weekKey().equals(team.weekKey())) {
             return List.of();
         }
         return questionable.notes(league.value(), team.roster(), planner.bestLineup(team, now),
-                        now).stream()
-                .map(InjuryNote::message)
-                .toList();
+                now);
     }
 
     private LineupPlanner.LineupPlan explained(Target.Week target, LineupPlanner.LineupPlan plan,
