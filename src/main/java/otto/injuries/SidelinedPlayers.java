@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
+import java.util.function.Predicate;
 
 import org.springframework.stereotype.Component;
 
@@ -24,6 +25,7 @@ import otto.nflverse.NflverseStore;
 import otto.nflverse.Schedule;
 import otto.nflverse.Transactions;
 import otto.nflverse.Transactions.Kind;
+import otto.nflverse.WeeklyStats;
 import otto.lineup.GameWeek;
 import otto.research.ResearchCache;
 import otto.research.ReturnTimeline;
@@ -73,7 +75,8 @@ class SidelinedPlayers {
         if (player.health() == PlayerHealth.IR) {
             Return rule = gsisId.flatMap(id -> onReserve(id, player.team(), week))
                     .orElseGet(Return.Reserved::new);
-            return news.filter(story -> !overrules(rule, story, week)).orElse(rule);
+            return news.filter(story -> !overrules(rule, story, week))
+                    .map(story -> noSoonerThan(rule, story, week)).orElse(rule);
         }
         return news.or(() -> player.health() == PlayerHealth.OUT
                         ? usual(gsisId, bodyPart, week) : Optional.empty())
@@ -96,37 +99,65 @@ class SidelinedPlayers {
         };
     }
 
+    /** Moves the short end of a story's range up to the first week the reserve rule allows. */
+    private static Return noSoonerThan(Return rule, Return story, int week) {
+        return rule instanceof Return.ReservedUntil until
+                && story instanceof Return.WeeksOut(int fewest, int most, Cited source)
+                ? new Return.WeeksOut(Math.max(fewest, until.week() - week), most, source)
+                : story;
+    }
+
     private Optional<Return> reported(DirectoryPlayer player, Optional<String> gsisId,
             int week) {
         Instant now = clock.instant();
-        int lastPlayed = gsisId.map(id -> SeasonForm.lastPlayed(nflverse, id, week))
-                .orElse(OptionalInt.empty()).orElse(0);
-        return switch (ReturnTimeline.from(
-                research.refresh(player.playerId()).research(), now)) {
-            case ReturnTimeline.SeasonEnding(Cited source)
-                    when weekOf(source, now, week) >= lastPlayed ->
+        ReturnTimeline timeline = ReturnTimeline.from(
+                research.refresh(player.playerId()).research(), now);
+        Predicate<Cited> isNews = story -> gsisId
+                .flatMap(id -> SeasonForm.lastGame(nflverse, id, week))
+                .map(game -> cameAfter(story, game, now, week))
+                .orElse(true);
+        return switch (timeline) {
+            case ReturnTimeline.SeasonEnding(Cited source) when isNews.test(source) ->
                     Optional.<Return>of(new Return.SeasonOver(source));
             case ReturnTimeline.WeeksOut(int fewest, int most, Cited source)
-                    when weekOf(source, now, week) >= lastPlayed -> {
-                int weeksAgo = week - weekOf(source, now, week);
+                    when isNews.test(source) -> {
+                int weeksAgo = weeksSince(source, now);
                 yield Optional.of(most <= weeksAgo ? new Return.Overdue(source)
                                 : new Return.WeeksOut(Math.max(1, fewest - weeksAgo),
                                         most - weeksAgo, source));
             }
-            case ReturnTimeline.ByWeek(int back, Cited source)
-                    when weekOf(source, now, week) >= lastPlayed ->
+            case ReturnTimeline.ByWeek(int back, Cited source) when isNews.test(source) ->
                     Optional.of(back <= week ? new Return.Overdue(source)
                                     : new Return.DueBack(back, source));
-            case ReturnTimeline.NoTimetable(Cited source)
-                    when weekOf(source, now, week) >= lastPlayed ->
+            case ReturnTimeline.NoTimetable(Cited source) when isNews.test(source) ->
                     Optional.<Return>of(new Return.NoTimetable(source));
             default -> Optional.empty();
         };
     }
 
-    /** Returns the NFL week a story came out in; one from before he last played is old news. */
-    private static int weekOf(Cited story, Instant now, int week) {
-        return week - (int) (Duration.between(story.published(), now).toDays() / DAYS_PER_WEEK);
+    /**
+     * Whether a story came out after a game kicked off; one from before it is
+     * about an injury he came back from. Counts in weeks when the schedule
+     * doesn't have the game.
+     */
+    private boolean cameAfter(Cited story, WeeklyStats.StatLine game, Instant now, int week) {
+        return kickoff(game).map(story.published()::isAfter)
+                .orElseGet(() -> week - weeksSince(story, now) >= game.week());
+    }
+
+    private static int weeksSince(Cited story, Instant now) {
+        return (int) (Duration.between(story.published(), now).toDays() / DAYS_PER_WEEK);
+    }
+
+    private Optional<Instant> kickoff(WeeklyStats.StatLine played) {
+        String season = nflverse.weeklyStats().map(WeeklyStats::season).orElse("");
+        return nflverse.schedule().map(Schedule::rows).stream()
+                .flatMap(List::stream)
+                .filter(game -> game.season().equals(season) && game.week() == played.week()
+                        && (game.home().equals(played.team())
+                                || game.away().equals(played.team())))
+                .map(Schedule.Game::kickoff)
+                .findFirst();
     }
 
     private Optional<Return> usual(Optional<String> gsisId, Optional<String> bodyPart,
