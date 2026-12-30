@@ -151,7 +151,7 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
                 .containsSubsequence(
                         "🟡 <b>Start Josh Jacobs, but have a backup ready.</b>\n\n",
                         "Here's your current week 17 lineup:\n\n----- STARTERS -----",
-                        "----- BENCH -----", "\n\nI'd keep your lineup as it is",
+                        "----- BENCH -----", "\n\nI'd keep the same starters",
                         "\n\nJacobs is Questionable")
                 .containsOnlyOnce("have a backup ready").containsOnlyOnce("<b>")
                 .doesNotContain("\n\n\n");
