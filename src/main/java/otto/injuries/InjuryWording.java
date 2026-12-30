@@ -15,7 +15,8 @@ import otto.nflverse.InjuryReports.Practice;
 
 /**
  * Writes what to do about a hurt player: the action in bold, one plain
- * reason, a blank line and the next step. Numbers stay in the "why?".
+ * reason and the next step, each a paragraph of its own so a user in a hurry can
+ * read only the first. Numbers stay in the "why?".
  */
 final class InjuryWording {
 
@@ -46,7 +47,7 @@ final class InjuryWording {
         String next = doubt.almostCertain() ? ""
                 : cover.map(known -> PARAGRAPH + plan(doubt, known)).orElse("");
         return new InjuryNote(doubt.playerId(), doubt.player(),
-                TelegramHtml.bold(action.formatted(player)) + " He's Questionable"
+                TelegramHtml.bold(action.formatted(player)) + PARAGRAPH + "He's Questionable"
                         + doubt.injury().map(injury -> " with " + injury).orElse("") + when
                         + likelihood(doubt.chance(), !when.isEmpty()) + next,
                 why(doubt));
@@ -140,7 +141,7 @@ final class InjuryWording {
         };
         return new InjuryNote(doubt.playerId(), doubt.player(),
                 TelegramHtml.bold(headline.formatted(TelegramHtml.escape(doubt.player())))
-                        + " He's Questionable"
+                        + PARAGRAPH + "He's Questionable"
                         + doubt.injury().map(injury -> " with " + injury).orElse("") + likelihood,
                 why(doubt));
     }
@@ -148,13 +149,13 @@ final class InjuryWording {
     static InjuryNote alreadyKickedOff(String playerId, String player) {
         return new InjuryNote(playerId, player, TelegramHtml.bold(
                 "It's too late to change %s this week.".formatted(TelegramHtml.escape(player)))
-                + " His game has already started.",
+                + PARAGRAPH + "His game has already started.",
                 "Sleeper locks a player when his game kicks off.");
     }
 
     static InjuryNote doubtful(String playerId, String player, Optional<String> injury) {
         return new InjuryNote(playerId, player, TelegramHtml.bold("Don't count on %s this week."
-                .formatted(TelegramHtml.escape(player))) + " He's Doubtful"
+                .formatted(TelegramHtml.escape(player))) + PARAGRAPH + "He's Doubtful"
                 + injury.map(each -> " with " + each).orElse("")
                 + ", and players listed that way almost never play.",
                 "Since 2023, only 1 of 179 fantasy players listed as Doubtful has played.");
