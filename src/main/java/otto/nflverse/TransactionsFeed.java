@@ -89,6 +89,11 @@ final class TransactionsFeed implements FeedSpec<Transactions.Move, Transactions
     }
 
     @Override
+    public int contentVersion() {
+        return 2;
+    }
+
+    @Override
     public Transactions document(Basis basis, Instant assetUpdatedAt, Instant checkedAt,
             List<Transactions.Move> rows, Coverage coverage) {
         return new Transactions(basis.season(), assetUpdatedAt, checkedAt, coverage, rows);

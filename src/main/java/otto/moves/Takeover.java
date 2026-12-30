@@ -1,23 +1,24 @@
 package otto.moves;
 
-import java.time.LocalDate;
-
 import otto.directory.DirectoryPlayer;
 
 /**
  * A player on the user's roster whose work went to someone his NFL team
  * signed.
  *
- * @param signed the day the team signed the new player
+ * @param season the season the team signed the new player in
  * @param before the user's player's games before the new one's first
  * @param since his games from then on
  * @param newcomers the new player's games for the team
  */
-record Takeover(String playerId, String name, String team, LocalDate signed,
+record Takeover(String playerId, String name, String team, String season,
         DirectoryPlayer newcomer, Workload before, Workload since, Workload newcomers) {
 
     private static final int FEWEST_GAMES_BEFORE = 3;
     private static final int FEWEST_NEWCOMER_GAMES = 2;
+
+    /** With fewer, he may only have been hurt. */
+    private static final int FEWEST_GAMES_SINCE = 2;
 
     /** He keeps no more than this share of his old work. */
     private static final double WORK_KEPT = 0.6;
@@ -34,6 +35,7 @@ record Takeover(String playerId, String name, String team, LocalDate signed,
         double newcomerHas = newcomers.perGame().work();
         return before.count() >= FEWEST_GAMES_BEFORE
                 && newcomers.count() >= FEWEST_NEWCOMER_GAMES
+                && since.count() >= FEWEST_GAMES_SINCE
                 && had >= (runningBack() ? ROLE_BACK : ROLE_RECEIVER)
                 && has <= had * WORK_KEPT
                 && newcomerHas > has

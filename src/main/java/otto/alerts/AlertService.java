@@ -280,10 +280,13 @@ public class AlertService {
             Optional<RosterSnapshot> userRoster, Instant now) {
         Map<String, List<AlertCandidate>> groups = new LinkedHashMap<>();
         Set<String> swapsSent = sentWithRosterMoves(RosterMoveDetector.SWAP_KEY);
+        Optional<String> week = leagueWeek.week().weekKey();
+        Set<String> replacesSent = sentWithRosterMoves(RosterMoveDetector.REPLACES_KEY);
         Set<String> startsSent = sentWithRosterMoves(RosterMoveDetector.STARTS_KEY);
         for (AlertCandidate candidate : sendable) {
             if (swapAlreadySent(candidate, swapsSent)
-                    || startedElsewhere(candidate, sendable, startsSent)) {
+                    || startedElsewhere(candidate, sendable, startsSent)
+                    || replaced(candidate, week, sendable, replacesSent)) {
                 continue;
             }
             groups.computeIfAbsent(groupKey(candidate, sendable), key -> new ArrayList<>())
@@ -368,6 +371,21 @@ public class AlertService {
                                         move.get(RosterMoveDetector.STARTS_KEY))
                                         && !candidate.key().equals(
                                                 move.get(RosterMoveDetector.SWAP_KEY))));
+    }
+
+    /** Returns whether a roster move already replaces a player this edge or role slip is about. */
+    private static boolean replaced(AlertCandidate candidate, Optional<String> week,
+            List<AlertCandidate> sendable, Set<String> replacesSent) {
+        Stream<String> players = switch (candidate.source()) {
+            case EDGE -> Stream.of(candidate.facts().get(BenchEdgeDetector.BENCH_ID),
+                    candidate.facts().get(BenchEdgeDetector.STARTER_ID));
+            case ROLE_SLIP -> Stream.ofNullable(candidate.playerId());
+            default -> Stream.empty();
+        };
+        return week.isPresent() && players
+                .map(playerId -> RosterMoveDetector.replacesKey(week.get(), playerId))
+                .anyMatch(key -> replacesSent.contains(key) || sendable.stream().anyMatch(
+                        move -> key.equals(move.facts().get(RosterMoveDetector.REPLACES_KEY))));
     }
 
     private Set<String> sentWithRosterMoves(String fact) {

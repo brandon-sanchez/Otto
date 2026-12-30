@@ -72,8 +72,8 @@ class RosterMoveSigningScenarioTest extends WireSeamTest {
                 Dobbins could turn into a starter or flex option later, but I'd keep him on your \
                 bench this week.""");
         assertThat(why).isEqualTo("""
-                Dobbins has had 12 carries and 1 target a game since he signed. Rodriguez went \
-                from 7 carries and 1 target a game to 3 carries and 1 target.
+                Dobbins has had 12 carries and 1 target a game with the Jaguars. Rodriguez \
+                went from 7 carries and 1 target a game to 3 carries and 1 target.
 
                 This week, Dobbins is projected for 9.4 points and Rodriguez for 1.5.""");
         assertThat(Spacing.breathe(onlyMessage())).isEqualTo(onlyMessage());
@@ -118,5 +118,34 @@ class RosterMoveSigningScenarioTest extends WireSeamTest {
         check(rosteringRodriguez().endingInWeek17());
 
         assertThat(moves()).isEmpty();
+    }
+
+    @Test
+    void aPlayerWhoIsOnlyHurtIsNotDropped() {
+        check(rosteringRodriguez().injured(RosterMoveLeague.RODRIGUEZ, "Out"));
+
+        assertThat(moves()).isEmpty();
+    }
+
+    @Test
+    void theDroppedPlayerIsNotStartedInTheSameMessage() {
+        check(rosteringRodriguez().lineup(RUNNING_BACK_SLOT, "0")
+                .projecting(RosterMoveLeague.RODRIGUEZ, 80)
+                .projecting(RosterMoveLeague.DOBBINS, 100)
+                .projecting("9509", 10).projecting("5850", 20).projecting("6813", 20));
+
+        assertThat(onlyMessage()).contains("I'd start Dobbins in your empty RB spot this week too");
+    }
+
+    @Test
+    void noOtherAlertStartsOrSitsTheDroppedPlayer() {
+        check(rosteringRodriguez().lineup(RUNNING_BACK_SLOT, RosterMoveLeague.RODRIGUEZ)
+                .projecting(RosterMoveLeague.RODRIGUEZ, 60)
+                .projecting(RosterMoveLeague.DOBBINS, 160).projecting("9509", 50));
+
+        assertThat(onlyMessage()).contains("I'd start Dobbins in Rodriguez's spot this week too");
+        assertThat(eventLog.all()).filteredOn(event -> event.type() == EventType.ALERT_SENT)
+                .noneMatch(event -> event.key().contains(":edge:")
+                        && event.key().contains(RosterMoveLeague.RODRIGUEZ));
     }
 }

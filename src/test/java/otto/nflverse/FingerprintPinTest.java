@@ -115,7 +115,7 @@ class FingerprintPinTest {
 
     @Test
     void transactionsContent() {
-        pin(Feeds.TRANSACTIONS, 1, 2942952609708669839L,
+        pin(Feeds.TRANSACTIONS, 2, 2942952609708669839L,
                 new Transactions.Move("00-0039849", LocalDate.parse("2026-10-12"),
                         Transactions.Kind.TRADED, "ARI", "HOU"));
     }
