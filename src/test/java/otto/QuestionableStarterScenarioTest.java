@@ -286,23 +286,85 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
                 .doesNotContain("move Josh Jacobs", "move Christian McCaffrey");
     }
 
-    @Test
-    void aStarterMovedByOnePlanIsNotMovedAgainByHisOwn() throws Exception {
-        NflverseStubs.injuryReport(nflverse,
-                NflverseStubs.listed(17, "SF", "00-0033280", "RB", "Calf", "Questionable",
-                        LIMITED),
-                NflverseStubs.listed(17, "BUF", COOK_GSIS, "RB", "Toe", "Questionable", LIMITED));
+    private void questionableAtRbAndFlexWithTwoReceiversOnTheBench() {
+        questionableTonight("SF", "00-0033280", "BUF", COOK_GSIS);
         league.injured(JACOBS, null).injured("4034", "Questionable").injured(COOK, "Questionable")
                 .starting(BIJAN, RB_SLOT).lineup(6, COOK).lineup(7, JACOBS).userRosters(JACOBS)
                 .nobodyRosters("8112")
                 .kickingOff("SF", MONDAY_NIGHT).kickingOff("BUF", MONDAY_NIGHT)
                 .kickingOff("ARI", MONDAY_NIGHT).kickingOff("HOU", MONDAY_NIGHT)
+                .kickingOff("PHI", MONDAY_NIGHT)
                 .userRosters(RosterMoveLeague.WALLACE).userRosters(RosterMoveLeague.HARRISON)
                 .projecting(RosterMoveLeague.WALLACE, 70)
                 .projecting(RosterMoveLeague.HARRISON, 60);
+    }
 
-        assertThat(lineup()).contains("move James Cook to RB")
-                .doesNotContain("move Josh Jacobs", "move Christian McCaffrey");
+    private void questionableTonight(String team, String gsisId, String otherTeam,
+            String otherGsisId) {
+        NflverseStubs.injuryReport(nflverse,
+                NflverseStubs.listed(17, team, gsisId, "RB", "Calf", "Questionable", LIMITED),
+                NflverseStubs.listed(17, otherTeam, otherGsisId, "RB", "Toe", "Questionable",
+                        LIMITED));
+    }
+
+    private List<String> texts() {
+        return telegram.findAll(postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH)))
+                .stream().map(QuestionableStarterScenarioTest::text).toList();
+    }
+
+    @Test
+    void eachQuestionableStarterGetsHisOwnBackupFromTheBench() throws Exception {
+        questionableAtRbAndFlexWithTwoReceiversOnTheBench();
+
+        assertThat(lineup()).contains("move Josh Jacobs to RB", "Harrison Wallace III",
+                "Marvin Harrison Jr.")
+                .doesNotContain("move James Cook", "move Christian McCaffrey", "pick up");
+    }
+
+    @Test
+    void noPickupIsTextedWhenTheBenchCoversEveryone() {
+        questionableAtRbAndFlexWithTwoReceiversOnTheBench();
+        check();
+
+        assertThat(texts()).noneMatch(text -> text.contains("pick up"));
+    }
+
+    @Test
+    void aStarterAlreadyTextedAboutDoesNotTakeAnotherOnesBackup() {
+        questionableTonight("SF", "00-0033280", "BUF", COOK_GSIS);
+        league.injured(JACOBS, null).injured(COOK, "Questionable")
+                .kickingOff("SF", MONDAY_NIGHT).kickingOff("BUF", MONDAY_NIGHT)
+                .kickingOff("ARI", MONDAY_NIGHT).kickingOff("PHI", MONDAY_NIGHT)
+                .nobodyRosters("6813");
+        check();
+        assertThat(texts()).anyMatch(text -> text.contains("pick up"));
+        telegram.resetRequests();
+        league.userRosters(RosterMoveLeague.BIGSBY).userRosters(RosterMoveLeague.WALLACE)
+                .projecting(RosterMoveLeague.WALLACE, 70).injured("4034", "Questionable");
+        clock.advance(Duration.ofHours(1));
+        check();
+
+        assertThat(texts()).noneMatch(text -> text.contains("pick up"));
+    }
+
+    @Test
+    void theBenchIsSharedOutSoNobodyIsLeftWithoutABackup() throws Exception {
+        NflverseStubs.injuryReport(nflverse,
+                NflverseStubs.listed(17, "SF", "00-0033280", "RB", "Calf", "Questionable",
+                        LIMITED),
+                NflverseStubs.listed(17, "MIN", "00-0036322", "WR", "Toe", "Questionable",
+                        LIMITED));
+        league.injured(JACOBS, null).injured("4034", "Questionable").injured("6794", "Questionable")
+                .starting(BIJAN, RB_SLOT).lineup(6, COOK).lineup(7, JACOBS).userRosters(JACOBS)
+                .nobodyRosters("8112").nobodyRosters("6813")
+                .kickingOff("SF", MONDAY_NIGHT).kickingOff("MIN", MONDAY_NIGHT)
+                .kickingOff("ARI", MONDAY_NIGHT).kickingOff("PHI", MONDAY_NIGHT)
+                .userRosters(RosterMoveLeague.WALLACE).userRosters(RosterMoveLeague.DILLON)
+                .projecting(RosterMoveLeague.WALLACE, 115)
+                .projecting(RosterMoveLeague.DILLON, 100);
+
+        assertThat(lineup()).contains("swap in Harrison Wallace III", "swap in AJ Dillon")
+                .doesNotContain("pick up", "I'd put him");
     }
 
     @Test
