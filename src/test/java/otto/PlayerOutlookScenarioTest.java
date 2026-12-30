@@ -96,7 +96,9 @@ class PlayerOutlookScenarioTest extends WireSeamTest {
         check(dynastyInMarch());
 
         onlyOutlookReads("""
-                🔁 <b>See what you can get for Alvin Kamara.</b> The Saints signed Travis \
+                🔁 <b>See what you can get for Alvin Kamara.</b>
+
+                The Saints signed Travis \
                 Etienne, who will probably take a lot of his work. Kamara is 30, so I'd trade \
                 him before his value drops.""", """
                 Etienne averaged 18 carries and targets a game last season, and Kamara averaged \
@@ -140,7 +142,9 @@ class PlayerOutlookScenarioTest extends WireSeamTest {
         check(keeperInTheFinal());
 
         onlyOutlookReads("""
-                🔁 <b>Plan to keep Kenneth Walker III.</b> He's been scoring about twice as much \
+                🔁 <b>Plan to keep Kenneth Walker III.</b>
+
+                He's been scoring about twice as much \
                 since he signed with Kansas City, so I'd hold on to him for next year.""", """
                 He went from 11.3 points a game in Seattle last season to 22.3, and from 15 \
                 carries and targets a game to 24.
