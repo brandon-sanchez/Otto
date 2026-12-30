@@ -34,6 +34,7 @@ final class Backups {
     private final List<String> lineup;
     private final Instant now;
     private final Set<String> used = new HashSet<>();
+    private final Set<String> covered = new HashSet<>();
 
     Backups(RosterSnapshot roster, WeekFacts week, List<String> lineup, Instant now) {
         this.roster = roster;
@@ -85,6 +86,7 @@ final class Backups {
                         .thenComparing(Backup::playerId, Comparator.reverseOrder()));
         best.ifPresent(backup -> {
             used.add(backup.playerId());
+            covered.add(starter);
             backup.shift().ifPresent(shift -> Collections.swap(lineup, slot, shift.index()));
         });
         return best;
@@ -125,6 +127,7 @@ final class Backups {
         return IntStream.range(0, lineup.size())
                 .filter(other -> other != slot && lineup.get(other) != null)
                 .filter(other -> !locked(lineup.get(other)))
+                .filter(other -> !covered.contains(lineup.get(other)))
                 .filter(other -> slot(other).modelledExactly() && slot(slot).modelledExactly())
                 .filter(other -> slot(other).accepts(candidate.position())
                         && slot(other).accepts(position)
