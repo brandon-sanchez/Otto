@@ -15,9 +15,6 @@ import otto.snapshot.RosterSnapshot;
 @Component
 class RosterMoveDetector {
 
-    /** The fact an Alert records its numbers under, for a user who asks why. */
-    static final String WHY = "why";
-
     /** The fact holding the key of the bench edge that asks for the same swap. */
     static final String SWAP_KEY = "swapKey";
 
@@ -51,7 +48,7 @@ class RosterMoveDetector {
     }
 
     private static Map<String, String> facts(RosterMove move, LeagueWeek league) {
-        Map<String, String> facts = new HashMap<>(Map.of(WHY, move.why()));
+        Map<String, String> facts = new HashMap<>(Map.of(RosterMove.WHY_FACT, move.why()));
         league.week().weekKey().ifPresent(week -> {
             if (move.settled() != null) {
                 facts.put(SWAP_KEY, BenchEdgeDetector.key(week, move.settled().starting(),

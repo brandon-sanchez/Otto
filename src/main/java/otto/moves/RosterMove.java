@@ -20,4 +20,7 @@ import otto.lineup.LineupSwap;
 public record RosterMove(String key, String playerId, String player, String team,
         String pickupId, LineupSwap settled, String starts, Integer fillsSlot,
         String message, String why) {
+
+    /** The fact an Alert's Event records {@link #why} under. */
+    public static final String WHY_FACT = "why";
 }

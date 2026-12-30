@@ -1,9 +1,12 @@
 package otto;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -12,14 +15,23 @@ import otto.events.Event;
 import otto.events.EventLog;
 import otto.events.EventType;
 import otto.format.Spacing;
+import otto.harness.Fixtures;
 import otto.harness.NflverseStubs;
 import otto.harness.OutboundStubs;
 import otto.harness.RosterMoveLeague;
 import otto.harness.WireSeamTest;
 import otto.nflverse.NflverseFeedService;
+import otto.storage.OttoJson;
+import otto.webhook.TelegramWebhook;
+import otto.webhook.WebhookResult;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class RosterMoveScenarioTest extends WireSeamTest {
@@ -36,6 +48,9 @@ class RosterMoveScenarioTest extends WireSeamTest {
 
     @Autowired
     private EventLog eventLog;
+
+    @Autowired
+    private TelegramWebhook webhook;
 
     private RosterMoveLeague week(int week, Instant now) {
         clock.set(now);
@@ -313,5 +328,108 @@ class RosterMoveScenarioTest extends WireSeamTest {
         checkRunner.runCheck();
 
         assertThat(moves()).hasSize(1);
+    }
+
+    private String ask(String question, String arguments) {
+        OutboundStubs.llmCallsToolThenPhrases(llm, "get_roster_move", arguments,
+                "Never sent, because the tool's message goes out as it is.");
+        telegram.resetRequests();
+        assertThat(webhook.handle(WEBHOOK_SECRET, OutboundStubs.textMessage(question)))
+                .isEqualTo(WebhookResult.OK);
+        List<LoggedRequest> sent = telegram.findAll(
+                postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH)));
+        assertThat(sent).hasSize(1);
+        try {
+            return OttoJson.MAPPER.readTree(sent.getFirst().getBodyAsString()).get("text").asText();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Test
+    void whyRightAfterTheMessageGivesTheNumbersBehindIt() {
+        check(week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster());
+        clock.advance(Duration.ofMinutes(5));
+        llm.resetAll();
+
+        String answer = ask("why?", """
+                {"player": "Saquon Barkley", "why": true}""");
+
+        assertThat(answer).isEqualTo("""
+                Last week AJ Dillon had 14 carries and 4 targets for 7.8 points. Bigsby had 12 \
+                carries and 2 targets for 13.7.
+
+                That's only one game, so the split could change.
+
+                This week, Bigsby is projected for 11.6 points and Jacobs for 12.5. Jacobs has \
+                averaged 13.7 points over his last three games.""");
+        llm.verify(postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                .withRequestBody(matchingJsonPath("$.messages[?(@.role == 'assistant')].content",
+                        containing("Pick up Tank Bigsby."))));
+    }
+
+    @Test
+    void whyStillMeansTheMessageAfterAnotherChatTurn() {
+        check(week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster());
+        clock.advance(Duration.ofMinutes(5));
+        llm.resetAll();
+        OutboundStubs.llmPhrases(llm, "You're welcome.");
+        webhook.handle(WEBHOOK_SECRET, OutboundStubs.textMessage("thanks"));
+        clock.advance(Duration.ofMinutes(5));
+        llm.resetAll();
+
+        ask("why?", """
+                {"player": "Saquon Barkley", "why": true}""");
+
+        llm.verify(postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                .withRequestBody(matchingJsonPath("$.messages[1].content",
+                        containing("Pick up Tank Bigsby.")))
+                .withRequestBody(matchingJsonPath("$.messages[2].content", containing("thanks"))));
+    }
+
+    @Test
+    void aPlayerTradedBackIsNotJudgedByHisOldGamesThere() {
+        RosterMoveLeague league = week(17, AFTER_WEEK_16);
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.TRANSACTIONS_2026_PATH))
+                .willReturn(aResponse().withBody(Fixtures.read("nflverse/transactions-2026.csv")
+                        .stripTrailing() + "\n2026,2026-12-22,trades,TR01,Traded,00-0039849,HAR,"
+                        + "Marvin Harrison Jr.,Marvin,Harrison,HOU,ARI\n")));
+        check(league);
+        llm.resetAll();
+
+        String answer = ask("how has Harrison done since the trade?", """
+                {"player": "Marvin Harrison Jr."}""");
+
+        assertThat(answer).startsWith("<b>Marvin Harrison Jr. hasn't played for Arizona yet.</b>");
+    }
+
+    @Test
+    void theChatSaysWhatATradeDidToAPlayerNobodyHadToRoster() {
+        check(week(17, AFTER_WEEK_16));
+        llm.resetAll();
+
+        String answer = ask("how has Harrison done since the trade?", """
+                {"player": "Marvin Harrison Jr."}""");
+
+        assertThat(answer).isEqualTo("""
+                <b>The trade to Houston has helped Marvin Harrison Jr.</b>
+
+                He went from 3 targets a game in Arizona to 5 in Houston, and from 4.9 points a \
+                game to 10.8.
+
+                He's had 15.8 and 18.6 in his last two.""");
+        assertThat(Spacing.breathe(answer)).isEqualTo(answer);
+    }
+
+    @Test
+    void theChatSaysSoWhenAPlayerWasNeverTraded() {
+        check(week(17, AFTER_WEEK_16));
+        llm.resetAll();
+
+        ask("what did the trade do for Bigsby?", """
+                {"player": "Tank Bigsby"}""");
+
+        llm.verify(postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                .withRequestBody(containing("no NFL trade on record for Tank Bigsby")));
     }
 }

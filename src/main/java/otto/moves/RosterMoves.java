@@ -69,7 +69,6 @@ public class RosterMoves {
 
     private static final String DOCUMENT = "roster-moves";
     private static final ZoneId EASTERN = ZoneId.of("America/New_York");
-    private static final Set<String> POSITIONS = Set.of("RB", "WR", "TE");
     private static final String RUNNING_BACK = "RB";
 
     private static final int TRADE_NEWS_DAYS = 14;
@@ -141,6 +140,21 @@ public class RosterMoves {
         }
     }
 
+    /**
+     * Describes what the latest NFL trade of a player this season did to
+     * his work and points, as Telegram HTML. Reads the stored nflverse files.
+     *
+     * @param week says how the user's league scores his games
+     * @return empty when he hasn't been traded this season, or the stored
+     *         files are missing
+     */
+    public Optional<String> tradeEffect(DirectoryPlayer player, WeekFacts week) {
+        return sources().flatMap(sources -> sources.ids().gsisFor(player.playerId())
+                .flatMap(gsisId -> latest(sources, gsisId, Kind.TRADED))
+                .map(move -> MoveWording.tradeEffect(effect(player.fullName(),
+                        player.position(), move, sources, week))));
+    }
+
     private List<RosterMove> weighed(Findings findings, LeagueWeek league, RosterSnapshot roster,
             Instant now) {
         LineupImpact impact = new LineupImpact(optimizer, roster, league.week(), now);
@@ -199,7 +213,7 @@ public class RosterMoves {
             Optional<String> gsisId = sources.ids().gsisFor(playerId);
             gsisId.map(id -> recentPoints(sources, id, league.week()))
                     .ifPresent(points -> recentPoints.put(playerId, points));
-            if (gsisId.isEmpty() || !POSITIONS.contains(position)) {
+            if (gsisId.isEmpty() || !Workload.COUNTED.contains(position)) {
                 continue;
             }
             latest(sources, gsisId.get(), Kind.TRADED)
@@ -266,8 +280,7 @@ public class RosterMoves {
                             verdict, wording(swap, roster, impact))));
         }
         return trade.newsworthyChange()
-                ? swapMatchingForm(playerId, trade.pointsAfterOverBefore() > 1, roster, impact,
-                        margin)
+                ? swapMatchingForm(playerId, trade.helped(), roster, impact, margin)
                         .map(swap -> message(news, "settled", swap,
                                 MoveWording.settled(trade, wording(swap, roster, impact))))
                 : Optional.empty();

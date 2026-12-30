@@ -199,13 +199,14 @@ public class AskService {
     private final ToolLeagueNeed leagueNeed;
     private final ToolCallingManager toolCalling;
     private final ConversationStore conversation;
+    private final RosterMoveAnswers rosterMoves;
     private final SavedChats savedChats;
     private final Clock clock;
 
     public AskService(ModelChain chain, LineupTools lineupTools, PlayerTools playerTools,
             TradeTools tradeTools, TeamTools teamTools, SettingsTools settingsTools,
             ToolCallingManager toolCalling, ConversationStore conversation,
-            SavedChats savedChats, Clock clock) {
+            RosterMoveAnswers rosterMoves, SavedChats savedChats, Clock clock) {
         this.chain = chain;
         Object[] tools = {lineupTools, playerTools, tradeTools, teamTools, settingsTools};
         this.toolCallbacks = List.of(ToolCallbacks.from(tools));
@@ -214,6 +215,7 @@ public class AskService {
                 .toArray(Class<?>[]::new));
         this.toolCalling = toolCalling;
         this.conversation = conversation;
+        this.rosterMoves = rosterMoves;
         this.savedChats = savedChats;
         this.clock = clock;
     }
@@ -343,7 +345,7 @@ public class AskService {
     private Reply ask(String question, Mode mode) {
         Instant now = clock.instant();
         List<ConversationStore.Turn> window = mode.window(conversation, now);
-        List<Message> messages = prompt(question, window, mode);
+        List<Message> messages = prompt(question, window, mode, now);
         PromptId prompt = new PromptId(promptName(question, mode),
                 Sha256.hex(messages.getFirst().getText()).substring(0, 12));
         Transcript transcript = new Transcript();
@@ -476,15 +478,23 @@ public class AskService {
     }
 
     private List<Message> prompt(String question, List<ConversationStore.Turn> window,
-            Mode mode) {
+            Mode mode, Instant now) {
         List<Message> messages = new ArrayList<>();
         messages.add(new SystemMessage(instructions(question, mode instanceof Mode.LeagueInScope)));
+        List<RosterMoveAnswers.Message> sent = mode instanceof Mode.LeagueInScope
+                ? rosterMoves.recent(now) : List.of();
+        int next = 0;
         for (ConversationStore.Turn turn : window) {
+            while (next < sent.size() && !sent.get(next).at().isAfter(turn.at())) {
+                messages.add(new AssistantMessage(sent.get(next++).text()));
+            }
             messages.add(switch (turn.role()) {
                 case USER -> new UserMessage(turn.text());
                 case ASSISTANT -> new AssistantMessage(turn.text());
             });
         }
+        sent.stream().skip(next)
+                .forEach(message -> messages.add(new AssistantMessage(message.text())));
         messages.add(new UserMessage(question));
         return messages;
     }
