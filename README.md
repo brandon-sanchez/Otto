@@ -44,7 +44,7 @@ When OpenAI is down, Otto asks Anthropic Claude, then Google Gemini. When all th
 | Your player's NFL team signs someone who takes over his work, and that player is a free agent in your league | Yes, if he's projected to clearly outscore your player this week |
 | Before the season, a dynasty player past his prime gets a new teammate who was as busy as he was last season | Yes, once, even before your league's draft |
 | In a keeper league's last week, a player you have scores clearly more with the NFL team he joined this year | Yes, if he's worth more than keeping him costs |
-| A Questionable starter plays Sunday night or later, and nobody on your bench plays late enough to replace him | Yes, once his team's final injury report is out, naming a free agent who does. Not if he practiced in full, because then he almost always plays |
+| A Questionable starter plays Sunday night or later, and nobody on your bench plays late enough to replace him | Yes, once his team's final injury report is out, naming a free agent who does. Not if he practiced in full, because then he usually plays |
 | It is the evening before waiver claims are due | Yes, the waiver board |
 | Another manager claims, or drops, a player on your watchlist | Yes |
 | Anyone in the league trades, including commissioner edits | Yes |

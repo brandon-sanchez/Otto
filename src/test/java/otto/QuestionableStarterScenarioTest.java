@@ -442,6 +442,19 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
     }
 
     @Test
+    void aFullPracticeStopsTheTextForALowScorerToo() {
+        NflverseStubs.injuryReport(nflverse, NflverseStubs.listed(17, "PHI", "00-0038555", "RB",
+                "Toe", "Questionable", FULL));
+        league.injured(JACOBS, null).injured(RosterMoveLeague.BIGSBY, "Questionable")
+                .userRosters(RosterMoveLeague.BIGSBY).lineup(6, RosterMoveLeague.BIGSBY)
+                .nobodyRosters("8112").nobodyRosters("6813")
+                .kickingOff("PHI", MONDAY_NIGHT).kickingOff("ATL", MONDAY_NIGHT);
+        check();
+
+        assertThat(texts()).noneMatch(text -> text.contains("Bigsby"));
+    }
+
+    @Test
     void nothingIsTextedWhenHeDoesNotPlayLate() {
         jacobs("Ribs", LIMITED);
 
