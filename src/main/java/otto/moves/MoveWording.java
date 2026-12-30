@@ -2,6 +2,7 @@ package otto.moves;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import otto.advice.BundlePlayer;
 import otto.format.TelegramHtml;
@@ -36,7 +37,7 @@ final class MoveWording {
     }
 
     enum Room {
-        OPEN_SPOT, HURT_PLAYER_TO_IR, DROP_HURT_PLAYER, DROP_SOMEONE
+        OPEN_SPOT, HURT_PLAYER_TO_IR, DROP_HIM, DROP_SOMEONE
     }
 
     /** The lineup change a trade message asks for, with each player's projection this week. */
@@ -184,7 +185,7 @@ final class MoveWording {
             case OPEN_SPOT -> "I'd use your open roster spot on %s for now.".formatted(pickup);
             case HURT_PLAYER_TO_IR -> "I'd move him to your IR spot%s and add %s for now."
                     .formatted(nextYear, pickup);
-            case DROP_HURT_PLAYER -> "I'd drop him and add %s for now.".formatted(pickup);
+            case DROP_HIM -> "I'd drop him and add %s for now.".formatted(pickup);
             case DROP_SOMEONE -> "I'd add %s for now. You'll need to drop someone to make room."
                     .formatted(pickup);
         };
@@ -240,9 +241,46 @@ final class MoveWording {
                         points(his.points())));
         return games + PARAGRAPH + "That's only one game, so %s could change.".formatted(
                 backfill.other().isPresent() ? "the split" : "his role")
-                + PARAGRAPH + "This week, %s is projected for %s%s".formatted(pickup,
-                        points(backfill.projected()), backfill.rival()
-                                .map(MoveWording::rival).orElse("."));
+                + PARAGRAPH + projection(pickup, backfill.projected(), backfill.rival());
+    }
+
+    private static String projection(String pickup, double projected,
+            Optional<Backfill.Rival> rival) {
+        return "This week, %s is projected for %s%s".formatted(pickup, points(projected),
+                rival.map(MoveWording::rival).orElse("."));
+    }
+
+    /**
+     * @param room {@link Room#DROP_HIM} to drop the user's player,
+     *        or how a league that shouldn't drop him makes room
+     * @param against the user's own player to compare projections with
+     */
+    static Text takenOver(Takeover takeover, Backfill.ThisWeek thisWeek, Room room,
+            boolean finalWeek, double projected, Optional<Backfill.Rival> against) {
+        String loser = surname(takeover.name());
+        String newcomer = surname(takeover.newcomer().fullName());
+        boolean drop = room == Room.DROP_HIM;
+        String action = drop
+                ? bold("Drop " + takeover.name() + " for %s.", takeover.newcomer().fullName())
+                : bold("Pick up %s.", takeover.newcomer().fullName());
+        String advice = switch (room) {
+            case OPEN_SPOT -> "I'd use your open roster spot on him.";
+            case DROP_SOMEONE -> "I'd add him. You'll need to drop someone to make room.";
+            case DROP_HIM, HURT_PLAYER_TO_IR -> "I'd make the swap now.";
+        };
+        String message = PICKUP + action + " The %s signed %s and he's taken over %s's %s, so %s"
+                .formatted(TeamNames.nickname(takeover.team()), newcomer, loser,
+                        takeover.runningBack() ? "carries" : "targets", advice)
+                + PARAGRAPH + thisWeek(thisWeek, newcomer, finalWeek ? "next year" : "later");
+        boolean back = takeover.runningBack();
+        String had = work(takeover.before().perGame(), back);
+        String now = takeover.since().count() == 0
+                ? "%s had %s a game before that, and he hasn't played since.".formatted(loser, had)
+                : "%s went from %s a game to %s.".formatted(loser, had,
+                        work(takeover.since().perGame(), back));
+        return new Text(message, "%s has had %s a game since he signed. %s".formatted(newcomer,
+                work(takeover.newcomers().perGame(), back), now)
+                + PARAGRAPH + projection(newcomer, projected, against));
     }
 
     private static String rival(Backfill.Rival rival) {

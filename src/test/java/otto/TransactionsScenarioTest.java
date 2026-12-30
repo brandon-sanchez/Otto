@@ -25,7 +25,7 @@ class TransactionsScenarioTest extends WireSeamTest {
     private NflverseStore store;
 
     @Test
-    void onlyTradesAndInjuredReservePlacementsAreKept() {
+    void tradesSigningsAndInjuredReservePlacementsAreKept() {
         SleeperStubs.healthyInSeason(sleeper);
         NflverseStubs.healthy(nflverse);
 
@@ -36,8 +36,12 @@ class TransactionsScenarioTest extends WireSeamTest {
                         new Move("00-0039849", LocalDate.parse("2026-10-12"), Kind.TRADED, "ARI",
                                 "HOU"),
                         new Move("00-0034844", LocalDate.parse("2026-12-23"),
-                                Kind.INJURED_RESERVE, "PHI", "PHI"))
-                .noneMatch(move -> move.gsisId().equals("00-0036265"))
+                                Kind.INJURED_RESERVE, "PHI", "PHI"),
+                        new Move("00-0036158", LocalDate.parse("2026-12-07"), Kind.SIGNED, "",
+                                "JAX"))
+                .filteredOn(move -> move.gsisId().equals("00-0036265"))
+                .extracting(Move::kind).containsOnly(Kind.SIGNED);
+        assertThat(store.transactions().map(Transactions::rows).orElseThrow())
                 .noneMatch(move -> move.to().equals("LA"));
     }
 }

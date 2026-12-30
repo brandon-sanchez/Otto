@@ -8,12 +8,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.function.IntPredicate;
+import java.util.stream.Collectors;
 import java.util.stream.DoubleStream;
 
 import org.slf4j.Logger;
@@ -43,11 +45,12 @@ import otto.snapshot.RosterSnapshot;
 import otto.storage.JsonStore;
 
 /**
- * Finds the NFL trades and injured-reserve moves that change what the user
+ * Finds the NFL trades, signings and injured-reserve moves that change what the user
  * should do with his team. A trade counts when it moved a running back,
  * receiver or tight end on his roster. An injured-reserve move counts once
  * that player's team has played without him and a free agent took enough of
- * his work to be worth adding.
+ * his work to be worth adding. A signing counts once the new player has
+ * taken over the work of someone on his roster and is free to add.
  *
  * <p>Neither is worth a message unless it improves the user's team this week:
  * a trade has to change who starts, and a free agent has to start or beat the
@@ -75,12 +78,14 @@ public class RosterMoves {
 
     private static final int INJURY_NEWS_DAYS = 14;
 
+    private static final int SIGNING_NEWS_DAYS = 42;
+
     /** A player on injured reserve misses at least this many games. */
     private static final int FEWEST_GAMES_MISSED = 4;
 
     /** The targets and carries in one game that make a backfill worth adding. */
-    private static final double PICKUP_WORK_BACK = 10;
-    private static final double PICKUP_WORK_RECEIVER = 6;
+    private static final double PICKUP_WORK_BACK = Takeover.WORTH_ADDING_BACK;
+    private static final double PICKUP_WORK_RECEIVER = Takeover.WORTH_ADDING_RECEIVER;
 
     /** A teammate with at least this share of the busiest one's work split it with him. */
     private static final double SPLIT_SHARE = 0.75;
@@ -104,7 +109,7 @@ public class RosterMoves {
     }
 
     private record Findings(Instant at, List<Trade> trades, List<Injury> injuries,
-            Map<String, List<Double>> recentPoints) {
+            List<Takeover> takeovers, Map<String, List<Double>> recentPoints) {
     }
 
     private record Trade(String playerId, LocalDate date, TradeEffect effect) {
@@ -172,6 +177,10 @@ public class RosterMoves {
             backfilled(injury, findings, league, roster, now, impact, margin, pickups)
                     .ifPresent(moves::add);
         }
+        for (Takeover takeover : findings.takeovers()) {
+            takenOver(takeover, findings, league, roster, impact, margin, pickups)
+                    .ifPresent(moves::add);
+        }
         return List.copyOf(moves);
     }
 
@@ -183,7 +192,7 @@ public class RosterMoves {
         }
         Optional<Findings> found = sources().map(sources -> scan(sources, league, roster, now));
         found.ifPresent(findings -> store.write(DOCUMENT, findings));
-        return found.orElse(new Findings(now, List.of(), List.of(), Map.of()));
+        return found.orElse(new Findings(now, List.of(), List.of(), List.of(), Map.of()));
     }
 
     private Optional<Sources> sources() {
@@ -207,6 +216,7 @@ public class RosterMoves {
         LocalDate today = now.atZone(EASTERN).toLocalDate();
         List<Trade> trades = new ArrayList<>();
         List<Injury> injuries = new ArrayList<>();
+        List<Takeover> takeovers = new ArrayList<>();
         Map<String, List<Double>> recentPoints = new HashMap<>();
         for (String playerId : roster.players()) {
             String position = roster.playerPositions().getOrDefault(playerId, "");
@@ -225,9 +235,46 @@ public class RosterMoves {
                     .flatMap(move -> injury(playerId, name(roster, playerId), position, move,
                             sources, league.week()))
                     .ifPresent(injuries::add);
+            takeovers.addAll(takeovers(playerId, gsisId.get(), position, sources, league.week(),
+                    roster, today));
         }
         return new Findings(now, List.copyOf(trades), List.copyOf(injuries),
-                Map.copyOf(recentPoints));
+                List.copyOf(takeovers), Map.copyOf(recentPoints));
+    }
+
+    private static List<Takeover> takeovers(String playerId, String gsisId, String position,
+            Sources sources, WeekFacts week, RosterSnapshot roster, LocalDate today) {
+        String team = roster.playerTeams().getOrDefault(playerId, "");
+        return sources.transactions().rows().stream()
+                .filter(move -> move.kind() == Kind.SIGNED && move.to().equals(team)
+                        && !move.gsisId().equals(gsisId)
+                        && !move.date().isBefore(today.minusDays(SIGNING_NEWS_DAYS)))
+                .collect(Collectors.toMap(Move::gsisId, move -> move,
+                        (held, next) -> next.date().isBefore(held.date()) ? next : held,
+                        LinkedHashMap::new))
+                .values().stream()
+                .flatMap(move -> sources.ids().sleeperForGsis(move.gsisId())
+                        .map(sources.players()::get)
+                        .filter(newcomer -> position.equals(newcomer.position())
+                                && team.equals(newcomer.team()))
+                        .map(newcomer -> takeover(playerId, gsisId, position, move, newcomer,
+                                sources, week, name(roster, playerId))).stream())
+                .filter(Takeover::complete)
+                .toList();
+    }
+
+    private static Takeover takeover(String playerId, String gsisId, String position, Move signing,
+            DirectoryPlayer newcomer, Sources sources, WeekFacts week, String name) {
+        String team = signing.to();
+        Workload newcomers = Workload.of(sources.stats(), signing.gsisId(), team, _ -> true,
+                position, week.scoring());
+        int debut = newcomers.games().stream().mapToInt(Workload.Game::week).min()
+                .orElse(Integer.MAX_VALUE);
+        return new Takeover(playerId, name, team, signing.date(), newcomer,
+                Workload.of(sources.stats(), gsisId, team, played -> played < debut, position,
+                        week.scoring()),
+                Workload.of(sources.stats(), gsisId, team, played -> played >= debut, position,
+                        week.scoring()), newcomers);
     }
 
     private static List<Double> recentPoints(Sources sources, String gsisId, WeekFacts week) {
@@ -449,14 +496,59 @@ public class RosterMoves {
                 plan.fills().isPresent() ? plan.fills().getAsInt() : null, text.message(), text.why()));
     }
 
+    private static Optional<RosterMove> takenOver(Takeover takeover, Findings findings,
+            LeagueWeek league, RosterSnapshot roster, LineupImpact impact, double margin,
+            Set<String> pickups) {
+        String playerId = takeover.playerId();
+        DirectoryPlayer newcomer = takeover.newcomer();
+        OptionalDouble projection = impact.projection(newcomer);
+        if (!roster.players().contains(playerId) || roster.reserve().contains(playerId)
+                || roster.taxi().contains(playerId)
+                || !takeover.team().equals(roster.playerTeams().get(playerId))
+                || rostered(league).contains(newcomer.playerId())
+                || pickups.contains(newcomer.playerId())
+                || newcomer.health() != null && newcomer.health().rulesOutPlaying()
+                || impact.started(newcomer) || projection.isEmpty()
+                || projection.getAsDouble() - impact.points(playerId).orElse(0) < margin) {
+            return Optional.empty();
+        }
+        PickupPlan plan = PickupPlan.of(new PickupPlan.Pickup(newcomer.playerId(),
+                        newcomer.position(), projection.getAsDouble(), false, margin), playerId,
+                roster, impact, findings.recentPoints());
+        if (!plan.startsPickup() && noLaterWeekToHoldFor(league)) {
+            return Optional.empty();
+        }
+        pickups.add(newcomer.playerId());
+        impact.claim(playerId);
+        plan.uses().forEach(impact::claim);
+        plan.fills().ifPresent(impact::claimSlot);
+        Optional<Backfill.Rival> replaced = impact.points(playerId).stream()
+                .mapToObj(points -> new Backfill.Rival(takeover.name(), newcomer.position(),
+                        points, List.of())).findFirst();
+        MoveWording.Room room = !dynasty(league) ? MoveWording.Room.DROP_HIM
+                : league.league().activeRosterSpots() > roster.activePlayerCount()
+                        ? MoveWording.Room.OPEN_SPOT : MoveWording.Room.DROP_SOMEONE;
+        MoveWording.Text text = MoveWording.takenOver(takeover, plan.thisWeek(), room,
+                finalWeek(league), projection.getAsDouble(), plan.against().or(() -> replaced));
+        return Optional.of(new RosterMove(key("signed", playerId, takeover.signed()) + ":"
+                        + newcomer.playerId(), playerId, takeover.name(), takeover.team(),
+                newcomer.playerId(), plan.settled().orElse(null), plan.starts().orElse(null),
+                plan.fills().isPresent() ? plan.fills().getAsInt() : null, text.message(),
+                text.why()));
+    }
+
+    private static boolean dynasty(LeagueWeek league) {
+        return league.league().rules().format()
+                .filter(LeagueRules.LeagueFormat.DYNASTY::equals).isPresent();
+    }
+
     private static boolean finalWeek(LeagueWeek league) {
         return league.week().weekNumber().isPresent() && league.lastPlayoffWeek().isPresent()
                 && league.week().weekNumber().getAsInt() >= league.lastPlayoffWeek().getAsInt();
     }
 
     private static boolean noLaterWeekToHoldFor(LeagueWeek league) {
-        return finalWeek(league) && league.league().rules().format()
-                .filter(LeagueRules.LeagueFormat.DYNASTY::equals).isEmpty();
+        return finalWeek(league) && !dynasty(league);
     }
 
     private static boolean playersCarryOver(LeagueWeek league) {
@@ -485,7 +577,7 @@ public class RosterMoves {
         boolean redraft = league.league().rules().format()
                 .filter(LeagueRules.LeagueFormat.REDRAFT::equals).isPresent();
         return redraft && outForSeason && !roster.reserve().contains(playerId)
-                ? MoveWording.Room.DROP_HURT_PLAYER : MoveWording.Room.DROP_SOMEONE;
+                ? MoveWording.Room.DROP_HIM : MoveWording.Room.DROP_SOMEONE;
     }
 
     private static Set<String> rostered(LeagueWeek league) {

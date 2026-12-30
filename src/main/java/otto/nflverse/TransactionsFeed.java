@@ -17,9 +17,16 @@ final class TransactionsFeed implements FeedSpec<Transactions.Move, Transactions
     private static final Set<String> COLUMNS = Set.of(
             "date", "transaction_code", "gsis_id", "from_team", "to_team");
 
-    /** The NFL's own transaction codes, which the file describes as "Traded" and "Reserve/Injured". */
+    /**
+     * The NFL's own transaction codes. A free agent, an unrestricted free
+     * agent and a practice-squad player each have their own signing codes.
+     */
     private static final Map<String, Transactions.Kind> KINDS = Map.of(
             "TR01", Transactions.Kind.TRADED,
+            "FA01", Transactions.Kind.SIGNED,
+            "FA02", Transactions.Kind.SIGNED,
+            "PS01", Transactions.Kind.SIGNED,
+            "PS07", Transactions.Kind.SIGNED,
             "RE01", Transactions.Kind.INJURED_RESERVE);
 
     @Override
@@ -59,13 +66,15 @@ final class TransactionsFeed implements FeedSpec<Transactions.Move, Transactions
             requireColumns(row, COLUMNS);
             Transactions.Kind kind = KINDS.get(row.text("transaction_code"));
             String gsisId = row.text("gsis_id");
+            boolean signed = kind == Transactions.Kind.SIGNED;
             String from = row.text("from_team");
             String to = row.text("to_team");
-            if (kind == null || blankOrNa(gsisId) || blankOrNa(from) || blankOrNa(to)) {
+            if (kind == null || blankOrNa(gsisId) || blankOrNa(to)
+                    || blankOrNa(from) && !signed) {
                 return;
             }
             moves.add(new Transactions.Move(gsisId, date(row.text("date")), kind,
-                    NflTeams.normalize(from), NflTeams.normalize(to)));
+                    signed ? "" : NflTeams.normalize(from), NflTeams.normalize(to)));
         });
         return moves;
     }

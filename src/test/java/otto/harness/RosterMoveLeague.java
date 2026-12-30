@@ -20,9 +20,10 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 
 /**
  * The healthy league in a later week of the 2026 season, beside nflverse's
- * recorded rows for two real moves: Marvin Harrison Jr. traded from Arizona
+ * recorded rows for three real moves: Marvin Harrison Jr. traded from Arizona
  * to Houston on October 12, and Saquon Barkley put on injured reserve on
- * December 23, the day the Eagles signed AJ Dillon.
+ * December 23, the day the Eagles signed AJ Dillon. The Jaguars signed J.K.
+ * Dobbins on December 7, and he took over Chris Rodriguez Jr.'s carries.
  */
 public final class RosterMoveLeague {
 
@@ -30,6 +31,8 @@ public final class RosterMoveLeague {
     public static final String BARKLEY = "4866";
     public static final String BIGSBY = "9225";
     public static final String DILLON = "6828";
+    public static final String DOBBINS = "6806";
+    public static final String RODRIGUEZ = "10219";
     public static final String WALLACE = "13670";
 
     private static final int ROSTER_SPOTS = 16;
@@ -185,6 +188,8 @@ public final class RosterMoveLeague {
         ObjectNode players = (ObjectNode) read("sleeper/players-nfl.json");
         player(players, HARRISON, "Marvin Harrison Jr.", "WR", "HOU");
         player(players, BIGSBY, "Tank Bigsby", "RB", "PHI");
+        player(players, DOBBINS, "J.K. Dobbins", "RB", "JAX");
+        player(players, RODRIGUEZ, "Chris Rodriguez Jr.", "RB", "JAX");
         player(players, WALLACE, "Harrison Wallace III", "WR", "ARI");
         player(players, DILLON, "AJ Dillon", "RB", "PHI");
         ((ObjectNode) players.get(BARKLEY)).put("injury_status", "IR");
@@ -203,6 +208,8 @@ public final class RosterMoveLeague {
         ObjectNode projections = (ObjectNode) read("sleeper/projections-2026-2.json");
         projections.putObject(HARRISON).put("rec", 5).put("rec_yd", 65);
         projections.putObject(BIGSBY).put("rush_yd", 70).put("rush_td", 0.6).put("rec", 1);
+        projections.putObject(DOBBINS).put("rush_yd", 60).put("rush_td", 0.4).put("rec", 1);
+        projections.putObject(RODRIGUEZ).put("rush_yd", 15);
         projections.putObject(DILLON).put("rush_yd", 60).put("rush_td", 0.6).put("rec", 2);
         projections.remove(BARKLEY);
         return projections;
