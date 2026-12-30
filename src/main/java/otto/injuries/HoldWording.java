@@ -83,8 +83,8 @@ final class HoldWording {
         };
         String next = next(out, user, call);
         return new InjuryNote(out.playerId(), out.player(),
-                TelegramHtml.bold(call.headline.formatted(TelegramHtml.escape(out.player())))
-                        + PARAGRAPH + status(out, user.seasonLeft()) + tooLate(out, user.carryover())
+                TelegramHtml.bold(call.headline.formatted(TelegramHtml.escape(out.player()))),
+                status(out, user.seasonLeft()) + tooLate(out, user.carryover())
                         + dropReason(out, user) + (next.isEmpty() ? "" : PARAGRAPH + next),
                 why(out));
     }
@@ -229,7 +229,8 @@ final class HoldWording {
             case Return.ReservedUntil(LocalDate since, int _) -> reserveRule(since);
             case Return.FreeToReturn(LocalDate since, int _) -> reserveRule(since);
             case Return.Reserved _ ->
-                    "Players on injured reserve have to miss at least four games.";
+                    "I don't know what day he went on injured reserve, so I can't say "
+                            + "which week he could be back.";
             case Return.Typical typical -> ("Since 2023, %s fantasy regulars ruled out with %s "
                     + "came back that season.").formatted(typical.absence().cameBack(),
                             out.injury().orElseThrow());

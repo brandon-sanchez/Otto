@@ -7,6 +7,7 @@ import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -15,6 +16,7 @@ import otto.advice.Prose;
 import otto.directory.PlayerHealth;
 import otto.format.Dot;
 import otto.format.TelegramHtml;
+import otto.injuries.InjuryNote;
 import otto.league.UserWeek;
 import otto.lineup.GameWeek;
 import otto.lineup.ProjectionTable;
@@ -22,11 +24,10 @@ import otto.lineup.Slot;
 import otto.sleeper.SleeperAdapter;
 
 /**
- * Writes a lineup recommendation as the user reads it: a sentence or two that
- * name the week and say what is left of it when it is under way, the lineup as a
- * short list with each player's status beside him, then each move on a line of
- * its own ("⬆️ Start <b>A</b> over B, +3.4 points") with its reason under it, the
- * projected total before and after, and what to do about injured starters.
+ * Writes a lineup recommendation as the user reads it. What to do comes first:
+ * each move on a line of its own ("⬆️ Start <b>A</b> over B, +3.4 points") with
+ * the projected total before and after, then the headline about each Questionable
+ * starter. The lineup follows, then the reasons, which never say a headline again.
  *
  * <p>Every name and number comes from the week's games and the
  * {@link LineupPlanner.LineupPlan}, whose reasons are already checked, so the
@@ -58,11 +59,10 @@ final class LineupMessage {
      * @param finishedWeek the week just finished when the user asked
      *        about "this week" after its last game, which is why the
      *        plan covers the next one; null otherwise
-     * @param injuryNotes what to do about each Questionable starter, as
-     *        Telegram HTML
+     * @param injuryNotes what to do about each Questionable starter
      */
     static String write(UserWeek team, LineupPlanner.LineupPlan plan, Instant now, int week,
-            Integer finishedWeek, List<String> injuryNotes) {
+            Integer finishedWeek, List<InjuryNote> injuryNotes) {
         List<SleeperAdapter.Game> schedule = team.week().games()
                 .map(GameWeek::schedule)
                 .orElse(List.of());
@@ -70,30 +70,52 @@ final class LineupMessage {
                 .filter(game -> !now.isBefore(game.startTime()))
                 .count();
 
-        List<String> sentences = new ArrayList<>();
         List<String> movable = movable(team, now);
+        Optional<String> cannotPlay = cannotPlay(team, now, week);
+        boolean nothingToDo = plan.swaps().isEmpty() && injuryNotes.isEmpty()
+                && cannotPlay.isEmpty() && !movable.isEmpty();
+        String shown = (switch (plan.swaps().size()) {
+            case 0 -> "current week %d lineup";
+            case 1 -> "week %d lineup with that move";
+            default -> "week %d lineup with those moves";
+        }).formatted(week);
+
+        List<String> sentences = new ArrayList<>();
         if (finishedWeek != null) {
-            sentences.add("Week %d is over, so here's your week %d lineup."
-                    .formatted(finishedWeek, week));
+            sentences.add("Week %d is over, so here's your %s:".formatted(finishedWeek, shown));
         } else if (kickedOff > 0) {
             sentences.add("Week %d isn't over yet.".formatted(week));
             sentences.addAll(gamesLeft(schedule, now));
             lockedStarters(team, now, movable).ifPresent(sentences::add);
+            sentences.add("Here's your %s:".formatted(shown));
         } else {
-            sentences.add("Here's your week %d lineup.".formatted(week));
+            sentences.add("Here's your %s:".formatted(shown));
         }
-
-        List<String> advice = new ArrayList<>();
-        cannotPlay(team, now, week).ifPresent(advice::add);
-        advice.addAll(recommendation(plan, movable));
 
         List<String> parts = new ArrayList<>();
+        if (nothingToDo) {
+            parts.add(TelegramHtml.bold("Keep your lineup as it is."));
+        }
+        if (!plan.swaps().isEmpty()) {
+            parts.add(moves(plan));
+        }
+        if (!injuryNotes.isEmpty()) {
+            parts.add(injuryNotes.stream()
+                    .map(note -> Dot.YELLOW.emoji() + " " + note.headline())
+                    .collect(Collectors.joining("\n")));
+        }
         parts.add(String.join(" ", sentences));
         parts.add(lineup(plan));
-        if (!advice.isEmpty()) {
-            parts.add(String.join("\n", advice));
+        cannotPlay.ifPresent(parts::add);
+        plan.swaps().stream().map(LineupPlanner.Swap::reason).filter(Objects::nonNull)
+                .forEach(parts::add);
+        if (nothingToDo) {
+            parts.add("Nobody you can still move projects more than the starter he'd replace.");
+        } else if (plan.swaps().isEmpty() && !movable.isEmpty()) {
+            parts.add("I'd keep your lineup as it is, because nobody you can still move "
+                    + "projects more than the starter he'd replace.");
         }
-        parts.addAll(injuryNotes);
+        injuryNotes.stream().map(InjuryNote::reason).forEach(parts::add);
         boolean late = !schedule.isEmpty() && finishedWeek == null
                 && kickedOff >= LATE_IN_WEEK_SHARE * schedule.size();
         if (late) {
@@ -169,27 +191,16 @@ final class LineupMessage {
                 : Optional.of(capitalized(Prose.listed(parts)) + ", so they can't score for you.");
     }
 
-    private static List<String> recommendation(LineupPlanner.LineupPlan plan,
-            List<String> movable) {
-        if (plan.swaps().isEmpty()) {
-            if (movable.isEmpty()) {
-                return List.of();
-            }
-            return List.of("I'd keep your lineup as it is, because nobody you can still move "
-                    + "projects more than the starter he'd replace.");
-        }
+    private static String moves(LineupPlanner.LineupPlan plan) {
         List<String> lines = new ArrayList<>();
         for (LineupPlanner.Swap swap : plan.swaps()) {
             lines.add("%s Start %s over %s, %s points".formatted(START,
                     TelegramHtml.bold(swap.start()), TelegramHtml.escape(swap.sit()),
                     swap.gain()));
-            if (swap.reason() != null) {
-                lines.add(swap.reason() + "\n");
-            }
         }
         lines.add("Projected <b>%s → %s</b>".formatted(plan.currentProjected(),
                 plan.optimalProjected()));
-        return lines;
+        return String.join("\n", lines);
     }
 
     private static String lineup(LineupPlanner.LineupPlan plan) {

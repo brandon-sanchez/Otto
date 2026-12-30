@@ -270,6 +270,17 @@ class InjuryOutlookScenarioTest extends WireSeamTest {
     }
 
     @Test
+    void whyOnAReserveMoveWithoutADateSaysWhatIsMissing() throws Exception {
+        week17().injured(JACOBS, "IR", "Knee");
+        open();
+
+        assertThat(about("Josh Jacobs")).contains("He's on injured reserve with a knee injury, "
+                + "which keeps a player out for at least four games.");
+        assertThat(whyAbout("Josh Jacobs")).startsWith("I don't know what day he went on injured "
+                + "reserve, so I can't say which week he could be back.");
+    }
+
+    @Test
     void aGameThatHasStartedIsNotPredicted() throws Exception {
         week17().injured(JACOBS, "Questionable", "Ribs")
                 .kickingOff("GB", Instant.parse("2027-01-01T01:15:00Z"));
