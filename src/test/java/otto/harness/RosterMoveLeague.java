@@ -30,6 +30,7 @@ public final class RosterMoveLeague {
     public static final String BARKLEY = "4866";
     public static final String BIGSBY = "9225";
     public static final String DILLON = "6828";
+    public static final String WALLACE = "13670";
 
     private static final int ROSTER_SPOTS = 16;
     private static final int WIDE_RECEIVER_SLOT = 4;
@@ -51,13 +52,15 @@ public final class RosterMoveLeague {
 
     /**
      * Starts from the healthy league, where the user rosters neither
-     * player and has five open roster spots.
+     * player and has five open roster spots. The final runs through week 18,
+     * so week 17 still has a week after it.
      */
     public RosterMoveLeague(WireMockServer sleeper, int week, Instant now) {
         this.sleeper = sleeper;
         this.week = week;
         this.now = now;
         this.league = (ObjectNode) read("sleeper/league-in-season.json");
+        ((ObjectNode) league.get("settings")).put("playoff_round_type", 1);
         this.rosters = (ArrayNode) read("sleeper/rosters.json");
         players(RIVAL).removeAll();
     }
@@ -118,6 +121,11 @@ public final class RosterMoveLeague {
         return this;
     }
 
+    public RosterMoveLeague endingInWeek17() {
+        ((ObjectNode) league.get("settings")).put("playoff_round_type", 0);
+        return this;
+    }
+
     public RosterMoveLeague dynasty() {
         ((ObjectNode) league.get("settings")).put("type", 2);
         return this;
@@ -162,6 +170,7 @@ public final class RosterMoveLeague {
         ObjectNode players = (ObjectNode) read("sleeper/players-nfl.json");
         player(players, HARRISON, "Marvin Harrison Jr.", "WR", "HOU");
         player(players, BIGSBY, "Tank Bigsby", "RB", "PHI");
+        player(players, WALLACE, "Harrison Wallace III", "WR", "ARI");
         player(players, DILLON, "AJ Dillon", "RB", "PHI");
         ((ObjectNode) players.get(BARKLEY)).put("injury_status", "IR");
         return players;

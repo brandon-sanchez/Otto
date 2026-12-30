@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
@@ -23,7 +24,7 @@ import otto.snapshot.RosterSnapshot;
 /**
  * What one change to the user's lineup is worth this week, in projected
  * points. A player whose game has started, or who has no projection, stays
- * where he is. A ruled-out starter's slot can still go to a free agent.
+ * where he is. A ruled-out starter's slot can still go to someone else.
  */
 final class LineupImpact {
 
@@ -113,37 +114,69 @@ final class LineupImpact {
                         .thenComparing(Comparator.naturalOrder()));
     }
 
-    /** Returns how much a free agent adds to the user's best lineup. */
-    double gainFrom(DirectoryPlayer freeAgent) {
-        OptionalDouble points = projection(freeAgent);
-        if (points.isEmpty() || locked(freeAgent.team())) {
-            return 0;
+    /**
+     * Returns the starting slot a hurt starter leaves empty, or nothing when
+     * he isn't in the lineup or his game has started.
+     */
+    OptionalInt slotLeftBy(String hurt) {
+        int slot = roster.starters().indexOf(hurt);
+        return slot < 0 || slot >= week.startingSlots().size()
+                || locked(roster.playerTeams().get(hurt)) ? OptionalInt.empty()
+                : OptionalInt.of(slot);
+    }
+
+    /** Returns the slot of the lowest-projected starter a player at this position could replace. */
+    OptionalInt weakestSlotFor(String position) {
+        List<String> starters = roster.starters();
+        return IntStream.range(0, Math.min(starters.size(), week.startingSlots().size()))
+                .filter(slot -> week.startingSlots().get(slot).accepts(position))
+                .filter(slot -> movable.containsKey(starters.get(slot)))
+                .boxed()
+                .min(Comparator.comparingDouble(slot -> movable.get(starters.get(slot))))
+                .map(OptionalInt::of).orElse(OptionalInt.empty());
+    }
+
+    /**
+     * Returns the highest-projected bench player who can cover a starting
+     * slot, either in it or by moving one other starter into it.
+     */
+    Optional<Cover> cover(int slot) {
+        return movable.keySet().stream()
+                .filter(playerId -> !roster.starters().contains(playerId))
+                .flatMap(playerId -> cover(playerId, slot).stream())
+                .max(Comparator.comparingDouble((Cover cover) -> movable.get(cover.playerId()))
+                        .thenComparing(Cover::playerId));
+    }
+
+    private Optional<Cover> cover(String bench, int open) {
+        List<Slot> slots = week.startingSlots();
+        List<String> starters = roster.starters();
+        if (slots.get(open).accepts(positions.get(bench))) {
+            return Optional.of(new Cover(bench, slots.get(open), Optional.empty()));
         }
-        List<Slot> open = slotsExcept(this::holdsHisSlot);
-        Map<String, Double> withHim = new HashMap<>(movable);
-        withHim.put(freeAgent.playerId(), points.getAsDouble());
-        Map<String, String> places = new HashMap<>(positions);
-        places.put(freeAgent.playerId(), freeAgent.position());
-        return best(open, withHim, places) - best(open, movable, places);
+        return IntStream.range(0, Math.min(starters.size(), slots.size()))
+                .filter(slot -> slot != open && slots.get(slot).accepts(positions.get(bench)))
+                .filter(slot -> movable.containsKey(starters.get(slot))
+                        && slots.get(open).accepts(positions.get(starters.get(slot))))
+                .mapToObj(slot -> new Cover(bench, slots.get(slot), Optional.of(
+                        new Shift(starters.get(slot), slots.get(open)))))
+                .findFirst();
+    }
+
+    record Cover(String playerId, Slot slot, Optional<Shift> shift) {
+    }
+
+    record Shift(String starter, Slot to) {
+    }
+
+    boolean started(DirectoryPlayer player) {
+        return locked(player.team());
     }
 
     OptionalDouble projection(DirectoryPlayer freeAgent) {
         return week.projections()
                 .flatMap(table -> table.points(freeAgent.playerId(), freeAgent.position()))
                 .map(OptionalDouble::of).orElse(OptionalDouble.empty());
-    }
-
-    private boolean holdsHisSlot(String starter) {
-        return roster.players().contains(starter) && !movable.containsKey(starter)
-                && (week.canPlay(roster, starter)
-                        || locked(roster.playerTeams().get(starter)));
-    }
-
-    private double best(List<Slot> slots, Map<String, Double> points,
-            Map<String, String> places) {
-        return optimizer.assign(slots, points, places, roster.starters()).values().stream()
-                .mapToDouble(points::get)
-                .sum();
     }
 
     private boolean legalOnItsOwn(LineupSwap swap) {

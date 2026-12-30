@@ -139,7 +139,7 @@ class RosterMoveEdgeCaseScenarioTest extends WireSeamTest {
 
         check(league.withAFullRoster().userRosters("9901").userRosters("9902"));
 
-        assertThat(onlyMove()).contains("You'll need to drop someone to make room for him.");
+        assertThat(onlyMove()).contains("You'll need to drop someone to make room.");
     }
 
     @Test
@@ -177,18 +177,6 @@ class RosterMoveEdgeCaseScenarioTest extends WireSeamTest {
         check(league.projecting(RosterMoveLeague.HARRISON, 110));
 
         assertThat(sent()).containsExactly("alert:roster-move:traded:11628:2026-10-12");
-    }
-
-    @Test
-    void theBusiestOfManyBacksIsNotSaidToHaveMostOfTheWork() {
-        RosterMoveLeague league = week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster();
-        statsAre(back(BARKLEY_GSIS, 15, 15, 3), back(BIGSBY_GSIS, 16, 8, 2),
-                back(DILLON_GSIS, 16, 5, 2), back("00-0099999", 16, 5, 2));
-
-        check(league);
-
-        assertThat(onlyMove())
-                .contains("Bigsby got more work than any other Eagles back without Barkley.");
     }
 
     @Test

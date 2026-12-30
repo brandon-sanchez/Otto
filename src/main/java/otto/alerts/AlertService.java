@@ -334,7 +334,11 @@ public class AlertService {
         }
         return sendable.stream()
                 .filter(move -> candidate.key().equals(
-                        move.facts().get(RosterMoveDetector.SWAP_KEY)))
+                        move.facts().get(RosterMoveDetector.SWAP_KEY))
+                        || candidate.source() == AlertCandidate.Source.LEGALITY
+                                && candidate.playerId() != null
+                                && candidate.playerId().equals(move.facts().get(
+                                        RosterMoveDetector.FILLS_SLOT_OF)))
                 .findFirst()
                 .map(move -> "key:" + move.key())
                 .orElseGet(() -> candidate.playerId() == null ? "key:" + candidate.key()
