@@ -77,7 +77,8 @@ public class LeagueDocumentNaming implements DocumentNaming {
 
     /**
      * The nflverse feeds, ffopportunity's expected points among them, each
-     * player's research, the market values kept per format, the delivery
+     * player's research, the market values kept per format, where players go
+     * in each season's drafts, the delivery
      * records found by Alert id, and how far each waiver board's full
      * list went out.
      */
@@ -86,6 +87,7 @@ public class LeagueDocumentNaming implements DocumentNaming {
             "ffopportunity-",
             "research-player-",
             "market-values-",
+            "draft-positions-",
             "alert-delivery-id:",
             "board-options-sent-");
 

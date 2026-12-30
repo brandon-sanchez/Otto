@@ -27,11 +27,11 @@ import otto.storage.DocumentNaming;
  * whether chats are saved,
  * the data sources that are down, the forecasts for one day of games, each
  * Alert delivery record, where each waiver board's full list resumes, one day
- * of one format's market values, and the research cache: one player's stories,
- * capped at a fixed count, and the index of when each player was last read. Big
- * means everything that grows with the league, the roster of players or the
- * season: the Snapshots, the Player Directory, defense-versus-position and the
- * Event Log.
+ * of one format's market values, where players go in one season's drafts, and
+ * the research cache: one player's stories, capped at a fixed count, and the
+ * index of when each player was last read. Big means everything that grows with
+ * the league, the roster of players or the season: the Snapshots, the Player
+ * Directory, defense-versus-position and the Event Log.
  */
 public enum DocumentPlacement {
 
@@ -68,7 +68,8 @@ public enum DocumentPlacement {
             "alert-delivery-",
             "board-options-sent-",
             "research-",
-            "market-values-");
+            "market-values-",
+            "draft-positions-");
 
     /**
      * Returns where the document with this name is stored. A league's
