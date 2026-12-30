@@ -422,6 +422,25 @@ class RosterMoveScenarioTest extends WireSeamTest {
     }
 
     @Test
+    void whyAfterATradeAnswerGivesTheStatsBehindItInsteadOfRepeatingIt() {
+        check(week(17, AFTER_WEEK_16));
+        llm.resetAll();
+        ask("how has Harrison done since the trade?", """
+                {"player": "Marvin Harrison Jr."}""");
+        llm.resetAll();
+
+        String answer = ask("why?", """
+                {"player": "Marvin Harrison Jr.", "why": true}""");
+
+        assertThat(answer).isEqualTo("""
+                He's averaging 4 catches for 42 yards a game in Houston, and averaged 1 catch \
+                for 21 yards in Arizona before that.
+
+                He's scored 4 touchdowns in 8 games for Houston, after 1 in 4 games for Arizona.""");
+        assertThat(Spacing.breathe(answer)).isEqualTo(answer);
+    }
+
+    @Test
     void theChatSaysSoWhenAPlayerWasNeverTraded() {
         check(week(17, AFTER_WEEK_16));
         llm.resetAll();

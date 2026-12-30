@@ -50,7 +50,7 @@ public class RosterMoveAnswers {
      *
      * @param reference the player, by name or Sleeper id
      * @param why true to explain the last message Otto sent about him;
-     *        with no such message, his trade is described instead
+     *        with no such message, the stats behind his trade are given instead
      * @return the answer, or why there is none
      */
     ToolAnswer<Answer> answer(String reference, boolean why, Instant now) {
@@ -61,14 +61,15 @@ public class RosterMoveAnswers {
                                 .equals(event.facts().get("playerId"))))
                         .map(event -> event.facts().get(RosterMove.WHY_FACT)) : Optional.empty();
                 yield sent.map(message -> answered(player, message))
-                        .orElseGet(() -> trade(player));
+                        .orElseGet(() -> trade(player, why));
             }
         };
     }
 
-    private ToolAnswer<Answer> trade(DirectoryPlayer player) {
+    private ToolAnswer<Answer> trade(DirectoryPlayer player, boolean why) {
         return ToolAnswer.from(loader.week(), week -> switch (moves.tradeOf(player, week)) {
-            case TradeRecord.Traded(String message) -> answered(player, message);
+            case TradeRecord.Traded(String message, String behind) ->
+                    answered(player, why ? behind : message);
             case TradeRecord.NotTraded _ -> ToolAnswer.unavailable(
                     "I have no NFL trade on record for %s this season"
                             .formatted(player.fullName()));

@@ -70,7 +70,8 @@ public class PlayerTools {
                     player who was traded or hurt, not the one to pick up.""")
             String player,
             @ToolParam(required = false, description = """
-                    true when the user asks why Otto sent its message.""")
+                    true when the user asks why, after Otto's message or after
+                    your own answer about the trade.""")
             Boolean why, ToolContext context) {
         return CheckedAnswers.of(context).offer(
                 rosterMoves.answer(player, Boolean.TRUE.equals(why), clock.instant()),
