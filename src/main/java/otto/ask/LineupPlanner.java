@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -330,10 +331,17 @@ public class LineupPlanner {
         return new SlotChoice.Found(index);
     }
 
+    /** Returns the player {@link #recommend} puts in each starting slot, null where nobody fits. */
+    List<String> bestLineup(UserWeek team, Instant now) {
+        Map<Integer, String> optimal = optimalLineup(team, now, movablePoints(team, now));
+        return IntStream.range(0, team.slots().size()).mapToObj(optimal::get).toList();
+    }
+
     /**
      * The optimal legal lineup as slot index to player id. Locked
      * starters keep their slots; the optimizer fills the rest with the
-     * players the user can still move.
+     * players the user can still move. When those are the players who
+     * start now, everyone keeps his slot.
      */
     private Map<Integer, String> optimalLineup(UserWeek team, Instant now,
             Map<String, Double> movable) {
@@ -358,7 +366,15 @@ public class LineupPlanner {
 
         Map<Integer, String> optimal = new LinkedHashMap<>(fixed);
         assigned.forEach((openIndex, playerId) -> optimal.put(openSlots.get(openIndex), playerId));
-        return optimal;
+
+        Map<Integer, String> current = new LinkedHashMap<>();
+        for (int index = 0; index < slots.size(); index++) {
+            if (team.starterAt(index) != null) {
+                current.put(index, team.starterAt(index));
+            }
+        }
+        return Set.copyOf(current.values()).equals(Set.copyOf(optimal.values())) ? current
+                : optimal;
     }
 
     /**

@@ -5,7 +5,9 @@ import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -49,11 +51,12 @@ public final class RosterMoveLeague {
 
     private final WireMockServer sleeper;
     private final int week;
-    private final Instant now;
+    private Instant kickoff;
     private final ObjectNode league;
     private final ArrayNode rosters;
     private final ObjectNode projections = projections();
     private final ObjectNode players = playersFile();
+    private final Map<String, Instant> kickoffs = new HashMap<>();
 
     /**
      * Starts from the healthy league, where the user rosters neither
@@ -63,7 +66,7 @@ public final class RosterMoveLeague {
     public RosterMoveLeague(WireMockServer sleeper, int week, Instant now) {
         this.sleeper = sleeper;
         this.week = week;
-        this.now = now;
+        this.kickoff = now.plus(Duration.ofDays(3));
         this.league = (ObjectNode) read("sleeper/league-in-season.json");
         ((ObjectNode) league.get("settings")).put("playoff_round_type", 1);
         this.rosters = (ArrayNode) read("sleeper/rosters.json");
@@ -161,6 +164,17 @@ public final class RosterMoveLeague {
         return this;
     }
 
+    public RosterMoveLeague everyGameAt(Instant kickoff) {
+        this.kickoff = kickoff;
+        return this;
+    }
+
+    /** Moves the kickoff of a team's game, which every other game starts with otherwise. */
+    public RosterMoveLeague kickingOff(String team, Instant kickoff) {
+        kickoffs.put(team, kickoff);
+        return this;
+    }
+
     /** Stubs every Sleeper answer a Check in this week reads. */
     public void stub() {
         SleeperStubs.healthyInSeason(sleeper);
@@ -179,7 +193,8 @@ public final class RosterMoveLeague {
                 OttoJson.MAPPER.createArrayNode());
     }
 
-    private RosterMoveLeague starting(String playerId, int slot) {
+    /** Puts a player in a starting slot and off the roster whoever held it. */
+    public RosterMoveLeague starting(String playerId, int slot) {
         ArrayNode starters = (ArrayNode) rosters.get(USER).get("starters");
         String displaced = starters.get(slot).asText();
         starters.set(slot, playerId);
@@ -239,7 +254,8 @@ public final class RosterMoveLeague {
             game.put("status", "pre_game").put("week", week).put("season", "2026")
                     .put("season_type", "regular").put("sport", "nfl")
                     .put("game_id", "2026%02d%s".formatted(week, home))
-                    .put("start_time", now.plus(Duration.ofDays(3)).toEpochMilli());
+                    .put("start_time", kickoffs.getOrDefault(away, kickoffs.getOrDefault(home,
+                            kickoff)).toEpochMilli());
             game.putObject("metadata").put("home_team", home).put("away_team", away);
         }
         return games;

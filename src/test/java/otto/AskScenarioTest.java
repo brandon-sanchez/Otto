@@ -16,6 +16,7 @@ import otto.webhook.TelegramWebhook;
 import otto.webhook.WebhookResult;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.matching;
 import static com.github.tomakehurst.wiremock.client.WireMock.notContaining;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
@@ -75,11 +76,12 @@ class AskScenarioTest extends WireSeamTest {
         ask("lineup");
 
         telegram.verify(1, postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))
-                .withRequestBody(containing("Here's your week 2 lineup."))
+                .withRequestBody(containing("Here's your week 2 lineup with that move:"))
                 .withRequestBody(containing(
                         "⬆️ Start <b>Josh Jacobs</b> over James Cook, +3.5 points"))
                 .withRequestBody(containing("Projected <b>145.0 → 148.5</b>"))
-                .withRequestBody(containing("----- BENCH -----"))
+                .withRequestBody(matching("(?s).*⬆️ Start <b>Josh Jacobs</b>.*with that move:"
+                        + "\\\\n\\\\n----- STARTERS -----.*----- BENCH -----.*"))
                 .withRequestBody(notContaining(LINEUP_PHRASE))
                 .withRequestBody(notContaining("99.9")));
         llm.verify(1, postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))

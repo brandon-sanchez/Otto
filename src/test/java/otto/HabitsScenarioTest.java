@@ -224,7 +224,7 @@ class HabitsScenarioTest extends WireSeamTest {
             checkInWeek(week);
         }
         String answer = "Starting Questionable players cost you 20.0 points: 2 of the 3 sat "
-                + "out, when about 70.7% of Questionable players played in 2025.";
+                + "out, when about 71% of good Questionable players have played.";
         OutboundStubs.llmAdvisesOn(llm, HABITS_REQUEST, habitAnswer(answer));
         OutboundStubs.llmCallsToolThenPhrases(llm, "review_habits", "{}", "Here it is.");
 
@@ -235,7 +235,7 @@ class HabitsScenarioTest extends WireSeamTest {
                 .withRequestBody(containing("questionableStarts\\\":\\\"3"))
                 .withRequestBody(containing("played\\\":\\\"1"))
                 .withRequestBody(containing("satOut\\\":\\\"2"))
-                .withRequestBody(containing("baseRate\\\":\\\"70.7%"))
+                .withRequestBody(containing("baseRate\\\":\\\"71%"))
                 .withRequestBody(containing("pointsLost\\\":\\\"20.0")));
         assertThat(onlyHabitsRecord().outcome()).isEqualTo(new Outcome.Sent(answer));
     }
@@ -266,7 +266,7 @@ class HabitsScenarioTest extends WireSeamTest {
             checkInWeek(week);
         }
         String answer = "Starting Questionable players cost you 30.0 points: 3 of them sat "
-                + "out, when about 70.7% of Questionable players played in 2025.";
+                + "out, when about 71% of good Questionable players have played.";
         OutboundStubs.llmAdvisesOn(llm, HABITS_REQUEST, habitAnswer(answer));
         OutboundStubs.llmCallsToolThenPhrases(llm, "review_habits", "{}", "Here it is.");
 

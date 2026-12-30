@@ -28,6 +28,7 @@ final class TeamRun {
 
     private static final String FEED_PATH = "/rss/news";
     private static final String INJURY_PAGE_PATH = "/team/injury-report/";
+    private static final String INJURY_REPORT = "injury-report";
 
     private static final int SEEN_PER_TEAM = 100;
 
@@ -237,7 +238,7 @@ final class TeamRun {
                     .formatted(report.week(), postWeek.get()));
             return false;
         }
-        keep(post, report.week(), "injury-report", report.players());
+        keep(post, report.week(), INJURY_REPORT, report.players());
         return true;
     }
 
@@ -305,6 +306,11 @@ final class TeamRun {
      */
     private static String storyId(String report, String week) {
         return report + ":" + week;
+    }
+
+    /** Returns the story id a team's injury report is kept under for a week such as {@code REG-10}. */
+    static String injuryReportId(String week) {
+        return storyId(INJURY_REPORT, week);
     }
 
     private Optional<String> pathOnTeamSite(String link) {

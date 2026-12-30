@@ -4,7 +4,12 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import otto.nflverse.InjuryReports.Practice;
 
 /**
  * What a team's own report says about one player: his practice
@@ -29,14 +34,16 @@ record TeamFact(String player, String position, String injury,
     }
 
     enum Participation {
-        DID_NOT_PRACTICE("did not practice"),
-        LIMITED("limited"),
-        FULL("full");
+        DID_NOT_PRACTICE("did not practice", Practice.DID_NOT_PRACTICE),
+        LIMITED("limited", Practice.LIMITED),
+        FULL("full", Practice.FULL);
 
         private final String words;
+        private final Practice practice;
 
-        Participation(String words) {
+        Participation(String words, Practice practice) {
             this.words = words;
+            this.practice = practice;
         }
     }
 
@@ -48,6 +55,32 @@ record TeamFact(String player, String position, String injury,
         OUT,
         DOUBTFUL,
         QUESTIONABLE
+    }
+
+    private static final String LISTED_QUESTIONABLE = "listed as questionable";
+
+    private static final Pattern INJURY = Pattern.compile("^Injury: (.+?)\\.(?: Practice: |$)");
+    private static final Pattern LAST_PRACTICE = Pattern.compile(
+            "Practice: (?:.*, )?\\w+ ([a-z ]+)\\.$");
+
+    static boolean saysQuestionable(ResearchItem report) {
+        return report.headline().endsWith(LISTED_QUESTIONABLE);
+    }
+
+    static Optional<String> injuryIn(String detail) {
+        return firstGroup(INJURY, detail);
+    }
+
+    static Optional<Practice> lastPracticeIn(String detail) {
+        return firstGroup(LAST_PRACTICE, detail).flatMap(words -> Stream.of(Participation.values())
+                .filter(participation -> participation.words.equals(words))
+                .map(participation -> participation.practice)
+                .findFirst());
+    }
+
+    private static Optional<String> firstGroup(Pattern pattern, String detail) {
+        return Optional.ofNullable(detail).map(pattern::matcher).filter(Matcher::find)
+                .map(found -> found.group(1));
     }
 
     static TeamFact inactive(String player, String position) {
@@ -75,7 +108,7 @@ record TeamFact(String player, String position, String injury,
         String what = gameStatus().map(designation -> switch (designation) {
             case OUT -> "ruled out";
             case DOUBTFUL -> "listed as doubtful";
-            case QUESTIONABLE -> "listed as questionable";
+            case QUESTIONABLE -> LISTED_QUESTIONABLE;
         }).orElse("practice participation");
         return "%s injury report, %s: %s %s".formatted(teamName, week, player, what);
     }

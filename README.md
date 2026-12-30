@@ -109,9 +109,10 @@ otto: Isaiah Likely played 88% of snaps in week 10 (57 snaps).
 ```text
 you:  who should I start this week
 
-otto: Here's your week 2 lineup.
-      ⬆️ Start Josh Jacobs over James Cook, +3.5 points
+otto: ⬆️ Start Josh Jacobs over James Cook, +3.5 points
       Projected 145.0 → 148.5
+
+      Here's your week 2 lineup with that move:
 
       ----- STARTERS -----
       QB: Josh Allen 24.1
@@ -172,7 +173,7 @@ otto: 📉 Buy low: George Pickens, 4.6 points a game below his usage
 
 You can ask about:
 
-- **Your lineup.** The best lineup for this week or a later one, one player or another at flex, and what a change would do to your projected total.
+- **Your lineup.** The best lineup for this week or a later one, one player or another at flex, and what a change would do to your projected total. When a starter is Questionable, it says how likely he is to play, going by how much he practiced, and who can still replace him at kickoff.
 - **Waivers.** The best free agents at a position, who to drop for one, and what to bid. "Focus on TE this week" steers the next waiver board.
 - **Your team.** Where it is strong or thin against every team in the league, with numbers, and up to three moves to fix it. Whether you are contending or rebuilding, and every other team's direction.
 - **Trades.** Whether a trade is fair, priced two ways: what it does for each roster this season, and what both sides are worth on the trade market. Named offers to send to named managers, with why each one would say yes. Near and after the deadline, answers say whether trading is still open.
