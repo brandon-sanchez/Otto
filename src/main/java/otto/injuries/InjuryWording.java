@@ -14,9 +14,10 @@ import otto.injuries.Doubt.Chance;
 import otto.nflverse.InjuryReports.Practice;
 
 /**
- * Writes what to do about a hurt player: the action in bold, one plain
- * reason and the next step, each a paragraph of its own so a user in a hurry can
- * read only the first. Numbers stay in the "why?".
+ * Writes what to do about a hurt player: the action in bold as a
+ * headline of its own, so a user in a hurry can read only that, then one plain
+ * reason and the next step. Numbers stay in the "why?", which adds to those and
+ * never says them again.
  */
 final class InjuryWording {
 
@@ -31,7 +32,12 @@ final class InjuryWording {
             boolean benchStillOpen) {
     }
 
-    static InjuryNote start(Doubt doubt, Optional<Cover> cover) {
+    /** How a reason opens: "He's" right under the headline, or his name when it stands apart. */
+    enum Subject {
+        PRONOUN, NAME
+    }
+
+    static InjuryNote start(Doubt doubt, Optional<Cover> cover, Subject subject) {
         boolean late = cover.filter(known -> late(known.kickoff())).isPresent();
         String player = TelegramHtml.escape(doubt.player());
         String action = switch (doubt.chance()) {
@@ -47,7 +53,9 @@ final class InjuryWording {
         String next = doubt.almostCertain() ? ""
                 : cover.map(known -> PARAGRAPH + plan(doubt, known)).orElse("");
         return new InjuryNote(doubt.playerId(), doubt.player(),
-                TelegramHtml.bold(action.formatted(player)) + PARAGRAPH + "He's Questionable"
+                TelegramHtml.bold(action.formatted(player)),
+                (subject == Subject.NAME ? surname(doubt.player()) + " is" : "He's")
+                        + " Questionable"
                         + doubt.injury().map(injury -> " with " + injury).orElse("") + when
                         + likelihood(doubt.chance(), !when.isEmpty()) + next,
                 why(doubt));
@@ -140,22 +148,22 @@ final class InjuryWording {
             case Chance.TooLittleToGoOn _ -> ", and I don't have enough to go on.";
         };
         return new InjuryNote(doubt.playerId(), doubt.player(),
-                TelegramHtml.bold(headline.formatted(TelegramHtml.escape(doubt.player())))
-                        + PARAGRAPH + "He's Questionable"
+                TelegramHtml.bold(headline.formatted(TelegramHtml.escape(doubt.player()))),
+                "He's Questionable"
                         + doubt.injury().map(injury -> " with " + injury).orElse("") + likelihood,
                 why(doubt));
     }
 
     static InjuryNote alreadyKickedOff(String playerId, String player) {
         return new InjuryNote(playerId, player, TelegramHtml.bold(
-                "It's too late to change %s this week.".formatted(TelegramHtml.escape(player)))
-                + PARAGRAPH + "His game has already started.",
+                "It's too late to change %s this week.".formatted(TelegramHtml.escape(player))),
+                "His game has already started.",
                 "Sleeper locks a player when his game kicks off.");
     }
 
     static InjuryNote doubtful(String playerId, String player, Optional<String> injury) {
         return new InjuryNote(playerId, player, TelegramHtml.bold("Don't count on %s this week."
-                .formatted(TelegramHtml.escape(player))) + PARAGRAPH + "He's Doubtful"
+                .formatted(TelegramHtml.escape(player))), "He's Doubtful"
                 + injury.map(each -> " with " + each).orElse("")
                 + ", and players listed that way almost never play.",
                 "Since 2023, only 1 of 179 fantasy players listed as Doubtful has played.");
@@ -187,14 +195,15 @@ final class InjuryWording {
                         : "players averaging under %.0f points".formatted(PlayOdds.REGULAR_POINTS);
                 String sentence = switch (odds.practice()) {
                     case FULL -> "Since 2023, %s who practiced in full have played %s.";
-                    case LIMITED -> "He got in a limited practice. Since 2023, %s in that spot "
-                            + "have played %s.";
+                    case LIMITED -> (odds.verdict() == PlayOdds.Verdict.UNSURE ? ""
+                            : "He got in a limited practice. ")
+                            + "Since 2023, %s in that spot have played %s.";
                     case DID_NOT_PRACTICE -> "Since 2023, %s who didn't practice have played %s.";
                 };
                 yield sentence.formatted(who, odds.howOften());
             }
-            case Chance.NoFinalReport _ -> "How much he practiced late in the week says the most, "
-                    + "and I haven't seen his team's final injury report yet.";
+            case Chance.NoFinalReport _ -> "How much he practices late in the week says the most, "
+                    + "so ask me again once that report is out.";
             case Chance.TooLittleToGoOn _ -> "I compare players by how much they practiced and "
                     + "how much they've scored this season, and I'm missing one of those for him.";
         };

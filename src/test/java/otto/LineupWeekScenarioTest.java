@@ -122,7 +122,8 @@ class LineupWeekScenarioTest extends WireSeamTest {
                 .contains("8 of your 9 starters have already played and are locked")
                 .contains("Jordan Love")
                 .contains("Josh Jacobs")
-                .contains("I'd keep your lineup as it is")
+                .startsWith("<b>Keep your lineup as it is.</b>\n\nWeek 10 isn't over yet.")
+                .contains("\n\nNobody you can still move projects more")
                 .contains("You can also ask me about week 11.")
                 .doesNotContain("+0.0")
                 .doesNotContain("The model's own words.");

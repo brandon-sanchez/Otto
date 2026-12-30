@@ -20,6 +20,7 @@ import otto.directory.PlayerDirectory;
 import otto.directory.PlayerDirectoryStore;
 import otto.directory.PlayerHealth;
 import otto.injuries.InjuryWording.Cover;
+import otto.injuries.InjuryWording.Subject;
 import otto.league.LeagueWeek;
 import otto.lineup.PlayerPositions;
 import otto.settings.SettingsStore;
@@ -44,7 +45,8 @@ public class QuestionableStarters {
 
     /**
      * Returns a note for each Questionable player in a lineup for the
-     * current week whose game hasn't started, in lineup order.
+     * current week whose game hasn't started, in lineup order. Each reason
+     * names its player, so it can stand apart from the headline.
      *
      * <p>Side effects: storage reads for each of them.
      *
@@ -52,9 +54,27 @@ public class QuestionableStarters {
      */
     public List<InjuryNote> notes(LeagueWeek league, RosterSnapshot roster, List<String> lineup,
             Instant now) {
+        return notes(league, roster, lineup, Subject.NAME, now);
+    }
+
+    /**
+     * Returns the note about one of the user's starters, to be read on its
+     * own; empty when he doesn't start, isn't Questionable or has kicked off.
+     *
+     * <p>Side effects: storage reads for each Questionable starter.
+     */
+    Optional<InjuryNote> about(String playerId, LeagueWeek league, RosterSnapshot roster,
+            Instant now) {
+        return notes(league, roster, roster.starters(), Subject.PRONOUN, now).stream()
+                .filter(note -> note.playerId().equals(playerId))
+                .findFirst();
+    }
+
+    private List<InjuryNote> notes(LeagueWeek league, RosterSnapshot roster, List<String> lineup,
+            Subject subject, Instant now) {
         Backups backups = new Backups(roster, league.week(), lineup, now);
         return questionable(league, roster, lineup, now)
-                .map(playerId -> note(playerId, league, roster, backups))
+                .map(playerId -> note(playerId, league, roster, backups, subject))
                 .toList();
     }
 
@@ -85,7 +105,7 @@ public class QuestionableStarters {
                 Cover cover = cover(playerId, kickoff(playerId, league, roster).orElseThrow(),
                         league, roster, backups);
                 if (!told.test(playerId) && cover.backup().filter(Backup::pickup).isPresent()) {
-                    notes.add(InjuryWording.start(doubt, Optional.of(cover)));
+                    notes.add(InjuryWording.start(doubt, Optional.of(cover), Subject.PRONOUN));
                 }
             }
         }
@@ -138,11 +158,12 @@ public class QuestionableStarters {
     }
 
     private InjuryNote note(String playerId, LeagueWeek league, RosterSnapshot roster,
-            Backups backups) {
+            Backups backups, Subject subject) {
         Doubt doubt = doubt(playerId, league, roster);
         return InjuryWording.start(doubt, kickoff(playerId, league, roster)
-                .map(kickoff -> doubt.almostCertain() ? new Cover(kickoff, Optional.empty(), false, true)
-                        : cover(playerId, kickoff, league, roster, backups)));
+                .map(kickoff -> doubt.almostCertain()
+                        ? new Cover(kickoff, Optional.empty(), false, true)
+                        : cover(playerId, kickoff, league, roster, backups)), subject);
     }
 
     private Doubt doubt(String playerId, LeagueWeek league, RosterSnapshot roster) {
