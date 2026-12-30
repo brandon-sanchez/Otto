@@ -172,6 +172,9 @@ final class HoldWording {
             case Return.WeeksOut(int fewest, int most, Cited _) ->
                     "He's out%s, and the news says he'll miss %s%s".formatted(injury,
                             weeks(fewest, most), beforeYourSeasonEnds);
+            case Return.WeeksOnReserve(int fewest, int most, Cited _, LocalDate _) ->
+                    "He's on injured reserve%s and will probably miss %s%s".formatted(injury,
+                            weeks(fewest, most), beforeYourSeasonEnds);
             case Return.DueBack(int week, Cited _) ->
                     "He's out%s, and the news says he's due back in week %d%s".formatted(injury,
                             week, beforeYourSeasonEnds);
@@ -220,6 +223,8 @@ final class HoldWording {
         String behind = switch (out.expected()) {
             case Return.SeasonOver(Cited source) -> quoted(source);
             case Return.WeeksOut(int _, int _, Cited source) -> quoted(source);
+            case Return.WeeksOnReserve(int _, int _, Cited source, LocalDate since) ->
+                    quoted(source) + "\n\n" + reserveRule(since);
             case Return.DueBack(int _, Cited source) -> quoted(source);
             case Return.NoTimetable(Cited source) -> quoted(source);
             case Return.Overdue(Cited source) -> quoted(source);

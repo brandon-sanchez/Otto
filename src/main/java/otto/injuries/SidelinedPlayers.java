@@ -101,10 +101,10 @@ class SidelinedPlayers {
 
     /** Moves the short end of a story's range up to the first week the reserve rule allows. */
     private static Return noSoonerThan(Return rule, Return story, int week) {
-        return rule instanceof Return.ReservedUntil until
+        return rule instanceof Return.ReservedUntil(LocalDate since, int allowed)
                 && story instanceof Return.WeeksOut(int fewest, int most, Cited source)
-                ? new Return.WeeksOut(Math.max(fewest, until.week() - week), most, source)
-                : story;
+                && week + fewest < allowed
+                ? new Return.WeeksOnReserve(allowed - week, most, source, since) : story;
     }
 
     private Optional<Return> reported(DirectoryPlayer player, Optional<String> gsisId,
@@ -227,6 +227,8 @@ class SidelinedPlayers {
         return switch (expected) {
             case Return.SeasonOver _ -> Timing.TOO_LATE;
             case Return.WeeksOut out -> between(week + out.fewest(), week + out.most(), last);
+            case Return.WeeksOnReserve out ->
+                    between(week + out.fewest(), week + out.most(), last);
             case Return.DueBack due -> between(due.week(), due.week(), last);
             case Return.ReservedForTheYear _ -> Timing.TOO_LATE;
             case Return.ReservedUntil until -> between(until.week(), until.week(), last);
