@@ -89,8 +89,8 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
 
     private static String note(String text) {
         return Arrays.stream(text.split("\n\n"))
-                .dropWhile(paragraph -> !paragraph.contains("He's Questionable"))
-                .takeWhile(paragraph -> !paragraph.startsWith("-----"))
+                .dropWhile(paragraph -> !paragraph.startsWith("<b>"))
+                .takeWhile(paragraph -> !paragraph.startsWith("You can also ask"))
                 .collect(Collectors.joining("\n\n"));
     }
 
@@ -103,14 +103,19 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
         String answer = lineup();
 
         assertThat(note(answer)).isEqualTo("""
-                <b>Start Josh Jacobs, but have a backup ready.</b> He's Questionable with a rib \
+                <b>Start Josh Jacobs, but have a backup ready.</b>
+
+                He's Questionable with a rib \
                 injury and doesn't play until Monday night. Players like him usually play, so \
                 I'd stick with him.
 
                 I'd put him in your Flex spot and move James Cook to RB. If Jacobs is ruled \
                 out, you can still swap Harrison Wallace III in, because he also plays \
                 Monday.""");
-        assertThat(answer).contains("\n\n----- STARTERS -----").doesNotContain("\n\n\n");
+        assertThat(answer)
+                .containsSubsequence("lineup.\n\n----- STARTERS -----", "----- BENCH -----",
+                        "I'd keep your lineup as it is", "<b>Start Josh Jacobs")
+                .doesNotContain("\n\n\n");
     }
 
     @Test
@@ -135,7 +140,7 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
     void aFullPracticeNeedsNoBackup() throws Exception {
         jacobs("Shoulder", FULL);
 
-        assertThat(note(lineup())).isEqualTo("<b>Start Josh Jacobs like normal.</b> He's "
+        assertThat(note(lineup())).isEqualTo("<b>Start Josh Jacobs like normal.</b>\n\nHe's "
                 + "Questionable with a shoulder injury, but he practiced in full, and players "
                 + "who do that almost always play.");
     }
@@ -146,7 +151,9 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
         league.userRosters(RosterMoveLeague.BIGSBY);
 
         assertThat(note(lineup())).isEqualTo("""
-                <b>Have someone ready for Josh Jacobs.</b> He's Questionable with a heel injury \
+                <b>Have someone ready for Josh Jacobs.</b>
+
+                He's Questionable with a heel injury \
                 and didn't practice, so it's close to a coin flip.
 
                 If he's active on Sunday, I'd still start him. If he's not, I'd go with Tank \
@@ -155,7 +162,7 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
 
     @Test
     void withoutAFinalReportNoOddsAreGiven() throws Exception {
-        assertThat(note(lineup())).startsWith("<b>Keep an eye on Josh Jacobs.</b> He's "
+        assertThat(note(lineup())).startsWith("<b>Keep an eye on Josh Jacobs.</b>\n\nHe's "
                 + "Questionable. I haven't seen his team's final injury report yet, so I can't "
                 + "say how likely he is to play.");
     }
@@ -164,7 +171,7 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
     void aReportWithoutAPracticeLevelGivesNoOdds() throws Exception {
         jacobs("Heel", "");
 
-        assertThat(note(lineup())).startsWith("<b>Keep an eye on Josh Jacobs.</b> He's "
+        assertThat(note(lineup())).startsWith("<b>Keep an eye on Josh Jacobs.</b>\n\nHe's "
                 + "Questionable with a heel injury. I don't have enough to go on to say how "
                 + "likely he is to play.");
     }

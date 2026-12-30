@@ -15,7 +15,8 @@ import otto.nflverse.InjuryReports.Practice;
 
 /**
  * Writes what to do about a hurt player: the action in bold, one plain
- * reason, a blank line and the next step. Numbers stay in the "why?".
+ * reason and the next step, each a paragraph of its own so a user in a hurry can
+ * read only the first. Numbers stay in the "why?".
  */
 final class InjuryWording {
 
@@ -46,7 +47,7 @@ final class InjuryWording {
         String next = doubt.almostCertain() ? ""
                 : cover.map(known -> PARAGRAPH + plan(doubt, known)).orElse("");
         return new InjuryNote(doubt.playerId(), doubt.player(),
-                TelegramHtml.bold(action.formatted(player)) + " He's Questionable"
+                TelegramHtml.bold(action.formatted(player)) + PARAGRAPH + "He's Questionable"
                         + doubt.injury().map(injury -> " with " + injury).orElse("") + when
                         + likelihood(doubt.chance(), !when.isEmpty()) + next,
                 why(doubt));

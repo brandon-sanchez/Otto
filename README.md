@@ -110,8 +110,6 @@ otto: Isaiah Likely played 88% of snaps in week 10 (57 snaps).
 you:  who should I start this week
 
 otto: Here's your week 2 lineup.
-      ⬆️ Start Josh Jacobs over James Cook, +3.5 points
-      Projected 145.0 → 148.5
 
       ----- STARTERS -----
       QB: Josh Allen 24.1
@@ -122,6 +120,9 @@ otto: Here's your week 2 lineup.
       RB: James Cook 13.0 ⬇️
       QB: Patrick Mahomes 22.0 💤 BYE
       ...
+
+      ⬆️ Start Josh Jacobs over James Cook, +3.5 points
+      Projected 145.0 → 148.5
 ```
 
 ```text
