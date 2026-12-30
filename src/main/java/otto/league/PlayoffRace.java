@@ -83,13 +83,14 @@ public record PlayoffRace(List<RosterSnapshot> seeded, int playoffTeams) {
      * spot, or minus its deficit to the last team in when it doesn't, in
      * games, a tie counted as half a win.
      */
-    private double margin(RosterSnapshot team) {
+    public double margin(RosterSnapshot team) {
         boolean inASpot = seed(team) <= playoffTeams;
         RosterSnapshot line = seeded.get(inASpot ? playoffTeams : playoffTeams - 1);
         return wins(team) - wins(line);
     }
 
-    private int seed(RosterSnapshot team) {
+    /** Returns where the team stands in the league, 1 for first. */
+    public int seed(RosterSnapshot team) {
         for (int index = 0; index < seeded.size(); index++) {
             if (seeded.get(index).rosterId() == team.rosterId()) {
                 return index + 1;
