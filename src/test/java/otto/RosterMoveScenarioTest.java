@@ -91,7 +91,9 @@ class RosterMoveScenarioTest extends WireSeamTest {
         check(week(6, AFTER_THE_TRADE).startingHarrison());
 
         onlyMoveReads("""
-                🔁 <b>Start Josh Jacobs over Marvin Harrison Jr. this week.</b> Harrison was \
+                🔁 <b>Start Josh Jacobs over Marvin Harrison Jr. this week.</b>
+
+                Harrison was \
                 just traded to Houston, so I'd wait and see how much they use him.
 
                 Don't drop Harrison though. I'll text you if he's worth starting again.""", """
@@ -131,7 +133,9 @@ class RosterMoveScenarioTest extends WireSeamTest {
         check(week(7, AFTER_THE_TRADE.plus(Duration.ofDays(7))).startingHarrison());
 
         onlyMoveReads("""
-                🔁 <b>Start Josh Jacobs over Marvin Harrison Jr. this week.</b> Harrison didn't \
+                🔁 <b>Start Josh Jacobs over Marvin Harrison Jr. this week.</b>
+
+                Harrison didn't \
                 get much work in his first game for Houston, so I'd sit him for now.
 
                 Don't drop him yet though, because that was only one game.""", """
@@ -147,7 +151,7 @@ class RosterMoveScenarioTest extends WireSeamTest {
         check(week(13, Instant.parse("2026-12-01T18:00:00Z")).benchingHarrison()
                 .projecting(RosterMoveLeague.HARRISON, 150));
 
-        onlyMoveReads("🔁 <b>Start Marvin Harrison Jr. over James Cook this week.</b> Harrison has "
+        onlyMoveReads("🔁 <b>Start Marvin Harrison Jr. over James Cook this week.</b>\n\nHarrison has "
                 + "been scoring about twice as much since he got traded to Houston.", """
                 He went from 3 targets a game in Arizona to 4 in Houston, and from 4.9 points a \
                 game to 8.6.
@@ -177,7 +181,9 @@ class RosterMoveScenarioTest extends WireSeamTest {
         check(week(17, AFTER_WEEK_16).startingBarkley().withAFullRoster());
 
         onlyMoveReads("""
-                ➕ <b>Pick up Tank Bigsby.</b> Saquon Barkley is on injured reserve for the rest \
+                ➕ <b>Pick up Tank Bigsby.</b>
+
+                Saquon Barkley is on injured reserve for the rest \
                 of the regular season, so I'd move him to your IR spot and add Bigsby for now.
 
                 Bigsby could turn into a starter or flex option later, but this week I'd start \

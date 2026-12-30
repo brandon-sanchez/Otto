@@ -66,7 +66,9 @@ class RosterMoveSigningScenarioTest extends WireSeamTest {
 
         String why = moves().getFirst().facts().get("why");
         assertThat(onlyMessage()).isEqualTo("""
-                ➕ <b>Drop Chris Rodriguez Jr. for J.K. Dobbins.</b> The Jaguars signed Dobbins and \
+                ➕ <b>Drop Chris Rodriguez Jr. for J.K. Dobbins.</b>
+
+                The Jaguars signed Dobbins and \
                 he's taken over Rodriguez's carries, so I'd make the swap now.
 
                 Dobbins could turn into a starter or flex option later, but I'd keep him on your \
@@ -94,7 +96,7 @@ class RosterMoveSigningScenarioTest extends WireSeamTest {
     void aDynastyManagerIsNotToldToDropHim() {
         check(rosteringRodriguez().dynasty());
 
-        assertThat(onlyMessage()).startsWith("➕ <b>Pick up J.K. Dobbins.</b> The Jaguars signed "
+        assertThat(onlyMessage()).startsWith("➕ <b>Pick up J.K. Dobbins.</b>\n\nThe Jaguars signed "
                 + "Dobbins and he's taken over Rodriguez's carries, so I'd use your open roster "
                 + "spot on him.");
     }

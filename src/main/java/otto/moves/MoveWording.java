@@ -15,9 +15,9 @@ import otto.nflverse.Transactions.Kind;
 import otto.nflverse.Transactions.Move;
 
 /**
- * Writes roster move messages. Each opens with the action in bold and one
- * plain reason, then leaves a blank line before the next step. The numbers
- * behind it stay out of the message and go in the answer to "why?".
+ * Writes roster move messages. The action in bold, one plain reason and
+ * the next step are each a paragraph of their own, so a user in a hurry can
+ * read only the first. The numbers behind it stay out of the message and go in the answer to "why?".
  */
 final class MoveWording {
 
@@ -90,7 +90,7 @@ final class MoveWording {
     private static Text trade(Swap swap, String reason, String why) {
         String action = TelegramHtml.bold("Start %s over %s this week.".formatted(swap.in(),
                 swap.out()));
-        return new Text(TRADE + action + " " + reason, why + PARAGRAPH
+        return new Text(TRADE + action + PARAGRAPH + reason, why + PARAGRAPH
                 + "This week, %s is projected for %s and %s for %s.".formatted(surname(swap.in()),
                         points(swap.inPoints()), surname(swap.out()), number(swap.outPoints())));
     }
@@ -212,7 +212,7 @@ final class MoveWording {
                     .formatted(pickup);
         };
         String message = PICKUP + bold("Pick up %s.", backfill.pickup().player())
-                + " %s is on injured reserve %s, so %s".formatted(
+                + PARAGRAPH + "%s is on injured reserve %s, so %s".formatted(
                         TelegramHtml.escape(backfill.hurt()), out, advice)
                 + PARAGRAPH + thisWeek(backfill.thisWeek(), pickup,
                         finalWeek ? "next year" : "later");
@@ -289,7 +289,8 @@ final class MoveWording {
             case DROP_SOMEONE -> "I'd add him. You'll need to drop someone to make room.";
             case DROP_HIM, HURT_PLAYER_TO_IR -> "I'd make the swap now.";
         };
-        String message = PICKUP + action + " The %s signed %s and he's taken over %s's %s, so %s"
+        String message = PICKUP + action + PARAGRAPH
+                + "The %s signed %s and he's taken over %s's %s, so %s"
                 .formatted(TeamNames.nickname(takeover.team()), newcomer, loser,
                         takeover.runningBack() ? "carries" : "targets", advice)
                 + PARAGRAPH + thisWeek(thisWeek, newcomer, finalWeek ? "next year" : "later");
@@ -308,7 +309,7 @@ final class MoveWording {
         String newcomer = surname(newcomerName);
         String how = move.kind() == Kind.TRADED ? "traded for" : "signed";
         return new Text(TRADE + bold("See what you can get for %s.", name)
-                + " The %s %s %s, who will probably take a lot of his work.".formatted(
+                + PARAGRAPH + "The %s %s %s, who will probably take a lot of his work.".formatted(
                         TeamNames.nickname(move.to()), how, TelegramHtml.escape(newcomerName))
                 + " %s is %d, so I'd trade him before his value drops.".formatted(
                         player, age),
@@ -320,7 +321,8 @@ final class MoveWording {
             boolean back) {
         String joined = move.kind() == Kind.TRADED ? "got traded to" : "signed with";
         return new Text(TRADE + bold("Plan to keep %s.", name)
-                + " He's been scoring %s since he %s %s, so I'd hold on to him for next year."
+                + PARAGRAPH + ("He's been scoring %s since he %s %s, so I'd hold on to him for "
+                        + "next year.")
                         .formatted(howMuch(after.pointsPerGame() / before.pointsPerGame()), joined,
                                 object(move.to())),
                 "He went from %s a game %s last season to %s, and from %s a game to %d."
