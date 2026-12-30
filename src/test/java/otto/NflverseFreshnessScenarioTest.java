@@ -345,6 +345,8 @@ class NflverseFreshnessScenarioTest extends WireSeamTest {
                 Map.entry(FeedId.EXPECTED_POINTS_LAST_SEASON, new WeekStatus.Unknown(
                         "EXPECTED_POINTS_LAST_SEASON holds the 2025 season, not 2026")),
                 Map.entry(FeedId.PLAYERS,
+                        new WeekStatus.Unknown("the file has no weeks, so no week is owed by it")),
+                Map.entry(FeedId.TRANSACTIONS,
                         new WeekStatus.Unknown("the file has no weeks, so no week is owed by it")));
     }
 

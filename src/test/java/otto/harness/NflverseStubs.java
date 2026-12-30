@@ -42,6 +42,8 @@ public final class NflverseStubs {
             "/repos/nflverse/nflverse-data/releases/tags/pbp";
     public static final String PLAYERS_RELEASE_PATH =
             "/repos/nflverse/nflverse-data/releases/tags/players";
+    public static final String TRANSACTIONS_RELEASE_PATH =
+            "/repos/nflverse/nflverse-data/releases/tags/transactions";
     public static final String EXPECTED_POINTS_RELEASE_PATH =
             "/repos/ffverse/ffopportunity/releases/tags/latest-data";
 
@@ -67,6 +69,8 @@ public final class NflverseStubs {
     public static final String PBP_2026_PATH = DOWNLOAD + "pbp/play_by_play_2026.csv";
     public static final String PBP_2025_PATH = DOWNLOAD + "pbp/play_by_play_2025.csv";
     public static final String PLAYERS_PATH = DOWNLOAD + "players/players.csv";
+    public static final String TRANSACTIONS_2026_PATH =
+            DOWNLOAD + "transactions/transactions_2026.csv";
     public static final String EXPECTED_POINTS_2026_PATH =
             "/ffverse/ffopportunity/releases/download/latest-data/ep_weekly_2026.csv";
     public static final String EXPECTED_POINTS_2025_PATH =
@@ -394,6 +398,8 @@ public final class NflverseStubs {
         stubJson(nflverse, PBP_RELEASE_PATH, "nflverse/release-play-by-play.json");
         stubJson(nflverse, PLAYERS_RELEASE_PATH, "nflverse/release-players.json");
         stubJson(nflverse, EXPECTED_POINTS_RELEASE_PATH, "nflverse/release-ffopportunity.json");
+        stubJson(nflverse, TRANSACTIONS_RELEASE_PATH, "nflverse/release-transactions.json");
+        stubCsv(nflverse, TRANSACTIONS_2026_PATH, "nflverse/transactions-2026.csv");
         stubCsv(nflverse, PBP_2026_PATH, "nflverse/play-by-play-usage.csv");
         stubCsv(nflverse, PBP_2025_PATH, "nflverse/play-by-play-usage.csv");
         stubCsv(nflverse, PLAYERS_PATH, "nflverse/players-usage.csv");

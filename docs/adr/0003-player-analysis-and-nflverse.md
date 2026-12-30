@@ -338,9 +338,14 @@ per regular-season game, keyed by gsis id:
   players from this season or the last are kept. A player the file
   names no complete pick for has no draft capital: undrafted and
   unrecorded look the same in the file, so neither is claimed.
+- **The transaction list** (`transactions/transactions_YYYY.csv`) gives
+  each NFL roster move with a date and no time. Only trades and
+  injured-reserve placements are kept. `trades/trades.csv` is not used
+  for trades because nflverse stopped updating it in April 2026. A
+  player's status on Sleeper stays the source of urgent injury alerts.
 
-The register has no weeks, so it is one coverage unit, and readiness
-answers unknown for it in any week.
+The register and the transaction list have no weeks, so each is one
+coverage unit, and readiness answers unknown for them in any week.
 
 Each part of a game record is null when its source does not hold the
 player's team in that week. It is zero only when the source holds the

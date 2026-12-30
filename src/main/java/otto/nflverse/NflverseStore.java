@@ -113,6 +113,11 @@ public class NflverseStore {
         return read(Feeds.PLAYERS);
     }
 
+    /** Returns the stored trades and IR placements, or empty before their first download. */
+    public Optional<Transactions> transactions() {
+        return read(Feeds.TRANSACTIONS);
+    }
+
     /** Returns the stored Player-ID Map, or empty before it is first built. */
     public Optional<PlayerIdMap> playerIds() {
         return store.read(PLAYER_IDS, PlayerIdMap.class);
