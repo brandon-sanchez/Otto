@@ -59,6 +59,22 @@ public final class NameMatch {
                 .toList();
     }
 
+    /**
+     * Returns a name as lowercase letters and digits without a generational
+     * suffix, for matching one source's full names against another's: one
+     * prints "Kenneth Walker III" where another has "Kenneth Walker".
+     *
+     * @param name null reads as no name
+     * @return the key, empty when the name has no letters or digits
+     */
+    public static String key(String name) {
+        return Normalizer.normalize(lowered(name), Normalizer.Form.NFKD)
+                .replaceAll("[^\\p{L}\\p{N} ]", "")
+                .strip()
+                .replaceFirst("\\s+(jr|sr|ii|iii|iv|v)$", "")
+                .replace(" ", "");
+    }
+
     private static String lowered(String name) {
         return name == null ? "" : name.toLowerCase(Locale.ROOT);
     }
