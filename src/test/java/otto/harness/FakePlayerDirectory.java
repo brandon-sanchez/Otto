@@ -45,7 +45,8 @@ public final class FakePlayerDirectory {
      * @param players the directory's players, by Sleeper id
      */
     public static PlayerDirectoryStore of(Map<String, DirectoryPlayer> players) {
-        PlayerDirectory directory = new PlayerDirectory("etag", Instant.EPOCH, players, Map.of());
+        PlayerDirectory directory = new PlayerDirectory("etag", Instant.EPOCH, players, Map.of(),
+                Map.of());
         return new PlayerDirectoryStore(new JsonStore(NOTHING_STORED)) {
             @Override
             public Optional<PlayerDirectory> read() {

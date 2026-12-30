@@ -1,6 +1,7 @@
 package otto.ask;
 
 import java.time.Clock;
+import java.util.OptionalInt;
 
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
@@ -24,17 +25,19 @@ public class TeamTools {
     private final TeamWeaknesses weaknesses;
     private final TeamDirectionAnswers directions;
     private final PlayoffOddsAnswers playoffOdds;
+    private final WeekRecapAnswers recaps;
     private final Clock clock;
 
     public TeamTools(UserWeekLoader loader, LeagueAnalysis league, HabitService habits,
             TeamWeaknesses weaknesses, TeamDirectionAnswers directions,
-            PlayoffOddsAnswers playoffOdds, Clock clock) {
+            PlayoffOddsAnswers playoffOdds, WeekRecapAnswers recaps, Clock clock) {
         this.loader = loader;
         this.league = league;
         this.habits = habits;
         this.weaknesses = weaknesses;
         this.directions = directions;
         this.playoffOdds = playoffOdds;
+        this.recaps = recaps;
         this.clock = clock;
     }
 
@@ -46,6 +49,31 @@ public class TeamTools {
     public ToolAnswer<LeagueAnalysis.Standings> getStandings() {
         return ToolAnswer.from(loader.leagueWeek(),
                 week -> ToolAnswer.of(league.standings(week)));
+    }
+
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
+    @Tool(name = "explain_matchup_result", description = """
+            Why the user won or lost a week that has been played: the play
+            or player that decided it, a touchdown a penalty took back, and
+            how their score compares with the other teams. Already written:
+            send its message word for word. Call this for "how did I lose
+            last week?", "how did I win?" and "what happened in week 9?"
+            about their own matchup, and for "why?", "show me more" or "what
+            were the big plays?" after such an answer. For one player's bad
+            week, use explain_bad_week. For points left on the bench, use
+            review_habits.""")
+    public ToolAnswer<WeekRecapAnswers.Answer> explainMatchupResult(
+            @ToolParam(required = false, description = """
+                    The NFL week by its number, when the user names one or for a
+                    follow-up about a week you just explained. Omit for last week.""")
+            Integer week,
+            @ToolParam(required = false, description = """
+                    true when the user asks why, or for more, after an answer about
+                    how their week went.""")
+            Boolean why, ToolContext context) {
+        return CheckedAnswers.of(context).offer(recaps.answer(
+                week == null ? OptionalInt.empty() : OptionalInt.of(week),
+                Boolean.TRUE.equals(why), clock.instant()), WeekRecapAnswers.Answer::message);
     }
 
     @LeagueNeed(LeagueNeed.When.ALWAYS)

@@ -7,11 +7,16 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.DoubleStream;
+import java.util.stream.IntStream;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -33,9 +38,11 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 public final class PlayedSeason {
 
     private static final int USER = 0;
+    private static final int RIVAL = 1;
     private static final int EVERYONE_ELSE = 2;
     private static final int TEAMS = 12;
     private static final int LAST_WEEK = 18;
+    private static final String UNQUOTED_COMMA = ",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)";
     private static final ZoneId EASTERN = ZoneId.of("America/New_York");
 
     private final WireMockServer sleeper;
@@ -45,9 +52,15 @@ public final class PlayedSeason {
     private final ObjectNode league = (ObjectNode) read("sleeper/league-in-season.json");
     private final ArrayNode rosters = (ArrayNode) read("sleeper/rosters.json");
     private final ObjectNode players = (ObjectNode) read("sleeper/players-nfl.json");
+    private final ArrayNode users = (ArrayNode) read("sleeper/users.json");
+    private final Map<Integer, List<List<String>>> lineups = new HashMap<>();
+    private final Map<Integer, List<Double>> otherScores = new HashMap<>();
+    private String plays = "nflverse/play-by-play-bad-weeks.csv";
     private final List<String> snaps = new ArrayList<>();
     private final Set<String> uncharted = new HashSet<>();
     private final Set<String> unfinished = new HashSet<>();
+    private final Set<String> unpublished = new HashSet<>();
+    private final Map<Integer, Double> setScores = new HashMap<>();
     private final List<String> schedule = new ArrayList<>();
 
     /** @param week the week Sleeper says it is */
@@ -100,6 +113,70 @@ public final class PlayedSeason {
         return this;
     }
 
+    /**
+     * Sets the user's lineup against Sam's for one week, slot by slot, in a league
+     * with full PPR and nothing extra for a tight end.
+     */
+    public PlayedSeason against(int week, List<String> yours, List<String> sams) {
+        ((ObjectNode) league.get("scoring_settings")).remove("bonus_rec_te");
+        ((ObjectNode) users.get(RIVAL)).put("display_name", "Sam");
+        plays = "nflverse/play-by-play-recap.csv";
+        lineups.put(week, List.of(yours, sams));
+        return this;
+    }
+
+    /** Sets what the ten teams outside the user's matchup scored in one week. */
+    public PlayedSeason others(int week, double... scores) {
+        otherScores.put(week, DoubleStream.of(scores).boxed().toList());
+        return this;
+    }
+
+    /** Adds to what Sleeper scored a starter, as a bonus no single play earns would. */
+    public PlayedSeason bonus(int week, String player, double points) {
+        ObjectNode scored = (ObjectNode) season.get("points").get(String.valueOf(week));
+        scored.put(id(player), scored.path(id(player)).asDouble() + points);
+        return this;
+    }
+
+    /** nflverse hasn't published a finished game's plays yet. */
+    public PlayedSeason withoutPlays(String gameId) {
+        unpublished.add(gameId);
+        return this;
+    }
+
+    /** Adds a player who recorded nothing in nflverse's files. */
+    public PlayedSeason player(String playerId, String name, String position, String team) {
+        ObjectNode who = ((ObjectNode) season.get("players")).putObject(playerId);
+        who.put("name", name).put("position", position).put("team", team)
+                .put("gsis", "00-000" + playerId);
+        player(playerId, who);
+        return this;
+    }
+
+    /** The player has a new NFL team since the season's recorded weeks. */
+    public PlayedSeason traded(String player, String team) {
+        ((ObjectNode) players.get(id(player))).put("team", team);
+        return this;
+    }
+
+    /** The commissioner replaced what the user's team scored that week. */
+    public PlayedSeason commissionerSets(int week, double points) {
+        setScores.put(week, points);
+        return this;
+    }
+
+    /** Sets how long a playoff round is in Sleeper's numbers: 1 for a two-week final, 2 for all. */
+    public PlayedSeason playoffRounds(int type, int startWeek) {
+        ((ObjectNode) league.get("settings")).put("playoff_round_type", type)
+                .put("playoff_week_start", startWeek);
+        return this;
+    }
+
+    public PlayedSeason named(String manager) {
+        ((ObjectNode) users.get(RIVAL)).put("display_name", manager);
+        return this;
+    }
+
     /** Stubs every Sleeper and nflverse answer. */
     public void stub() {
         stubSleeper();
@@ -114,6 +191,7 @@ public final class PlayedSeason {
         body(SleeperStubs.STATE_PATH, state);
         body(SleeperStubs.LEAGUE_PATH, league);
         body(SleeperStubs.ROSTERS_PATH, rosters);
+        body(SleeperStubs.USERS_PATH, users);
         body(SleeperStubs.PLAYERS_PATH, players);
         body("/v1/projections/nfl/regular/2026/" + week, OttoJson.MAPPER.createObjectNode());
         body("/scores/nfl/regular/2026/" + week, OttoJson.MAPPER.createArrayNode());
@@ -132,10 +210,12 @@ public final class PlayedSeason {
                         entry.getValue().get("position").asText()))
                         .collect(Collectors.joining("\n")));
         text(NflverseStubs.SCHEDULE_PATH, String.join("\n", schedule));
+        text(NflverseStubs.ROSTERS_2026_PATH, weeklyRosters());
         text(NflverseStubs.STATS_2026_PATH, rows("nflverse/stats-player-week-bad-weeks.csv",
                 row -> !unfinished.contains(row.get("week") + row.get("team"))));
-        text(NflverseStubs.PBP_2026_PATH, rows("nflverse/play-by-play-bad-weeks.csv",
-                row -> !unfinished.contains(row.get("game_id"))));
+        text(NflverseStubs.PBP_2026_PATH, rows(plays,
+                row -> !unfinished.contains(row.get("game_id"))
+                        && !unpublished.contains(row.get("game_id"))));
         text(NflverseStubs.FTN_2026_PATH, rows("nflverse/ftn-charting-bad-weeks.csv", row -> {
             if (uncharted.contains(row.get("nflverse_game_id"))) {
                 List.of("is_catchable_ball", "is_drop", "is_contested_ball")
@@ -156,25 +236,67 @@ public final class PlayedSeason {
         }
     }
 
+    private String weeklyRosters() {
+        return "season,team,position,gsis_id,week,game_type,status_description_abbr\n"
+                + season.get("players").properties().stream().map(Map.Entry::getValue)
+                        .flatMap(who -> IntStream.rangeClosed(1, week).mapToObj(played ->
+                                "2026,%s,%s,%s,%d,REG,A01".formatted(nflverseTeam(who),
+                                        who.get("position").asText(), who.get("gsis").asText(),
+                                        played)))
+                        .collect(Collectors.joining("\n"));
+    }
+
     private ArrayNode matchups(int played) {
         ArrayNode matchups = OttoJson.MAPPER.createArrayNode();
         for (int roster = 0; roster < TEAMS; roster++) {
             JsonNode team = rosters.get(roster);
             ObjectNode line = matchups.addObject().put("roster_id", roster + 1)
                     .put("matchup_id", roster / 2 + 1).put("points", 0);
-            line.set("starters", team.get("starters"));
-            ArrayNode started = line.putArray("starters_points");
-            team.get("starters").forEach(starter -> started.add(0));
+            started(line, team, played, roster);
+            line.putNull("custom_points");
+            if (roster == USER && setScores.containsKey(played)) {
+                line.put("custom_points", setScores.get(played));
+            }
             line.set("players", team.get("players"));
             ObjectNode points = line.putObject("players_points");
             if (roster == EVERYONE_ELSE) {
                 season.get("points").path(String.valueOf(played)).properties().stream()
-                        .filter(entry -> !unfinished.contains(played + nflverseTeam(
-                                season.get("players").get(entry.getKey()))))
+                        .filter(entry -> finished(played, entry.getKey()))
                         .forEach(entry -> points.set(entry.getKey(), entry.getValue()));
             }
         }
         return matchups;
+    }
+
+    private void started(ObjectNode line, JsonNode team, int played, int roster) {
+        ArrayNode starters = line.putArray("starters");
+        ArrayNode points = line.putArray("starters_points");
+        if (roster >= EVERYONE_ELSE) {
+            starters.add("0");
+            points.add(otherScores.getOrDefault(played, Collections.nCopies(TEAMS, 0.0))
+                    .get(roster - EVERYONE_ELSE));
+        } else if (lineups.containsKey(played)) {
+            lineups.get(played).get(roster).forEach(player -> {
+                String playerId = id(player);
+                starters.add(playerId);
+                points.add(scored(played, playerId));
+            });
+        } else {
+            team.get("starters").forEach(starter -> {
+                starters.add(starter);
+                points.add(0);
+            });
+        }
+    }
+
+    private double scored(int played, String playerId) {
+        return finished(played, playerId) ? season.get("points")
+                .path(String.valueOf(played)).path(playerId).asDouble() : 0;
+    }
+
+    private boolean finished(int played, String playerId) {
+        JsonNode who = season.get("players").get(playerId);
+        return who == null || !unfinished.contains(played + nflverseTeam(who));
     }
 
     private static String nflverseTeam(JsonNode player) {
@@ -206,6 +328,9 @@ public final class PlayedSeason {
     }
 
     private String id(String name) {
+        if (name.matches("[A-Z]{2,3}|\\d+")) {
+            return name;
+        }
         return season.get("players").properties().stream()
                 .filter(entry -> name.equals(entry.getValue().get("name").asText()))
                 .findFirst().orElseThrow().getKey();
@@ -226,7 +351,7 @@ public final class PlayedSeason {
         List<String> lines = Fixtures.read(fixture).lines().toList();
         List<String> header = List.of(lines.getFirst().split(",", -1));
         List<String> rows = new ArrayList<>(List.of(lines.getFirst()));
-        lines.stream().skip(1).map(line -> new Row(header, line.split(",", -1)))
+        lines.stream().skip(1).map(line -> new Row(header, line.split(UNQUOTED_COMMA, -1)))
                 .filter(kept).map(row -> String.join(",", row.cells())).forEach(rows::add);
         return String.join("\n", rows);
     }

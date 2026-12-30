@@ -42,7 +42,7 @@ class AdviceCheckDecisionTest {
                     return Optional.of(new PlayerDirectory("etag", NOW, Map.of(
                             "1", wideReceiver("1", "Christian Watson"),
                             "2", wideReceiver("2", "Treylon Burks"),
-                            "3", wideReceiver("3", "Rashid Shaheed")), Map.of()));
+                            "3", wideReceiver("3", "Rashid Shaheed")), Map.of(), Map.of()));
                 }
             });
 

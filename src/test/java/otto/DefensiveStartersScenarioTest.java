@@ -131,11 +131,11 @@ class DefensiveStartersScenarioTest extends WireSeamTest {
     }
 
     @Test
-    void aDirectoryStoredBeforeDefendersWereKeptIsDownloadedInFullDespiteItsEtag() {
+    void aDirectoryStoredBeforeEveryoneWasKeptIsDownloadedInFullDespiteItsEtag() {
         aWeekWithInjuredDefenders("nflverse/depth-charts-defense.csv");
         PlayerDirectory stored = directoryStore.read().orElseThrow();
         directoryStore.write(new PlayerDirectory(stored.etag(), stored.checkedAt(),
-                stored.players(), Map.of(), false));
+                stored.players(), Map.of(), Map.of(), false));
         SleeperStubs.stubNotModified(sleeper, SleeperStubs.PLAYERS_PATH, "players-defense");
         clock.set(stored.checkedAt().plus(Duration.ofDays(2)));
 

@@ -334,9 +334,13 @@ public class SleeperAdapter {
      * @param playerPoints what every player on the roster that week
      *        scored, bench included, read from Sleeper's undocumented
      *        {@code players_points}; empty when Sleeper sent none
+     * @param matchupId the number this team shares with its opponent that week;
+     *        null when it had none, as on a playoff bye
+     * @param setPoints the score the commissioner gave the team in place of what
+     *        its starters scored; null when they left it alone
      */
     public record StarterLine(int rosterId, List<String> starters, List<Double> points,
-            Map<String, Double> playerPoints) {
+            Map<String, Double> playerPoints, Integer matchupId, Double setPoints) {
 
         /** How Sleeper writes a starting slot nobody filled. */
         public static final String EMPTY_SLOT = "0";
@@ -345,6 +349,12 @@ public class SleeperAdapter {
             starters = List.copyOf(starters);
             points = List.copyOf(points);
             playerPoints = playerPoints == null ? Map.of() : Map.copyOf(playerPoints);
+        }
+
+        /** Returns the score that counts: the commissioner's, or else what the starters scored. */
+        public double total() {
+            return setPoints != null ? setPoints
+                    : points.stream().mapToDouble(Double::doubleValue).sum();
         }
     }
 
@@ -711,7 +721,10 @@ public class SleeperAdapter {
                     }
                 });
                 lines.add(new StarterLine(matchup.get("roster_id").asInt(), starterIds, scored,
-                        playerPoints));
+                        playerPoints, matchup.path("matchup_id").isIntegralNumber()
+                                ? matchup.get("matchup_id").asInt() : null,
+                        matchup.path("custom_points").isNumber()
+                                ? matchup.get("custom_points").asDouble() : null));
             }
             return ok(lines);
         });

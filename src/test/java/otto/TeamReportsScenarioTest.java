@@ -90,7 +90,7 @@ class TeamReportsScenarioTest extends WireSeamTest {
                 player(WASHINGTON, "Darnell Washington", "TE", "PIT"),
                 player("9905", "Kenneth Walker", "WR", "NYJ"))
                 .collect(Collectors.toMap(DirectoryPlayer::playerId, player -> player)),
-                Map.of()));
+                Map.of(), Map.of()));
     }
 
     @Test
