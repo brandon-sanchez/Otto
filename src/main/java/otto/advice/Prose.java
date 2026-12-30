@@ -3,8 +3,11 @@ package otto.advice;
 import java.util.Collection;
 import java.util.List;
 
-/** How Otto's sentences join several items. */
+/** How Otto's sentences join several items and write small counts. */
 public final class Prose {
+
+    private static final List<String> NUMBERS = List.of("no", "one", "two", "three", "four",
+            "five", "six", "seven", "eight", "nine");
 
     private Prose() {
     }
@@ -25,5 +28,10 @@ public final class Prose {
         }
         return "%s %s %s".formatted(String.join(", ", values.subList(0, values.size() - 1)),
                 conjunction, values.getLast());
+    }
+
+    /** Returns a count as a sentence writes it: "no", "one" to "nine", then digits. */
+    public static String count(int count) {
+        return count < NUMBERS.size() ? NUMBERS.get(count) : String.valueOf(count);
     }
 }
