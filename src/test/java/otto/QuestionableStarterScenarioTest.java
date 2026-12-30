@@ -41,6 +41,7 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
 
     private static final String JACOBS = "5850";
     private static final String JACOBS_GSIS = "00-0035700";
+    private static final String BIJAN = "9509";
     private static final String COOK = "8138";
     private static final String COOK_GSIS = "00-0037248";
     private static final int RB_SLOT = 2;
@@ -278,6 +279,25 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
                 .kickingOff("SF", MONDAY_NIGHT).kickingOff("ARI", MONDAY_NIGHT)
                 .kickingOff("HOU", MONDAY_NIGHT).userRosters(RosterMoveLeague.WALLACE)
                 .userRosters(RosterMoveLeague.HARRISON)
+                .projecting(RosterMoveLeague.WALLACE, 70)
+                .projecting(RosterMoveLeague.HARRISON, 60);
+
+        assertThat(lineup()).contains("move James Cook to RB")
+                .doesNotContain("move Josh Jacobs", "move Christian McCaffrey");
+    }
+
+    @Test
+    void aStarterMovedByOnePlanIsNotMovedAgainByHisOwn() throws Exception {
+        NflverseStubs.injuryReport(nflverse,
+                NflverseStubs.listed(17, "SF", "00-0033280", "RB", "Calf", "Questionable",
+                        LIMITED),
+                NflverseStubs.listed(17, "BUF", COOK_GSIS, "RB", "Toe", "Questionable", LIMITED));
+        league.injured(JACOBS, null).injured("4034", "Questionable").injured(COOK, "Questionable")
+                .starting(BIJAN, RB_SLOT).lineup(6, COOK).lineup(7, JACOBS).userRosters(JACOBS)
+                .nobodyRosters("8112")
+                .kickingOff("SF", MONDAY_NIGHT).kickingOff("BUF", MONDAY_NIGHT)
+                .kickingOff("ARI", MONDAY_NIGHT).kickingOff("HOU", MONDAY_NIGHT)
+                .userRosters(RosterMoveLeague.WALLACE).userRosters(RosterMoveLeague.HARRISON)
                 .projecting(RosterMoveLeague.WALLACE, 70)
                 .projecting(RosterMoveLeague.HARRISON, 60);
 
