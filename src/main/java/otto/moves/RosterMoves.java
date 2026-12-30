@@ -153,8 +153,12 @@ public class RosterMoves {
     /** What the stored NFL moves say about one player's latest trade this season. */
     public sealed interface TradeRecord {
 
-        /** @param message what it did to his work and points, as Telegram HTML */
-        record Traded(String message) implements TradeRecord {
+        /**
+         * @param message what it did to his work and points, as Telegram HTML
+         * @param why the catches, yards and touchdowns behind that; the
+         *        message again when there are no games to compare
+         */
+        record Traded(String message, String why) implements TradeRecord {
         }
 
         record NotTraded() implements TradeRecord {
@@ -178,9 +182,18 @@ public class RosterMoves {
             return new TradeRecord.Unknown();
         }
         return latest(sources.get(), gsisId.get(), Kind.TRADED)
-                .<TradeRecord>map(move -> new TradeRecord.Traded(MoveWording.tradeEffect(
-                        effect(player.fullName(), player.position(), move, sources.get(), week))))
+                .<TradeRecord>map(move -> traded(gsisId.get(), effect(player.fullName(),
+                        player.position(), move, sources.get(), week), sources.get().stats()))
                 .orElseGet(TradeRecord.NotTraded::new);
+    }
+
+    private static TradeRecord.Traded traded(String gsisId, TradeEffect trade,
+            WeeklyStats stats) {
+        String message = MoveWording.tradeEffect(trade);
+        boolean compared = trade.before().count() > 0 && trade.after().count() > 0;
+        return new TradeRecord.Traded(message, !compared ? message
+                : MoveWording.behindTheTrade(trade, Production.of(stats, gsisId, trade.before()),
+                        Production.of(stats, gsisId, trade.after())));
     }
 
     private List<RosterMove> weighed(Findings findings, LeagueWeek league, RosterSnapshot roster,

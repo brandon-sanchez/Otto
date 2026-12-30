@@ -135,6 +135,26 @@ final class MoveWording {
         return verdict + PARAGRAPH + beforeAndAfter(trade);
     }
 
+    static String behindTheTrade(TradeEffect trade, Production before, Production after) {
+        return "He's averaging %s a game %s, and averaged %s %s before that.".formatted(
+                gained(after), at(trade.to()), gained(before), at(trade.from()))
+                + PARAGRAPH + "He's scored %s in %s for %s, after %s in %s for %s.".formatted(
+                        counted(after.touchdowns(), "touchdown"), counted(after.games(), "game"),
+                        object(trade.to()), before.touchdowns() == 0 ? "none" : before.touchdowns(),
+                        counted(before.games(), "game"), object(trade.from()));
+    }
+
+    private static String gained(Production games) {
+        String yards = counted(Math.round(games.yards()), "yard");
+        long catches = Math.round(games.catches());
+        return games.catchesFirst() ? "%d %s for %s".formatted(catches,
+                catches == 1 ? "catch" : "catches", yards) : yards;
+    }
+
+    private static String counted(long count, String thing) {
+        return "%s %s".formatted(count == 0 ? "no" : count, count == 1 ? thing : thing + "s");
+    }
+
     private static String averaged(Workload games, String averages, String team) {
         Workload.Line line = games.perGame();
         return "%s %s%s a game %s.".formatted(averages,
