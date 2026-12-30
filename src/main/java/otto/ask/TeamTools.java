@@ -58,9 +58,10 @@ public class TeamTools {
             how their score compares with the other teams. Already written:
             send its message word for word. Call this for "how did I lose
             last week?", "how did I win?" and "what happened in week 9?"
-            about their own matchup, and for "why?", "show me more" or "what
-            were the big plays?" after such an answer. For one player's bad
-            week, use explain_bad_week. For points left on the bench, use
+            about their own matchup, for "what was my worst beat this year?",
+            and for "why?", "show me more" or "what were the big plays?"
+            after such an answer. For one player's bad week, use
+            explain_bad_week. For points left on the bench, use
             review_habits.""")
     public ToolAnswer<WeekRecapAnswers.Answer> explainMatchupResult(
             @ToolParam(required = false, description = """
@@ -70,10 +71,16 @@ public class TeamTools {
             @ToolParam(required = false, description = """
                     true when the user asks why, or for more, after an answer about
                     how their week went.""")
-            Boolean why, ToolContext context) {
-        return CheckedAnswers.of(context).offer(recaps.answer(
-                week == null ? OptionalInt.empty() : OptionalInt.of(week),
-                Boolean.TRUE.equals(why), clock.instant()), WeekRecapAnswers.Answer::message);
+            Boolean why,
+            @ToolParam(required = false, description = """
+                    true when the user asks for their worst beat or unluckiest loss
+                    of the season, or for more about it. Leave week out.""")
+            Boolean worstBeat, ToolContext context) {
+        boolean more = Boolean.TRUE.equals(why);
+        return CheckedAnswers.of(context).offer(Boolean.TRUE.equals(worstBeat)
+                ? recaps.worstBeat(more, clock.instant())
+                : recaps.answer(week == null ? OptionalInt.empty() : OptionalInt.of(week), more,
+                        clock.instant()), WeekRecapAnswers.Answer::message);
     }
 
     @LeagueNeed(LeagueNeed.When.ALWAYS)
