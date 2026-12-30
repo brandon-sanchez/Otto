@@ -20,6 +20,7 @@ import otto.harness.OutboundStubs;
 import otto.harness.RosterMoveLeague;
 import otto.harness.WireSeamTest;
 import otto.nflverse.NflverseFeedService;
+import otto.storage.JsonStore;
 import otto.webhook.TelegramWebhook;
 import otto.webhook.WebhookResult;
 
@@ -57,6 +58,9 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
 
     @Autowired
     private TelegramWebhook webhook;
+
+    @Autowired
+    private JsonStore store;
 
     private RosterMoveLeague league;
 
@@ -262,6 +266,36 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
                 .projecting(RosterMoveLeague.WALLACE, 70);
 
         assertThat(lineup()).containsOnlyOnce("move James Cook to RB");
+    }
+
+    @Test
+    void aBackupPlanNeverMovesAStarterAnotherPlanDependsOn() throws Exception {
+        NflverseStubs.injuryReport(nflverse,
+                NflverseStubs.listed(17, "GB", JACOBS_GSIS, "RB", "Ribs", "Questionable", LIMITED),
+                NflverseStubs.listed(17, "SF", "00-0033280", "RB", "Calf", "Questionable",
+                        LIMITED));
+        league.injured("4034", "Questionable").kickingOff("GB", MONDAY_NIGHT)
+                .kickingOff("SF", MONDAY_NIGHT).kickingOff("ARI", MONDAY_NIGHT)
+                .kickingOff("HOU", MONDAY_NIGHT).userRosters(RosterMoveLeague.WALLACE)
+                .userRosters(RosterMoveLeague.HARRISON)
+                .projecting(RosterMoveLeague.WALLACE, 70)
+                .projecting(RosterMoveLeague.HARRISON, 60);
+
+        assertThat(lineup()).contains("move James Cook to RB")
+                .doesNotContain("move Josh Jacobs", "move Christian McCaffrey");
+    }
+
+    @Test
+    void whenTheStoredStatsCannotBeReadTheAnswersGoOutWithoutTheOdds() throws Exception {
+        jacobs("Heel", NONE);
+        check();
+        store.write("nflverse-weekly-stats", "not a stats document");
+
+        assertThat(chat("recommend_lineup", "{}"))
+                .contains("RB: Josh Jacobs 12.5 🟡 Questionable").doesNotContain("coin flip");
+        assertThat(chat("compare_players",
+                "{\"first\":\"Josh Jacobs\",\"second\":\"Tank Bigsby\"}"))
+                .contains("----- COMPARISON -----").doesNotContain("Jacobs is Questionable");
     }
 
     @Test

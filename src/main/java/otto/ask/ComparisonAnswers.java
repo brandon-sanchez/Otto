@@ -8,6 +8,8 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import otto.advice.AnswerDelivery;
@@ -23,6 +25,8 @@ import otto.sleeper.SleeperAdapter;
 /** Answers "X or Y": code writes the call and {@link StartSitReasons} explains it. */
 @Component
 class ComparisonAnswers {
+
+    private static final Logger log = LoggerFactory.getLogger(ComparisonAnswers.class);
 
     private final UserWeekLoader loader;
     private final PlayerAnalysis players;
@@ -73,7 +77,13 @@ class ComparisonAnswers {
             return Optional.empty();
         }
         StartSitReasons.Call call = call(comparison);
-        return questionable.pickedOver(call.start().playerId(), call.sit().playerId(), week);
+        try {
+            return questionable.pickedOver(call.start().playerId(), call.sit().playerId(), week);
+        } catch (RuntimeException e) {
+            log.error("Cannot read how likely the Questionable pick is to play; sending the "
+                    + "comparison without it", e);
+            return Optional.empty();
+        }
     }
 
     private static StartSitReasons.Call call(PlayerAnalysis.Comparison comparison) {

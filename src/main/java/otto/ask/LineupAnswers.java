@@ -6,6 +6,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalInt;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import otto.advice.AnswerDelivery;
@@ -27,6 +29,8 @@ import otto.sleeper.SourceResult;
  */
 @Component
 public class LineupAnswers {
+
+    private static final Logger log = LoggerFactory.getLogger(LineupAnswers.class);
 
     private static final String NEXT = "next";
     private static final List<String> THIS = List.of("", "this", "current");
@@ -95,8 +99,14 @@ public class LineupAnswers {
                 || !league.value().week().weekKey().equals(team.weekKey())) {
             return List.of();
         }
-        return questionable.notes(league.value(), team.roster(), planner.bestLineup(team, now),
-                now);
+        try {
+            return questionable.notes(league.value(), team.roster(),
+                    planner.bestLineup(team, now), now);
+        } catch (RuntimeException e) {
+            log.error("Cannot read how likely the Questionable starters are to play; sending the "
+                    + "lineup without it", e);
+            return List.of();
+        }
     }
 
     private LineupPlanner.LineupPlan explained(Target.Week target, LineupPlanner.LineupPlan plan,
