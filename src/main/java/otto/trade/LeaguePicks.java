@@ -89,13 +89,43 @@ public class LeaguePicks {
     }
 
     /**
+     * The picks one team holds in one rookie draft.
+     *
+     * @param picks round by round, each placed early, mid or late in its
+     *        round when this season's standings say where
+     * @param tradesKnown false when Sleeper could not say which picks have
+     *        moved, so the team is assumed to hold its own
+     */
+    public record Held(List<DraftPick> picks, boolean tradesKnown) {
+    }
+
+    /**
+     * Returns the picks a team holds in the rookie draft of one year.
+     *
+     * <p>Side effects: Sleeper's traded picks through the cadence-gated
+     * adapter.
+     *
+     * @param rounds how many rounds of the draft to look at
+     */
+    public Held heldIn(LeagueWeek league, RosterSnapshot team, int year, int rounds) {
+        List<String> notes = new ArrayList<>();
+        List<DraftPick> picks = HeldPicks.of(traded(notes), league.rosters(),
+                OptionalInt.of(year)).heldBy(team, rounds, 1);
+        return new Held(picks, notes.isEmpty());
+    }
+
+    /**
      * Who holds which pick, Sleeper's traded picks read once.
      *
      * @param notes receives a sentence when Sleeper could not say which
      *        picks have moved, so each team is assumed to hold its own
      */
     HeldPicks held(LeagueWeek league, List<String> notes) {
-        List<SleeperAdapter.TradedPick> traded = switch (sleeper.tradedPicks()) {
+        return HeldPicks.of(traded(notes), league.rosters(), nextDraft(league));
+    }
+
+    private List<SleeperAdapter.TradedPick> traded(List<String> notes) {
+        return switch (sleeper.tradedPicks()) {
             case SourceResult.Ok<List<SleeperAdapter.TradedPick>> ok -> ok.value();
             case SourceResult.Unavailable<List<SleeperAdapter.TradedPick>> _ -> {
                 notes.add("I couldn't read from Sleeper which picks have changed hands, so I "
@@ -103,7 +133,6 @@ public class LeaguePicks {
                 yield List.of();
             }
         };
-        return HeldPicks.of(traded, league.rosters(), nextDraft(league));
     }
 
     /**
