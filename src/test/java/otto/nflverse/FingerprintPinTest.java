@@ -121,6 +121,13 @@ class FingerprintPinTest {
     }
 
     @Test
+    void injuryReportsContent() {
+        pin(Feeds.INJURY_REPORTS, 1, -6126686045395786523L,
+                new InjuryReports.Listing(16, "00-0036963", "DET", "Ribs",
+                        InjuryReports.Practice.LIMITED, InjuryReports.GameStatus.QUESTIONABLE));
+    }
+
+    @Test
     void pbpParticipationContent() {
         pin(Feeds.PBP_PARTICIPATION, 1, 5781561941494782773L,
                 new PbpParticipation.TeamGame("2025_01_KC_LAC", 1, "KC", "LAC", 8, 3, 5,
