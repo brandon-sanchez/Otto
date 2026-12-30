@@ -52,9 +52,10 @@ import otto.storage.JsonStore;
  * his work to be worth adding. A signing counts once the new player has
  * taken over the work of someone on his roster and is free to add.
  *
- * <p>Neither is worth a message unless it improves the user's team this week:
- * a trade has to change who starts, and a free agent has to start or beat the
- * weakest player on the bench by the user's bench-swap margin. A free
+ * <p>None is worth a message unless it improves the user's team this week:
+ * a trade has to change who starts, and a free agent has to start, or beat by
+ * the user's bench-swap margin the player he replaces: the weakest on the
+ * bench, or the one who lost his work to a signing. A free
  * agent starts only when he beats the best-projected bench player who could
  * cover the slot, on this week's projection and on recent games. In the
  * league's last week, one who wouldn't start matters only in a dynasty league.

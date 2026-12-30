@@ -33,8 +33,7 @@ public record Transactions(
      *
      * @param date the day the NFL lists it under
      * @param from the team he left, or the team he is on when only his
-     *        roster status changed; empty for a signing, because he had
-     *        no team or the list may leave it out
+     *        roster status changed; always empty for a signing
      * @param to the team he joined, or that same team
      */
     public record Move(String gsisId, LocalDate date, Kind kind, String from, String to) {
