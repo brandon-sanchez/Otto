@@ -281,7 +281,9 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
         checkRunner.runCheck();
 
         assertThat(textsAboutJacobs()).containsExactly("""
-                🟡 <b>Start Josh Jacobs, but have a backup ready.</b> He's Questionable with a \
+                🟡 <b>Start Josh Jacobs, but have a backup ready.</b>
+
+                He's Questionable with a \
                 rib injury and doesn't play until Monday night. Players like him usually play, \
                 so I'd stick with him.
 
