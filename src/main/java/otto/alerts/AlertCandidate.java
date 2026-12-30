@@ -45,8 +45,9 @@ public record AlertCandidate(
         ROLE_SLIP(Trigger.STATUS_TRANSITION, "class:role-slip", true),
         /**
          * An NFL trade or injury that changes what to do with the user's
-         * team. The switch for status changes covers it, and a Mute can
-         * silence it alone.
+         * team, or a starter in doubt whom only a free agent could replace.
+         * The switch for status changes covers it, and a Mute can silence it
+         * alone.
          */
         ROSTER_MOVE(Trigger.STATUS_TRANSITION, "class:roster-move", true),
         LEGALITY(Trigger.LINEUP_LEGALITY, "class:legality", false),

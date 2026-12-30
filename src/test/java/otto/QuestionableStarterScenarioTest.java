@@ -1,12 +1,15 @@
 package otto;
 
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +40,8 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
 
     private static final String JACOBS = "5850";
     private static final String JACOBS_GSIS = "00-0035700";
+    private static final String COOK = "8138";
+    private static final String COOK_GSIS = "00-0037248";
     private static final int RB_SLOT = 2;
     private static final String FULL = "Full Participation in Practice";
     private static final String LIMITED = "Limited Participation in Practice";
@@ -72,20 +77,45 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
         return ask("recommend_lineup", "{}");
     }
 
-    private String ask(String tool, String arguments) throws Exception {
+    private void check() {
         league.stub();
         OutboundStubs.telegramOk(telegram);
         OutboundStubs.llmPhrases(llm, "An alert.");
         feeds.updateIfDue();
         checkRunner.runCheck();
+    }
+
+    private List<String> textsAboutJacobs() {
+        return textsAbout("Jacobs");
+    }
+
+    private List<String> textsAbout(String player) {
+        return telegram.findAll(postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH)))
+                .stream().map(QuestionableStarterScenarioTest::text)
+                .filter(text -> text.contains(player)).toList();
+    }
+
+    private static String text(LoggedRequest request) {
+        try {
+            return JSON.readTree(request.getBodyAsString()).path("text").asText();
+        } catch (JsonProcessingException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private String ask(String tool, String arguments) throws Exception {
+        check();
+        return chat(tool, arguments);
+    }
+
+    private String chat(String tool, String arguments) throws Exception {
         llm.resetAll();
         telegram.resetRequests();
         OutboundStubs.llmCallsToolThenPhrases(llm, tool, arguments, "The model's own words.");
         assertThat(webhook.handle(WEBHOOK_SECRET, OutboundStubs.textMessage("Who do I start?")))
                 .isEqualTo(WebhookResult.OK);
-        String body = telegram.findAll(postRequestedFor(
-                urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))).getLast().getBodyAsString();
-        return JSON.readTree(body).path("text").asText();
+        return text(telegram.findAll(postRequestedFor(
+                urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH))).getLast());
     }
 
     /** What the answer says about an injured starter: his headline, then the reason below. */
@@ -246,5 +276,110 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
         jacobs("Personal", LIMITED);
 
         assertThat(note(lineup())).contains("Jacobs is Questionable, but players like him");
+    }
+
+    @Test
+    void aLateStarterOnlyAFreeAgentCanReplaceIsTextedOnce() throws Exception {
+        jacobs("Ribs", LIMITED);
+        league.kickingOff("GB", MONDAY_NIGHT).kickingOff("ATL", MONDAY_NIGHT);
+
+        check();
+        clock.advance(Duration.ofMinutes(5));
+        checkRunner.runCheck();
+
+        assertThat(textsAboutJacobs()).containsExactly("""
+                🟡 <b>Start Josh Jacobs, but have a backup ready.</b>
+
+                He's Questionable with a \
+                rib injury and doesn't play until Monday night. Players like him usually play, \
+                so I'd stick with him.
+
+                I'd pick up Bijan Robinson, who also plays Monday. If Jacobs is ruled out, you \
+                can still swap Robinson in.""");
+        assertThat(chat("get_roster_move", "{\"player\":\"Josh Jacobs\",\"why\":true}"))
+                .isEqualTo("He got in a limited practice. Since 2023, good fantasy players in "
+                        + "that spot have played about 7 times out of 10.");
+    }
+
+    @Test
+    void nothingIsTextedWhenTheBenchCanCover() {
+        jacobs("Ribs", LIMITED);
+        league.kickingOff("GB", MONDAY_NIGHT).kickingOff("ATL", MONDAY_NIGHT)
+                .kickingOff("ARI", MONDAY_NIGHT).userRosters(RosterMoveLeague.WALLACE)
+                .projecting(RosterMoveLeague.WALLACE, 70);
+
+        check();
+
+        assertThat(textsAboutJacobs()).isEmpty();
+    }
+
+    @Test
+    void nothingIsTextedAfterAFullPracticeOrBeforeTheFinalReport() {
+        league.kickingOff("GB", MONDAY_NIGHT).kickingOff("ATL", MONDAY_NIGHT);
+        check();
+        assertThat(textsAboutJacobs()).isEmpty();
+
+        jacobs("Ribs", FULL);
+        clock.advance(Duration.ofHours(1));
+        check();
+        assertThat(textsAboutJacobs()).isEmpty();
+    }
+
+    @Test
+    void nothingIsTextedWhenHeDoesNotPlayLate() {
+        jacobs("Ribs", LIMITED);
+
+        check();
+
+        assertThat(textsAboutJacobs()).isEmpty();
+    }
+
+    @Test
+    void theBackupTextTakesThePlaceOfTheStatusChangeAlert() {
+        jacobs("Ribs", LIMITED);
+        league.kickingOff("GB", MONDAY_NIGHT).kickingOff("ATL", MONDAY_NIGHT)
+                .injured(JACOBS, null);
+        check();
+
+        league.injured(JACOBS, "Questionable");
+        clock.advance(Duration.ofHours(1));
+        check();
+
+        assertThat(textsAboutJacobs()).singleElement().asString()
+                .startsWith("🟡 <b>Start Josh Jacobs, but have a backup ready.</b>");
+    }
+
+    @Test
+    void aStarterWhoNeedsNoBackupDoesNotUseUpTheBench() {
+        bothOnMonday(FULL);
+        league.userRosters(RosterMoveLeague.WALLACE).projecting(RosterMoveLeague.WALLACE, 70);
+
+        check();
+
+        assertThat(textsAbout("Cook")).isEmpty();
+    }
+
+    @Test
+    void aFreeAgentAlreadySuggestedForOneStarterIsNotSuggestedForAnother() {
+        bothOnMonday(LIMITED);
+        league.injured(COOK, null);
+        check();
+
+        league.injured(COOK, "Questionable");
+        clock.advance(Duration.ofHours(1));
+        check();
+
+        assertThat(textsAboutJacobs()).singleElement().asString().contains("Bijan Robinson");
+        assertThat(textsAbout("Bijan Robinson")).hasSize(1);
+    }
+
+    private void bothOnMonday(String jacobsPracticed) {
+        NflverseStubs.injuryReport(nflverse,
+                NflverseStubs.listed(17, "GB", JACOBS_GSIS, "RB", "Ribs", "Questionable",
+                        jacobsPracticed),
+                NflverseStubs.listed(17, "BUF", COOK_GSIS, "RB", "Toe", "Questionable", LIMITED));
+        league.injured(COOK, "Questionable").kickingOff("GB", MONDAY_NIGHT)
+                .kickingOff("BUF", MONDAY_NIGHT).kickingOff("ATL", MONDAY_NIGHT)
+                .kickingOff("ARI", MONDAY_NIGHT);
     }
 }
