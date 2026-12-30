@@ -112,7 +112,7 @@ final class LineupMessage {
         if (nothingToDo) {
             parts.add("Nobody you can still move projects more than the starter he'd replace.");
         } else if (plan.swaps().isEmpty() && !movable.isEmpty()) {
-            parts.add("I'd keep your lineup as it is, because nobody you can still move "
+            parts.add("I'd keep the same starters, because nobody you can still move "
                     + "projects more than the starter he'd replace.");
         }
         injuryNotes.stream().map(InjuryNote::reason).forEach(parts::add);
