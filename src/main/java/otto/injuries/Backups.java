@@ -59,7 +59,10 @@ final class Backups {
         List<Candidate> bench = bench()
                 .map(playerId -> new Candidate(playerId, name(playerId), position(playerId),
                         roster.playerTeams().get(playerId),
-                        roster.playerHealth().get(playerId), false))
+                        roster.playerHealth().get(playerId), false,
+                        points(playerId, position(playerId))))
+                .filter(each -> each.points() > 0)
+                .sorted(Comparator.comparingDouble(Candidate::points).reversed())
                 .toList();
         plan = bestPlan(plan, starters, 0, bench, plan);
         return plan.picks().size() == starters.size();
@@ -79,7 +82,8 @@ final class Backups {
         Optional<Pick> best = picks(plan, starter, players.stream()
                 .filter(player -> !rostered.contains(player.playerId()))
                 .map(player -> new Candidate(player.playerId(), player.fullName(),
-                        player.position(), player.team(), player.health(), true)))
+                        player.position(), player.team(), player.health(), true,
+                        points(player.playerId(), player.position()))))
                 .filter(pick -> pick.backup().points() >= leastPoints)
                 .min(BEST_FIRST);
         best.ifPresent(pick -> plan = plan.with(starter, pick));
@@ -87,7 +91,7 @@ final class Backups {
     }
 
     private record Candidate(String playerId, String name, String position, String team,
-            PlayerHealth health, boolean pickup) {
+            PlayerHealth health, boolean pickup, double points) {
     }
 
     private record Pick(Backup backup, String position) {
@@ -109,13 +113,14 @@ final class Backups {
             return new Plan(after, movers, all);
         }
 
-        double points() {
-            return picks.values().stream().mapToDouble(pick -> pick.backup().points()).sum();
+        long points() {
+            return picks.values().stream().mapToLong(pick -> hundredths(pick.backup().points()))
+                    .sum();
         }
 
         boolean beats(Plan other) {
             int more = Integer.compare(picks.size(), other.picks.size());
-            int points = Double.compare(points(), other.points());
+            int points = Long.compare(points(), other.points());
             return more > 0 || more == 0 && (points > 0
                     || points == 0 && moved.size() < other.moved.size());
         }
@@ -145,21 +150,18 @@ final class Backups {
     /** Skips a branch that can't win, so a long bench doesn't make the search slow. */
     private boolean couldBeat(Plan soFar, int left, List<Candidate> bench, Plan best) {
         int most = soFar.picks().size() + left;
-        double highest = soFar.points() + bench.stream()
+        long highest = soFar.points() + bench.stream()
                 .filter(each -> !soFar.uses(each.playerId()))
-                .mapToDouble(each -> points(each).orElse(0.0))
-                .boxed()
-                .sorted(Comparator.reverseOrder())
                 .limit(left)
-                .mapToDouble(Double::doubleValue)
+                .mapToLong(each -> hundredths(each.points()))
                 .sum();
         return most > best.picks().size()
                 || most == best.picks().size() && highest >= best.points();
     }
 
-    private Optional<Double> points(Candidate candidate) {
-        return week.projections()
-                .flatMap(table -> table.points(candidate.playerId(), candidate.position()));
+    /** Whole hundredths, so the same players always add up to the same total. */
+    private static long hundredths(double points) {
+        return Math.round(points * 100);
     }
 
     private Stream<Pick> picks(Plan plan, String starter, Stream<Candidate> candidates) {
@@ -169,11 +171,10 @@ final class Backups {
             return Stream.empty();
         }
         return candidates
-                .filter(each -> !plan.uses(each.playerId()))
+                .filter(each -> each.points() > 0 && !plan.uses(each.playerId()))
                 .filter(each -> each.health() == null
                         || !each.health().isWorseThan(PlayerHealth.PROBABLE))
-                .flatMap(each -> picks(plan, each, starter, slot, kickoff.get()))
-                .filter(pick -> pick.backup().points() > 0);
+                .flatMap(each -> picks(plan, each, starter, slot, kickoff.get()));
     }
 
     static boolean canWaitFor(Instant starterKickoff, Instant kickoff) {
@@ -198,12 +199,11 @@ final class Backups {
             Instant starterKickoff) {
         Optional<Instant> kickoff = kickoff(candidate.team())
                 .filter(time -> now.isBefore(time) && canWaitFor(starterKickoff, time));
-        Optional<Double> points = points(candidate);
-        if (kickoff.isEmpty() || points.isEmpty()) {
+        if (kickoff.isEmpty()) {
             return Stream.empty();
         }
         Backup direct = new Backup(candidate.playerId(), candidate.name(), candidate.pickup(),
-                points.get(), kickoff.get(), Optional.empty());
+                candidate.points(), kickoff.get(), Optional.empty());
         String position = position(starter);
         if (accepts(slot, candidate.position(), position)) {
             return Stream.of(new Pick(direct, candidate.position()));
@@ -240,6 +240,10 @@ final class Backups {
 
     private Slot slot(int index) {
         return week.startingSlots().get(index);
+    }
+
+    private double points(String playerId, String position) {
+        return week.projections().flatMap(table -> table.points(playerId, position)).orElse(0.0);
     }
 
     private String position(String playerId) {
