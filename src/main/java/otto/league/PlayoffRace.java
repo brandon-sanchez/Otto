@@ -1,11 +1,9 @@
-package otto.team;
+package otto.league;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-import otto.league.LeagueWeek;
-import otto.league.Seeding;
 import otto.snapshot.RosterSnapshot;
 
 /**
@@ -55,7 +53,7 @@ public record PlayoffRace(List<RosterSnapshot> seeded, int playoffTeams) {
      *
      * @param gamesLeft the regular-season games the team has left
      */
-    double placing(RosterSnapshot team, int gamesLeft) {
+    public double placing(RosterSnapshot team, int gamesLeft) {
         return Math.clamp(0.5 + margin(team) / (2.0 * Math.max(1, gamesLeft)), 0.0, 1.0);
     }
 
@@ -63,7 +61,7 @@ public record PlayoffRace(List<RosterSnapshot> seeded, int playoffTeams) {
      * Returns where the team stands against the playoff line in words,
      * such as "a game out of the last of the 6 playoff spots".
      */
-    String describe(RosterSnapshot team) {
+    public String describe(RosterSnapshot team) {
         double margin = margin(team);
         boolean inASpot = seed(team) <= playoffTeams;
         if (margin == 0) {
