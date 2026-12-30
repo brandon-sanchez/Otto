@@ -45,6 +45,7 @@ import static otto.sleeper.SleeperAdapter.integer;
  *        startup draft's length, which the draft document holds.
  * @param playoffRounds how long each playoff round lasts, from
  *        {@code playoff_round_type}
+ * @param season how the league's regular season is played
  */
 public record LeagueRules(
         Optional<LeagueFormat> format,
@@ -57,7 +58,8 @@ public record LeagueRules(
         Taxi taxi,
         Optional<Integer> teams,
         Optional<Integer> draftRounds,
-        Optional<PlayoffRounds> playoffRounds) {
+        Optional<PlayoffRounds> playoffRounds,
+        RegularSeason season) {
 
     /**
      * Sleeper publishes no league timezone. Its weekly waiver run starts
@@ -76,7 +78,8 @@ public record LeagueRules(
             Stream.of("type", "max_keepers", "waiver_type", "waiver_bid_min",
                     "daily_waivers", "waiver_day_of_week", "waiver_clear_days",
                     "reserve_slots", "taxi_slots", "taxi_years", "taxi_allow_vets",
-                    "taxi_deadline", "num_teams"),
+                    "taxi_deadline", "num_teams", "divisions", "best_ball",
+                    "league_average_match", "start_week"),
             Arrays.stream(ReserveDesignation.values()).map(ReserveDesignation::settingsField))
             .toList();
 
@@ -142,6 +145,29 @@ public record LeagueRules(
      */
     public record Taxi(Optional<Integer> slots, Optional<Integer> maxYears,
             Optional<Boolean> allowsVeterans, Optional<Integer> deadline) {
+    }
+
+    /**
+     * How the regular season is played. Sleeper leaves a setting out of
+     * the document, or writes 0, when the league never turned it on.
+     *
+     * @param divisions true when the league is split into divisions,
+     *        whose winners can reach the playoffs on a worse record
+     * @param bestBall true when Sleeper picks each lineup after the games
+     * @param medianGames true when every team also plays the league's
+     *        middle score each week, so a week counts as two games
+     * @param firstWeek the NFL week the league's first game is played in
+     */
+    public record RegularSeason(boolean divisions, boolean bestBall, boolean medianGames,
+            int firstWeek) {
+
+        private static RegularSeason fromSettings(JsonNode settings) {
+            return new RegularSeason(
+                    count(settings.path("divisions")).orElse(0) > 0,
+                    count(settings.path("best_ball")).orElse(0) > 0,
+                    count(settings.path("league_average_match")).orElse(0) > 0,
+                    count(settings.path("start_week")).filter(week -> week > 0).orElse(1));
+        }
     }
 
     /**
@@ -214,7 +240,8 @@ public record LeagueRules(
                     case 1 -> Optional.of(PlayoffRounds.TWO_WEEK_FINAL);
                     case 2 -> Optional.of(PlayoffRounds.TWO_WEEKS);
                     default -> Optional.empty();
-                }));
+                }),
+                RegularSeason.fromSettings(settings));
     }
 
     /**

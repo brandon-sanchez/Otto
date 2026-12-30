@@ -3,6 +3,8 @@ package otto.check;
 import java.time.LocalDate;
 import java.util.Optional;
 
+import otto.sleeper.SleeperAdapter;
+
 /**
  * The NFL week a Check runs in.
  *
@@ -23,6 +25,11 @@ public record SeasonWeek(String season, int number, String seasonType,
         if (number < 1) {
             throw new IllegalArgumentException("week number must be positive");
         }
+    }
+
+    /** Returns true while the games that count are still to come. */
+    public boolean beforeTheSeason() {
+        return SleeperAdapter.NflState.beforeTheSeason(seasonType);
     }
 
     public String key() {
