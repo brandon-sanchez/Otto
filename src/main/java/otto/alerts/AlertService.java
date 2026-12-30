@@ -150,14 +150,8 @@ public class AlertService {
             candidates.addAll(rosterMoveDetector.detect(leagueWeek, roster, now));
         });
 
-        List<AlertCandidate> standing = cancelSuperseded(candidates, userRoster);
-        Settings current = settings.current();
-        List<AlertCandidate> sendable = standing.stream()
-                .filter(candidate -> candidate.recommendation().confidence() != Confidence.LOW)
-                .filter(candidate -> current.enabled(candidate.source().trigger()))
-                .filter(candidate -> !lockSuppressed(candidate, week, now))
-                .filter(candidate -> !muted(candidate))
-                .toList();
+        List<AlertCandidate> sendable = sendable(cancelSuperseded(candidates, userRoster), week,
+                now);
 
         List<Event> sent = new ArrayList<>(sendMerged(sendable, diffEvents, leagueWeek,
                 userRoster, now));
@@ -231,6 +225,30 @@ public class AlertService {
         }
         return LeagueStatus.IN_SEASON.name()
                 .equals(event.facts().get(SnapshotDiffer.LEAGUE_STATUS));
+    }
+
+    /**
+     * Sends what an NFL move means for the user's dynasty team while his
+     * league waits for its draft. Nothing else Alerts then.
+     */
+    public List<Event> processOffseason(LeagueWeek leagueWeek) {
+        Instant now = clock.instant();
+        return leagueWeek.snapshot().userRoster()
+                .map(roster -> sendMerged(sendable(rosterMoveDetector.detectOffseason(leagueWeek,
+                        roster, now), leagueWeek.week(), now), List.of(), leagueWeek,
+                        Optional.of(roster), now))
+                .orElse(List.of());
+    }
+
+    private List<AlertCandidate> sendable(List<AlertCandidate> candidates, WeekFacts week,
+            Instant now) {
+        Settings current = settings.current();
+        return candidates.stream()
+                .filter(candidate -> candidate.recommendation().confidence() != Confidence.LOW)
+                .filter(candidate -> current.enabled(candidate.source().trigger()))
+                .filter(candidate -> !lockSuppressed(candidate, week, now))
+                .filter(candidate -> !muted(candidate))
+                .toList();
     }
 
     /**

@@ -29,6 +29,8 @@ import otto.followed.FollowedLeague;
 import otto.followed.FollowedLeagues;
 import otto.habits.HabitLedger;
 import otto.league.LeagueWeek;
+import otto.lineup.LeagueScoring;
+import otto.lineup.Slot;
 import otto.model.ModelChain;
 import otto.scope.LeagueScope;
 import otto.sleeper.SleeperAdapter;
@@ -214,8 +216,8 @@ public class CheckRunner {
         PlayerDirectoryService.Update directory = directories.updateIfDue();
 
         SnapshotStage stage = snapshotStage(now, league);
-        // Roster Alerts fire only in season: pre-draft and drafting stay
-        // quiet, and a draft would otherwise Snipe on every pick.
+        // Most Alerts fire only in season: a draft would otherwise Snipe on
+        // every pick. Before the draft, only a dynasty outlook does.
         List<Event> alerts = new ArrayList<>();
         List<Event> newEvents = new ArrayList<>(stage.newDiffEvents());
         Optional<Snapshot> inSeason = stage.snapshot()
@@ -246,6 +248,11 @@ public class CheckRunner {
             verificationService.verify(inSeason.get(), week, now);
             habits.update(stage.league(), inSeason.get(), week, now);
         }
+        stage.snapshot().filter(snapshot -> snapshot.leagueStatus() == LeagueStatus.PRE_DRAFT)
+                .ifPresent(snapshot -> alerts.addAll(alertService.processOffseason(
+                        new LeagueWeek(stage.league(), snapshot, WeekFacts.unavailable(
+                                new LeagueScoring(stage.league().scoringSettings()), Slot.startingSlots(
+                                        stage.league().rosterPositions()))))));
 
         LeagueStatus leagueStatus = stage.snapshot().map(Snapshot::leagueStatus)
                 .or(() -> state.map(LastCheck::leagueStatus))

@@ -7,7 +7,8 @@ import otto.lineup.LineupSwap;
  *
  * @param key names the news, so the same news is never sent twice
  * @param playerId the player on the user's roster the move is about
- * @param team the team whose kickoff ends the message's use
+ * @param team the team whose kickoff ends the message's use, blank when
+ *        no kickoff does
  * @param pickupId the free agent the message says to add, or null when
  *        it adds nobody
  * @param settled the lineup choice the message makes between two players,

@@ -287,7 +287,7 @@ public class RosterMoves {
         return points.subList(Math.max(0, points.size() - RECENT_GAMES), points.size());
     }
 
-    private static String key(String kind, String playerId, LocalDate date) {
+    static String key(String kind, String playerId, LocalDate date) {
         return "roster-move:%s:%s:%s".formatted(kind, playerId, date);
     }
 
@@ -542,7 +542,7 @@ public class RosterMoves {
                 .filter(LeagueRules.LeagueFormat.DYNASTY::equals).isPresent();
     }
 
-    private static boolean finalWeek(LeagueWeek league) {
+    static boolean finalWeek(LeagueWeek league) {
         return league.week().weekNumber().isPresent() && league.lastPlayoffWeek().isPresent()
                 && league.week().weekNumber().getAsInt() >= league.lastPlayoffWeek().getAsInt();
     }

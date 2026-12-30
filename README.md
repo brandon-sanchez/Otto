@@ -42,6 +42,8 @@ When OpenAI is down, Otto asks Anthropic Claude, then Google Gemini. When all th
 | A running back, receiver or tight end on your roster is traded to another NFL team | Yes, if it means someone else should start this week, or that he should |
 | A player on your roster goes on injured reserve and a free agent takes over his work | Yes, once his team has played without him, if that free agent would start for you or clearly beats your weakest bench player. It also says who to start this week, which may be someone already on your bench |
 | Your player's NFL team signs someone who takes over his work, and that player is a free agent in your league | Yes, if he's projected to clearly outscore your player this week |
+| Before the season, a dynasty player past his prime gets a new teammate who was as busy as he was last season | Yes, once, even before your league's draft |
+| In a keeper league's last week, a player you have scores clearly more with the NFL team he joined this year | Yes, if he's worth more than keeping him costs |
 | It is the evening before waiver claims are due | Yes, the waiver board |
 | Another manager claims, or drops, a player on your watchlist | Yes |
 | Anyone in the league trades, including commissioner edits | Yes |
