@@ -2,18 +2,22 @@ package otto.sleeper;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.StreamSupport;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Component;
 
 /**
- * Reads a league's completed drafts, this season's and the seasons
- * before it, by following each league's {@code previous_league_id}.
- * A finished draft never changes, so the reads are cached for hours
- * rather than polled.
+ * Reads a league's drafts: the one still to finish, and the completed ones
+ * of this season and the seasons before it, by following each league's
+ * {@code previous_league_id}. A finished draft never changes, so those
+ * reads are cached for hours. A live one is read afresh every time.
  */
 @Component
 public class SleeperDrafts {
@@ -22,9 +26,13 @@ public class SleeperDrafts {
 
     private static final String COMPLETE = "complete";
 
+    private static final int ROOKIES = 1;
+
     private final SleeperAdapter sleeper;
+    private final SleeperAdapter live;
 
     public SleeperDrafts(SleeperAdapter sleeper) {
+        this.live = sleeper;
         this.sleeper = sleeper.cachedWithin(CACHED_FOR);
     }
 
@@ -119,6 +127,64 @@ public class SleeperDrafts {
         return new SourceResult.Ok<>(List.copyOf(drafts));
     }
 
+    /**
+     * Returns the league's newest draft that isn't over.
+     *
+     * <p>Side effects: up to four Sleeper requests.
+     *
+     * @return the draft, empty when the league has none to come, or
+     *         unavailable when Sleeper can't be read or its answer has
+     *         drifted
+     */
+    public SourceResult<Optional<UpcomingDraft>> upcoming(String leagueId) {
+        String path = "/v1/league/" + leagueId + "/drafts";
+        return live.drafts(leagueId).flatMap(body -> {
+            if (!body.isArray()) {
+                return drift(path, "drafts is not an array");
+            }
+            Optional<String> newest = StreamSupport.stream(body.spliterator(), false)
+                    .filter(draft -> !COMPLETE.equals(draft.path("status").asText()))
+                    .filter(draft -> !draft.path("draft_id").asText("").isBlank())
+                    .max(Comparator.comparing(draft -> draft.path("season").asText("")))
+                    .map(draft -> draft.get("draft_id").asText());
+            return newest.isEmpty() ? new SourceResult.Ok<>(Optional.<UpcomingDraft>empty())
+                    : live.draft(newest.get()).flatMap(draft -> upcoming(newest.get(), draft));
+        });
+    }
+
+    private SourceResult<Optional<UpcomingDraft>> upcoming(String id, JsonNode draft) {
+        JsonNode settings = draft.path("settings");
+        if (!draft.hasNonNull("season") || !whole(settings.path("rounds"))
+                || !whole(settings.path("teams")) || settings.path("teams").asInt() < 1) {
+            return drift("/v1/draft/" + id, "the draft's season, rounds or teams is missing");
+        }
+        UpcomingDraft.Order order = switch (draft.path("type").asText().toLowerCase(Locale.ROOT)) {
+            case "auction" -> UpcomingDraft.Order.AUCTION;
+            case "linear" -> UpcomingDraft.Order.LINEAR;
+            default -> UpcomingDraft.Order.SNAKE;
+        };
+        return live.tradedPicksIn(id).flatMap(traded -> picks(live, id).flatMap(made ->
+                new SourceResult.Ok<>(Optional.of(new UpcomingDraft(
+                        draft.get("season").asText(), order, settings.get("teams").asInt(),
+                        settings.get("rounds").asInt(),
+                        settings.path("reversal_round").asInt(0),
+                        settings.path("player_type").asInt(0) == ROOKIES,
+                        rosterBySlot(draft), traded, made)))));
+    }
+
+    /** Sleeper numbers the slots before the order is set, so only a set order counts. */
+    private static Map<Integer, Integer> rosterBySlot(JsonNode draft) {
+        Map<Integer, Integer> rosters = new HashMap<>();
+        if (draft.path("draft_order").isObject() && !draft.path("draft_order").isEmpty()) {
+            draft.path("slot_to_roster_id").properties().forEach(slot -> {
+                if (slot.getKey().matches("\\d{1,2}") && whole(slot.getValue())) {
+                    rosters.put(Integer.parseInt(slot.getKey()), slot.getValue().asInt());
+                }
+            });
+        }
+        return rosters;
+    }
+
     private SourceResult<Optional<String>> previousLeague(String leagueId) {
         return sleeper.leagueDocument(leagueId).flatMap(body -> {
             JsonNode previous = body.path("previous_league_id");
@@ -167,8 +233,14 @@ public class SleeperDrafts {
         }
         Optional<Integer> budget = type == DraftType.AUCTION
                 ? Optional.of(settings.get("budget").asInt()) : Optional.empty();
-        String path = "/v1/draft/" + id + "/picks";
-        return sleeper.draftPicks(id).flatMap(body -> {
+        return picks(sleeper, id).flatMap(picks -> new SourceResult.Ok<>(Optional.of(
+                new Draft(draft.path("season").asText(), type, settings.get("rounds").asInt(),
+                        settings.get("teams").asInt(), budget, picks))));
+    }
+
+    private static SourceResult<List<Pick>> picks(SleeperAdapter sleeper, String draftId) {
+        String path = "/v1/draft/" + draftId + "/picks";
+        return sleeper.draftPicks(draftId).flatMap(body -> {
             if (!body.isArray()) {
                 return drift(path, "picks is not an array");
             }
@@ -183,9 +255,7 @@ public class SleeperDrafts {
                         pick.get("pick_no").asInt(), pick.path("is_keeper").asBoolean(false),
                         price(pick.path("metadata").path("amount"))));
             }
-            return new SourceResult.Ok<>(Optional.of(new Draft(draft.path("season").asText(),
-                    type, settings.get("rounds").asInt(), settings.get("teams").asInt(), budget,
-                    picks)));
+            return new SourceResult.Ok<>(picks);
         });
     }
 
