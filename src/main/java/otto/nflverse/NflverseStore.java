@@ -118,6 +118,11 @@ public class NflverseStore {
         return read(Feeds.TRANSACTIONS);
     }
 
+    /** Returns the stored weekly injury reports, or empty before their first download. */
+    public Optional<InjuryReports> injuryReports() {
+        return read(Feeds.INJURY_REPORTS);
+    }
+
     /** Returns the stored Player-ID Map, or empty before it is first built. */
     public Optional<PlayerIdMap> playerIds() {
         return store.read(PLAYER_IDS, PlayerIdMap.class);

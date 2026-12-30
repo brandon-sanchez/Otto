@@ -343,8 +343,15 @@ per regular-season game, keyed by gsis id:
   signings and injured-reserve placements are kept. `trades/trades.csv` is not used
   for trades because nflverse stopped updating it in April 2026. A
   player's status on Sleeper stays the source of urgent injury alerts.
+- **The injury reports** (`injuries/injuries_YYYY.csv`) give each listed
+  player's injury, how much he practiced on the last day his team
+  reported, and his game status, by week. Only quarterbacks, running
+  backs, receivers and tight ends are kept. The file grows about once a
+  day, so Sleeper and the team's own site stay the source of today's
+  status.
 
-The register and the transaction list have no weeks, so each is one
+The register and the transaction list have no weeks, and a team with
+nobody hurt has no row in the injury reports. Each of the three is one
 coverage unit, and readiness answers unknown for them in any week.
 
 Each part of a game record is null when its source does not hold the
