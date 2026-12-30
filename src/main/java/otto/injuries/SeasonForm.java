@@ -1,7 +1,9 @@
 package otto.injuries;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.stream.Stream;
@@ -32,6 +34,12 @@ final class SeasonForm {
 
     static OptionalInt lastPlayed(NflverseStore nflverse, String gsisId, int week) {
         return games(nflverse, gsisId, week).mapToInt(WeeklyStats.StatLine::week).max();
+    }
+
+    static Optional<WeeklyStats.StatLine> lastGame(NflverseStore nflverse, String gsisId,
+            int week) {
+        return games(nflverse, gsisId, week)
+                .max(Comparator.comparingInt(WeeklyStats.StatLine::week));
     }
 
     private static Stream<WeeklyStats.StatLine> games(NflverseStore nflverse, String gsisId,
