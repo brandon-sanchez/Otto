@@ -1,4 +1,6 @@
 season,date,transaction_type,transaction_code,description,gsis_id,esb_id,full_name,first_name,last_name,from_team,to_team
+2026,2026-03-12,signings,FA02,Unrestricted Free Agent Signing,00-0038134,WAL391813,Kenneth Walker III,Kenneth,Walker,SEA,KC
+2026,2026-03-13,signings,FA02,Unrestricted Free Agent Signing,00-0036973,ETI426541,Travis Etienne,Travis,Etienne,JAX,NO
 2026,2026-08-30,reserve-list,RE01,Reserve/Injured,00-0041394,TRO363377,Keagen Trost,Keagen,Trost,LA,LA
 2026,2026-10-12,trades,TR01,Traded,00-0039849,HAR648677,Marvin Harrison Jr.,Marvin,Harrison,ARI,HOU
 2026,2026-12-01,waivers,RL01,"Terminated Via Waivers, all contracts",00-0036265,DIL237740,AJ Dillon,Algiers,Dillon,CAR,

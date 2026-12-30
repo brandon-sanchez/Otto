@@ -436,6 +436,19 @@ public final class NflverseStubs {
                 Fixtures.read("nflverse/games-roster-moves.csv"), week));
     }
 
+    /**
+     * {@link #rosterMovesThrough} with the real 2025 and 2026 games of Alvin
+     * Kamara, Travis Etienne and Kenneth Walker III.
+     */
+    public static void outlooksThrough(WireMockServer nflverse, int week) {
+        rosterMovesThrough(nflverse, week);
+        stubJson(nflverse, EXPECTED_POINTS_RELEASE_PATH, "nflverse/release-ffopportunity.json");
+        stubCsv(nflverse, PLAYERS_PATH, "nflverse/players-outlook.csv");
+        stubCsv(nflverse, EXPECTED_POINTS_2025_PATH, "nflverse/ep-weekly-outlook-2025.csv");
+        stubBody(nflverse, EXPECTED_POINTS_2026_PATH, playedThrough(
+                Fixtures.read("nflverse/ep-weekly-outlook-2026.csv"), week));
+    }
+
     private static String playedThrough(String stats, int week) {
         List<String> lines = stats.lines().toList();
         int column = List.of(lines.getFirst().split(",")).indexOf("week");

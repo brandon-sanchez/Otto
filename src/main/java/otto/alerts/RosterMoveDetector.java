@@ -4,10 +4,12 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
 import otto.league.LeagueWeek;
+import otto.moves.Outlooks;
 import otto.moves.RosterMove;
 import otto.moves.RosterMoves;
 import otto.snapshot.RosterSnapshot;
@@ -28,17 +30,27 @@ class RosterMoveDetector {
     static final String REPLACES_KEY = "replacesKey";
 
     private final RosterMoves moves;
+    private final Outlooks outlooks;
 
-    RosterMoveDetector(RosterMoves moves) {
+    RosterMoveDetector(RosterMoves moves, Outlooks outlooks) {
         this.moves = moves;
+        this.outlooks = outlooks;
     }
 
     /**
-     * Returns a candidate for each move {@link RosterMoves#affecting}
-     * finds, with its side effects.
+     * Returns a candidate for each move {@link RosterMoves#affecting} and
+     * {@link Outlooks#affecting} find, with their side effects.
      */
     List<AlertCandidate> detect(LeagueWeek league, RosterSnapshot roster, Instant now) {
-        return moves.affecting(league, roster, now).stream()
+        return Stream.concat(moves.affecting(league, roster, now).stream(),
+                        outlooks.affecting(league, roster, now).stream())
+                .map(move -> candidate(move, league))
+                .toList();
+    }
+
+    /** Returns only the moves that matter while no games are played. */
+    List<AlertCandidate> detectOffseason(LeagueWeek league, RosterSnapshot roster, Instant now) {
+        return outlooks.affecting(league, roster, now).stream()
                 .map(move -> candidate(move, league))
                 .toList();
     }

@@ -550,7 +550,7 @@ public class RosterMoves {
                 .filter(LeagueRules.LeagueFormat.DYNASTY::equals).isPresent();
     }
 
-    private static boolean finalWeek(LeagueWeek league) {
+    static boolean finalWeek(LeagueWeek league) {
         return league.week().weekNumber().isPresent() && league.lastPlayoffWeek().isPresent()
                 && league.week().weekNumber().getAsInt() >= league.lastPlayoffWeek().getAsInt();
     }

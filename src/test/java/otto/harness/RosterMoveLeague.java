@@ -33,6 +33,8 @@ public final class RosterMoveLeague {
     public static final String DILLON = "6828";
     public static final String DOBBINS = "6806";
     public static final String RODRIGUEZ = "10219";
+    public static final String KAMARA = "4035";
+    public static final String WALKER = "8151";
     public static final String WALLACE = "13670";
 
     private static final int ROSTER_SPOTS = 16;
@@ -149,6 +151,16 @@ public final class RosterMoveLeague {
         return this;
     }
 
+    public RosterMoveLeague keeper() {
+        ((ObjectNode) league.get("settings")).put("type", 1).put("max_keepers", 3);
+        return this;
+    }
+
+    public RosterMoveLeague beforeTheDraft() {
+        league.put("status", "pre_draft");
+        return this;
+    }
+
     /** Stubs every Sleeper answer a Check in this week reads. */
     public void stub() {
         SleeperStubs.healthyInSeason(sleeper);
@@ -190,6 +202,8 @@ public final class RosterMoveLeague {
         player(players, BIGSBY, "Tank Bigsby", "RB", "PHI");
         player(players, DOBBINS, "J.K. Dobbins", "RB", "JAX");
         player(players, RODRIGUEZ, "Chris Rodriguez Jr.", "RB", "JAX");
+        player(players, KAMARA, "Alvin Kamara", "RB", "NO");
+        player(players, WALKER, "Kenneth Walker III", "RB", "KC");
         player(players, WALLACE, "Harrison Wallace III", "WR", "ARI");
         player(players, DILLON, "AJ Dillon", "RB", "PHI");
         ((ObjectNode) players.get(BARKLEY)).put("injury_status", "IR");
