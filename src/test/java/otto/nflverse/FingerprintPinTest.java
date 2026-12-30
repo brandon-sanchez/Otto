@@ -65,37 +65,38 @@ class FingerprintPinTest {
 
     @Test
     void ftnChartingContent() {
-        pin(Feeds.FTN_CHARTING, 4, 6444463891390264744L,
+        pin(Feeds.FTN_CHARTING, 5, 82883256071658416L,
                 new FtnCharting.Play("2026_01_SF_LA", 1, PULLED_AT, "1", 1,
                         new FtnCharting.Snap("40", FtnCharting.Formation.SHOTGUN, 6, true, true,
-                                false, false, false, 5, false)));
+                                false, false, false, 5, false),
+                        new FtnCharting.Ball(true, false, true)));
     }
 
     @Test
     void playByPlayContent() {
-        pin(Feeds.PLAY_BY_PLAY, 6, -9093370060697889299L,
+        pin(Feeds.PLAY_BY_PLAY, 7, 2729724644025362579L,
                 new PlayByPlay.Opportunity("2026_01_SF_LA", "40", 1, "SF", "LAR",
-                        PlayByPlay.Kind.TARGET, "00-0041021", 14, 9, 3, 95, 12, null));
+                        PlayByPlay.Kind.TARGET, "00-0041021", 14, 9, 3, 95, 12, null, 1.4));
     }
 
     @Test
     void playByPlayCarryContent() {
-        pin(Feeds.PLAY_BY_PLAY, 6, -2101986916650563314L,
+        pin(Feeds.PLAY_BY_PLAY, 7, -2101986916650563314L,
                 new PlayByPlay.Opportunity("2026_01_SF_LA", "62", 1, "SF", "LAR",
                         PlayByPlay.Kind.CARRY, "00-0041021", 14, null, 3, 95, -2,
-                        PlayByPlay.RunSide.LEFT));
+                        PlayByPlay.RunSide.LEFT, null));
     }
 
     @Test
     void playByPlayDropbackContent() {
-        pin(Feeds.PLAY_BY_PLAY, 6, -4952900429582785418L,
+        pin(Feeds.PLAY_BY_PLAY, 7, -4952900429582785418L,
                 new PlayByPlay.Dropback("2026_01_SF_LA", "40", 1, "SF", "LAR", "00-0036389",
                         false, 0.41, 12.5, true, true));
     }
 
     @Test
     void playByPlayNeutralPlaysContent() {
-        pin(Feeds.PLAY_BY_PLAY, 6, -1888729765994194612L,
+        pin(Feeds.PLAY_BY_PLAY, 7, -1888729765994194612L,
                 new PlayByPlay.NeutralPlays("2026_01_SF_LA", 1, "SF", 48, 27, 25.5));
     }
 

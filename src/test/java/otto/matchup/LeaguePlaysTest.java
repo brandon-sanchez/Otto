@@ -40,7 +40,8 @@ class LeaguePlaysTest {
     }
 
     private static FtnCharting charting(String season, FtnCharting.Game... games) {
-        return new FtnCharting(season, AT, AT, NONE, List.of(), List.of(), List.of(games));
+        return new FtnCharting(season, AT, AT, NONE, List.of(), List.of(), List.of(games),
+                List.of());
     }
 
     @Test
@@ -81,7 +82,7 @@ class LeaguePlaysTest {
     private static PlayByPlay.Opportunity run(String playId, Integer yards, RunSide side) {
         return new PlayByPlay.Opportunity(game(1), playId, 1, "LAC", "SEA",
                 PlayByPlay.Kind.CARRY, "00-0040666", 50, null, null, null, yards,
-                side);
+                side, null);
     }
 
     private static PlayByPlay.Dropback pass(String playId, Boolean sack, Boolean hit) {

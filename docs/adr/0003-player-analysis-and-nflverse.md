@@ -312,7 +312,8 @@ per regular-season game, keyed by gsis id:
   keeps its down, the seconds left in the half and the yards gained, and
   a carry keeps the side it ran to. Each dropback keeps its EPA, its
   completion percentage over expected and whether the quarterback was
-  sacked or hit. Passing in a neutral script is summed to one row per
+  sacked or hit. A catch keeps the yards gained after it less the yards
+  nflverse expected there. Passing in a neutral script is summed to one row per
   offense and game while the file is read, because win probability and
   expected pass rate on every play would only be added up again. The 2025
   season is 14.1 MB stored and 17.4 MB in memory.
@@ -324,7 +325,13 @@ per regular-season game, keyed by gsis id:
   Each play also keeps its formation, motion, play action, run-pass
   option, screen, no huddle, defenders in the box, pass rushers, blitzers
   and whether FTN blames the quarterback for a sack. A box of `0` means
-  nobody counted it, so it is read as unknown. FTN charting covers the
+  nobody counted it, so it is read as unknown. Each game also keeps which
+  passes FTN judged catchable, dropped or contested. FTN lists a game
+  before it charts it, with every pass marked not catchable. A caught pass
+  could be caught, so a game where fewer than half of the catches are
+  marked catchable is read as not charted. In the games of 2022 to 2026
+  the lowest share in a charted game is 90%. Baltimore at Tampa Bay in
+  week 7 of 2024 was never charted and has 0%. FTN charting covers the
   current season only, under CC BY-SA 4.0, and every fact built from it
   names `ftn_charting` as its source.
 - **ffopportunity** (`ffverse/ffopportunity`, release `latest-data`,

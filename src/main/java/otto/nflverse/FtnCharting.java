@@ -23,6 +23,8 @@ import com.fasterxml.jackson.annotation.JsonFormat;
  *        those too.
  * @param games how each charted game's plays looked; empty on a stored copy
  *        that does not hold them
+ * @param throwsByGame which passes in each charted game could be caught; empty on
+ *        a stored copy that does not hold them
  */
 public record FtnCharting(
         String season,
@@ -31,13 +33,15 @@ public record FtnCharting(
         Coverage coverage,
         List<Read> reads,
         List<Dropback> dropbacks,
-        List<Game> games) implements NflverseFeed {
+        List<Game> games,
+        List<Throws> throwsByGame) implements NflverseFeed {
 
     static final String FIRST_READ = "1";
 
     public FtnCharting {
         dropbacks = dropbacks == null ? List.of() : List.copyOf(dropbacks);
         games = games == null ? List.of() : List.copyOf(games);
+        throwsByGame = throwsByGame == null ? List.of() : List.copyOf(throwsByGame);
     }
 
     /**
@@ -47,7 +51,16 @@ public record FtnCharting(
      * @param blitzers FTN's {@code n_blitzers}, or null when blank
      */
     public record Play(String gameId, int week, Instant datePulled, String readThrown,
-            Integer blitzers, Snap snap) {
+            Integer blitzers, Snap snap, Ball ball) {
+    }
+
+    /**
+     * FTN's judgment of one pass. All three are false on a play without one,
+     * and on every play of a game FTN has listed but not charted.
+     *
+     * @param contested true when a defender was close enough to challenge the catch
+     */
+    public record Ball(boolean catchable, boolean dropped, boolean contested) {
     }
 
     /** Where the quarterback lined up for the snap. */
@@ -62,6 +75,22 @@ public record FtnCharting(
 
         public Game {
             snaps = List.copyOf(snaps);
+        }
+    }
+
+    /**
+     * One game's passes by what FTN judged of them, as play ids in the file's
+     * order. A pass in none of the lists was not catchable, or its game isn't
+     * charted yet: FTN lists such a game with every pass unjudged, so ask
+     * {@link PlayerUsage.Passes} and not this for what a player had to work with.
+     */
+    public record Throws(String gameId, List<String> catchable, List<String> dropped,
+            List<String> contested) {
+
+        public Throws {
+            catchable = List.copyOf(catchable);
+            dropped = List.copyOf(dropped);
+            contested = List.copyOf(contested);
         }
     }
 

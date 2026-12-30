@@ -1,5 +1,6 @@
 package otto;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -95,6 +96,30 @@ class PlayerUsageScenarioTest extends WireSeamTest {
         assertThat(week(JOHNSTON, 4).opportunities().firstReadTargets()).isEqualTo(1);
         assertThat(week(HERBERT, 4).opportunities().firstReadTargets()).isZero();
         assertThat(week(SMITH_NJIGBA, 4).opportunities().firstReadTargets()).isEqualTo(6);
+    }
+
+    @Test
+    void ftnSaysWhichPassesAPlayerCouldHaveCaught() {
+        assertThat(week(MITCHELL, 4).targeted()).satisfies(passes -> {
+            assertThat(passes.passes()).isEqualTo(6);
+            assertThat(passes.catchable()).isEqualTo(6);
+            assertThat(passes.caught()).isEqualTo(5);
+            assertThat(passes.dropped()).isEqualTo(1);
+            assertThat(passes.contested()).isEqualTo(1);
+        });
+        assertThat(week(HERBERT, 4).targeted().passes()).isEqualTo(1);
+        assertThat(week(HERBERT, 4).thrown().passes()).isEqualTo(30);
+    }
+
+    @Test
+    void aGameFtnListsButHasNotJudgedIsUnknownNotAllUncatchable() {
+        NflverseStubs.ftnHasNotJudgedThePasses(nflverse);
+        clock.advance(Duration.ofHours(2));
+        feeds.updateIfDue();
+
+        assertThat(PlayerUsage.from(store).orElseThrow().games(MITCHELL))
+                .filteredOn(game -> game.week() == 4).singleElement()
+                .satisfies(game -> assertThat(game.targeted()).isNull());
     }
 
     @Test
