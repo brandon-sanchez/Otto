@@ -432,4 +432,20 @@ class RosterMoveScenarioTest extends WireSeamTest {
         llm.verify(postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
                 .withRequestBody(containing("no NFL trade on record for Tank Bigsby")));
     }
+
+    @Test
+    void theChatNeverSaysHeWasNotTradedWhenTheMovesFileIsMissing() {
+        RosterMoveLeague league = week(17, AFTER_WEEK_16);
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.TRANSACTIONS_RELEASE_PATH))
+                .willReturn(aResponse().withStatus(503)));
+        check(league);
+        llm.resetAll();
+
+        ask("how has Harrison done since the trade?", """
+                {"player": "Marvin Harrison Jr."}""");
+
+        llm.verify(postRequestedFor(urlPathMatching(OutboundStubs.CHAT_COMPLETIONS_PATH))
+                .withRequestBody(containing("can't check this season's NFL trades for "
+                        + "Marvin Harrison Jr. right now")));
+    }
 }
