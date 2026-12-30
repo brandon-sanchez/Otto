@@ -22,6 +22,8 @@ import otto.league.LeagueWeek;
 import otto.league.TeamDepth;
 import otto.lineup.PositionRanking;
 import otto.lineup.Slot;
+import otto.odds.PlayoffOdds;
+import otto.odds.TradeEffect;
 import otto.snapshot.RosterSnapshot;
 
 /**
@@ -38,18 +40,23 @@ class TradeNarration {
     private final RosterFit rosterFit;
     private final LeagueShapes shapes;
     private final TradeWindows tradeWindows;
+    private final PlayoffOdds playoffOdds;
 
-    TradeNarration(RosterFit rosterFit, LeagueShapes shapes, TradeWindows tradeWindows) {
+    TradeNarration(RosterFit rosterFit, LeagueShapes shapes, TradeWindows tradeWindows,
+            PlayoffOdds playoffOdds) {
         this.rosterFit = rosterFit;
         this.shapes = shapes;
         this.tradeWindows = tradeWindows;
+        this.playoffOdds = playoffOdds;
     }
 
     /**
      * Returns the answer {@code evaluate_trade} gives.
      *
-     * <p>Side effects: the depth reads behind the leverage note, and the
-     * stored schedule read in the trade deadline week.
+     * <p>Side effects: the depth reads behind the leverage note, the
+     * stored schedule read in the trade deadline week, and the season
+     * reads of {@link PlayoffOdds#tradeEffect} for a trade that can still
+     * be made.
      *
      * @param gets what the user receives
      * @param gives what the user sends
@@ -77,12 +84,38 @@ class TradeNarration {
                 call.otherMeasure(),
                 priced.market().orElse(null),
                 partnerOutcome(partner, pricing.theirNet()),
+                window.closed() || unpriced(priced) || !priced.deliverable()
+                        ? null
+                        : playoffOdds(leagueWeek, mine, partner, gets, gives, call),
                 window.closed()
                         ? List.of()
                         : leverage(leagueWeek, basis.shape(), mine, partner),
                 postTradeRoster(mine, pricing.myAfter(), gives, gets, slots),
                 postTradeRoster(partner, pricing.theirAfter(), gets, gives, slots),
                 notes(leagueWeek, basis, partner, gets, gives, priced));
+    }
+
+    /** Returns what the trade does to the user's playoff chance, or null when it hardly moves. */
+    private String playoffOdds(LeagueWeek leagueWeek, RosterSnapshot mine,
+            RosterSnapshot partner, List<TradePiece> gets, List<TradePiece> gives,
+            TradeCall call) {
+        return playoffOdds.tradeEffect(leagueWeek, mine, partner, playerIds(gets),
+                        playerIds(gives))
+                .map(effect -> effect.describe(verdict(call)))
+                .orElse(null);
+    }
+
+    private static TradeEffect.Verdict verdict(TradeCall call) {
+        if (VerdictBand.EVEN.equals(call.band().verdict())) {
+            return TradeEffect.Verdict.EVEN;
+        }
+        return TradeMath.YOU.equals(call.favours()) ? TradeEffect.Verdict.GOOD
+                : TradeEffect.Verdict.BAD;
+    }
+
+    private static Set<String> playerIds(List<TradePiece> pieces) {
+        return pieces.stream().map(TradePiece::player).filter(Objects::nonNull)
+                .map(DirectoryPlayer::playerId).collect(Collectors.toSet());
     }
 
     /** True when nothing on either side is priced, so there is no verdict to give. */

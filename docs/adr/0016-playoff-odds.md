@@ -44,3 +44,9 @@ Once the regular season is over, every league gets the result from Sleeper's pla
 ## Which game is the big one
 
 The game with the largest gap between the user's chance after a win and after a loss. It is named only when that gap is at least 2 in 10 and clearly wider than any other game's. Early in the season usually no game stands out, and in the last two or three weeks about half the time one does.
+
+## What a trade does to the odds
+
+The season is played out twice on the same luck, once with today's rosters and once with both teams' rosters after the trade. The trade answer mentions the change only when it moves the chance by at least 1 in 20 and to a different number out of 10. That is over ten times what another set of runs moves it by, so what it mentions is the trade and not luck.
+
+Reading a whole season takes about 2 seconds the first time, and both simulations together take well under a second. A chat answer has 45.
