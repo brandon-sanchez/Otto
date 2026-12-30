@@ -95,6 +95,18 @@ public final class TeamNames {
                 .orElse(code);
     }
 
+    /**
+     * Returns the city that names a team on its own, such as "Houston", or
+     * empty for an unknown code and for a city two teams share.
+     */
+    public static Optional<String> city(String code) {
+        return TEAMS.stream()
+                .filter(team -> team.code().equals(code))
+                .map(Team::city)
+                .filter(city -> TEAMS.stream().filter(team -> team.city().equals(city)).count() == 1)
+                .findFirst();
+    }
+
     private static Map<String, String> codesByName() {
         Map<String, Integer> cityUses = new HashMap<>();
         TEAMS.forEach(team -> cityUses.merge(key(team.city()), 1, Integer::sum));

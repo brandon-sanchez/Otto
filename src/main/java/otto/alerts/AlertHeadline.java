@@ -60,6 +60,8 @@ final class AlertHeadline {
         return switch (candidate.source()) {
             case TRANSITION -> status(player, candidate);
             case ROLE_SLIP -> "📉 %s's role is slipping".formatted(player);
+            case ROSTER_MOVE -> throw new IllegalArgumentException(
+                    "A roster move message carries its own first line");
             case DROP -> "📉 %s was dropped in your league".formatted(player);
             case TRADE -> "🔁 <b>Trade Alert</b>";
             case COMMISSIONER_EDIT -> "🔁 <b>Trade in your league</b>";

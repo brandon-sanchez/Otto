@@ -4,6 +4,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.stream.Collectors;
 import java.util.zip.GZIPOutputStream;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -417,6 +419,48 @@ public final class NflverseStubs {
         stubCsv(nflverse, STATS_2026_PATH, "nflverse/stats-player-week-role-slip.csv");
         stubCsv(nflverse, SNAPS_2026_PATH, "nflverse/snap-counts-role-slip.csv");
         stubCsv(nflverse, PLAYERS_PATH, "nflverse/players-waivers.csv");
+    }
+
+    /**
+     * The recorded weeks around two real moves, up to and including one
+     * week: Marvin Harrison Jr.'s games for Arizona and Houston, and the
+     * Eagles' running backs from week 14. Games after that week have no
+     * result.
+     */
+    public static void rosterMovesThrough(WireMockServer nflverse, int week) {
+        healthy(nflverse);
+        stubCsv(nflverse, PLAYER_IDS_PATH, "nflverse/db-playerids-roster-moves.csv");
+        stubBody(nflverse, STATS_2026_PATH, playedThrough(
+                Fixtures.read("nflverse/stats-player-week-roster-moves.csv"), week));
+        stubBody(nflverse, SCHEDULE_PATH, withResultsThrough(
+                Fixtures.read("nflverse/games-roster-moves.csv"), week));
+    }
+
+    private static String playedThrough(String stats, int week) {
+        List<String> lines = stats.lines().toList();
+        int column = List.of(lines.getFirst().split(",")).indexOf("week");
+        return lines.stream()
+                .filter(line -> line.equals(lines.getFirst())
+                        || Integer.parseInt(line.split(",")[column]) <= week)
+                .collect(Collectors.joining("\n"));
+    }
+
+    private static String withResultsThrough(String games, int week) {
+        List<String> lines = games.lines().toList();
+        List<String> header = List.of(lines.getFirst().split(","));
+        int weekColumn = header.indexOf("week");
+        int result = header.indexOf("result");
+        return lines.stream().map(line -> {
+            String[] cells = line.split(",", -1);
+            if (!line.equals(lines.getFirst()) && Integer.parseInt(cells[weekColumn]) > week) {
+                cells[result] = "";
+            }
+            return String.join(",", cells);
+        }).collect(Collectors.joining("\n"));
+    }
+
+    private static void stubBody(WireMockServer nflverse, String path, String body) {
+        nflverse.stubFor(get(urlEqualTo(path)).willReturn(aResponse().withBody(body)));
     }
 
     /**

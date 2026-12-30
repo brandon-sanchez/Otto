@@ -418,7 +418,8 @@ final class DecisionEvidence {
     private static LineupEvidence.Draft withSlotFix(LineupEvidence builder,
             AlertCandidate legality, WeekFacts week, PlayerHealth to, String task,
             RosterPlans.Plans plans, List<String> unknowns, List<String> caveat) {
-        int slotIndex = Integer.parseInt(legality.facts().get("slotIndex"));
+        int slotIndex = Integer.parseInt(legality.facts().get(
+                LineupLegalityDetector.SLOT_INDEX));
         Slot slot = week.startingSlots().get(slotIndex);
         Map<String, String> problem = new LinkedHashMap<>();
         problem.put("problem", LineupEvidence.problemWithoutLockWording(

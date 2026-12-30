@@ -81,6 +81,10 @@ public class BenchEdgeDetector {
         return candidates;
     }
 
+    static String key(String weekKey, String starting, String sitting) {
+        return "edge:%s:%s-over-%s".formatted(weekKey, starting, sitting);
+    }
+
     private AlertCandidate candidate(RosterSnapshot roster, String weekKey, List<Slot> slots,
             Map<Integer, String> optimal, Map<String, Double> points,
             String in, String out, double edge) {
@@ -118,7 +122,7 @@ public class BenchEdgeDetector {
         facts.put("slot", slotName);
         return new AlertCandidate(
                 AlertCandidate.Source.EDGE,
-                "edge:%s:%s-over-%s".formatted(weekKey, in, out),
+                key(weekKey, in, out),
                 out,
                 roster.playerTeams().getOrDefault(out, ""),
                 recommendation,

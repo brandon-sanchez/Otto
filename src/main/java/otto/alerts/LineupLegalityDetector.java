@@ -27,6 +27,8 @@ import otto.snapshot.RosterSnapshot;
 @Component
 public class LineupLegalityDetector {
 
+    static final String SLOT_INDEX = "slotIndex";
+
     private static final String EMPTY_STARTER = "0";
     private static final String NO_REPLACEMENT = "none on the bench";
 
@@ -133,7 +135,7 @@ public class LineupLegalityDetector {
             Map<String, String> extra) {
         Map<String, String> facts = new HashMap<>(extra);
         facts.put("slot", slot.name());
-        facts.put("slotIndex", String.valueOf(index));
+        facts.put(SLOT_INDEX, String.valueOf(index));
         facts.put("reason", reason);
         return facts;
     }
