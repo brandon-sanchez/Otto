@@ -105,7 +105,7 @@ If the latest week's stats are late, the board waits. Three hours before the dea
 
 ## The Ask loop, when you send a message
 
-A chat answer is a tool-calling loop. The model chooses from 29 tools, and each tool is Java that reads stored data and computes the answer.
+A chat answer is a tool-calling loop. The model chooses from 32 tools, and each tool is Java that reads stored data and computes the answer.
 
 ```mermaid
 sequenceDiagram
@@ -252,7 +252,7 @@ The tests run the real application. Each scenario test boots the full Spring con
 
 - **AWS.** The Budget alerts at $20 a month. What actually limits the spend is the one-at-a-time limit on the scheduled function, the 14-day log retention and the 7-day limit on old document versions. Most Sleeper reads in a Check return `304 Not Modified`.
 - **Models.** Otto calls a model only when an alert or a waiver board is about to go out, or when you ask a question. League choice, the `/leagues` commands and the league heading are code. An alert resent after a failure reuses the text it already wrote. The main model runs with reasoning turned off, because the thinking is done in Java.
-- **Data.** Every source is free. FantasyCalc and DynastyProcess are each asked at most once a day ([ADR-0011](adr/0011-player-market-values.md)). Open-Meteo is asked at most once an hour ([ADR-0014](adr/0014-game-day-weather.md)).
+- **Data.** Every source is free. FantasyCalc and DynastyProcess are each asked at most once a day ([ADR-0011](adr/0011-player-market-values.md)). Sleeper's average draft positions come from an undocumented 3 MB file, read at most once a day and only when you ask about a draft. Open-Meteo is asked at most once an hour ([ADR-0014](adr/0014-game-day-weather.md)).
 
 ## Where things live in the code
 
@@ -262,11 +262,12 @@ Packages under `src/main/java/otto` are grouped by feature.
 | --- | --- |
 | `check`, `snapshot`, `events` | The Check loop, snapshots and the diff between them |
 | `alerts`, `delivery`, `settings` | The detectors, alert sending, the outbox, mutes and settings |
-| `ask` | The Ask loop and its 29 tools |
+| `ask` | The Ask loop and its 32 tools |
 | `advice`, `records` | Evidence bundles, the Advice Check and Decision Records |
 | `board`, `waivers`, `claims` | The waiver board, FAAB bids and claim rounds |
 | `lineup`, `decisions`, `needs`, `team` | Lineup optimizing, player decisions and roster needs |
 | `trade`, `offers`, `market`, `buysell`, `keeper` | Trade pricing, trade offers, market values, buy-low and sell-high, keeper costs |
+| `draft` | Who to take with a draft pick |
 | `analytics` | Every player fact Otto holds for a week, gathered for recommendations |
 | `matchup`, `ceiling`, `habits` | Matchup ranks, team tendencies and line play, player ceilings and manager habits |
 | `sleeper`, `nflverse`, `research`, `directory` | Data sources, the news cache and the player directory |

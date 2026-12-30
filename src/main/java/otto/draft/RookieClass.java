@@ -65,13 +65,14 @@ class RookieClass {
      *
      * @param format the dynasty format the league's values are read in
      * @param taken the players this draft has already used
-     * @return a pool of nobody while the class isn't on a list yet, or
+     * @return the rookies left, empty while the class isn't on a list yet, or
      *         unavailable when no value list can be read
      */
-    SourceResult<PlayerPool> read(LeagueWeek league, MarketFormat format, int year,
+    SourceResult<Optional<PlayerPool>> read(LeagueWeek league, MarketFormat format, int year,
             Set<String> taken, Instant now) {
         return values(format, year, now).flatMap(values -> new SourceResult.Ok<>(
-                pool(league, year, format, values, taken, now)));
+                values.rookies().size() < format.teams() ? Optional.empty()
+                        : Optional.of(pool(league, year, format, values, taken, now))));
     }
 
     private PlayerPool pool(LeagueWeek league, int year, MarketFormat format, Values values,
@@ -80,12 +81,11 @@ class RookieClass {
         league.rosters().forEach(roster -> List.of(roster.players(), roster.reserve(),
                 roster.taxi()).forEach(gone::addAll));
         Map<String, Players.Player> drafted = nflDraft(year);
-        List<Prospect> left = values.rookies().size() < format.teams() ? List.of()
-                : values.rookies().stream()
-                        .filter(rookie -> rookie.playerId().filter(gone::contains).isEmpty())
-                        .map(rookie -> prospect(rookie, Optional.ofNullable(
-                                drafted.get(NameMatch.key(rookie.name())))))
-                        .toList();
+        List<Prospect> left = values.rookies().stream()
+                .filter(rookie -> rookie.playerId().filter(gone::contains).isEmpty())
+                .map(rookie -> prospect(rookie, Optional.ofNullable(
+                        drafted.get(NameMatch.key(rookie.name())))))
+                .toList();
         DraftOrder.Ordered ordered = order.of(left, String.valueOf(year), format, now);
         return new PlayerPool(ordered.players(), true, taken.isEmpty(), ordered.known(),
                 !drafted.isEmpty(), values.ageDays());
