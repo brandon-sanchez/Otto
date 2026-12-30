@@ -313,10 +313,18 @@ per regular-season game, keyed by gsis id:
   a carry keeps the side it ran to. Each dropback keeps its EPA, its
   completion percentage over expected and whether the quarterback was
   sacked or hit. A catch keeps the yards gained after it less the yards
-  nflverse expected there. Passing in a neutral script is summed to one row per
+  nflverse expected there. Every catch and carry keeps its quarter, its
+  team's chance of winning before the snap and whether it scored.
+  Turnovers, two-point tries, laterals and return touchdowns are kept
+  beside them, so a player's plays add up to his fantasy points: they do
+  for 5,375 of the 5,379 stat lines of weeks 1 to 16 of 2026, once kneels
+  are added back. A touchdown wiped out by the scoring team's own penalty is
+  kept apart from the real ones. nflverse leaves the players off those
+  plays, so the scorer's name comes from the description, which isn't
+  stored. Passing in a neutral script is summed to one row per
   offense and game while the file is read, because win probability and
   expected pass rate on every play would only be added up again. The 2025
-  season is 14.1 MB stored and 17.4 MB in memory.
+  season is 16.9 MB stored and 19.1 MB in memory.
 - **FTN charting** keeps the `read_thrown` code of every play with a
   throw. FTN's data dictionary describes the codes differently from
   the data. The real file puts `1` on the first read, and the code

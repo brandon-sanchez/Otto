@@ -74,30 +74,45 @@ class FingerprintPinTest {
 
     @Test
     void playByPlayContent() {
-        pin(Feeds.PLAY_BY_PLAY, 7, 2729724644025362579L,
+        pin(Feeds.PLAY_BY_PLAY, 8, 6227130785135473948L,
                 new PlayByPlay.Opportunity("2026_01_SF_LA", "40", 1, "SF", "LAR",
-                        PlayByPlay.Kind.TARGET, "00-0041021", 14, 9, 3, 95, 12, null, 1.4));
+                        PlayByPlay.Kind.TARGET, "00-0041021", 14, 9, 3, 95, 12, null, 1.4,
+                        2, 0.442, true, true));
     }
 
     @Test
     void playByPlayCarryContent() {
-        pin(Feeds.PLAY_BY_PLAY, 7, -2101986916650563314L,
+        pin(Feeds.PLAY_BY_PLAY, 8, 3829665941305453774L,
                 new PlayByPlay.Opportunity("2026_01_SF_LA", "62", 1, "SF", "LAR",
                         PlayByPlay.Kind.CARRY, "00-0041021", 14, null, 3, 95, -2,
-                        PlayByPlay.RunSide.LEFT, null));
+                        PlayByPlay.RunSide.LEFT, null, 2, 0.442, null, null));
     }
 
     @Test
     void playByPlayDropbackContent() {
-        pin(Feeds.PLAY_BY_PLAY, 7, -4952900429582785418L,
+        pin(Feeds.PLAY_BY_PLAY, 8, -4952900429582785418L,
                 new PlayByPlay.Dropback("2026_01_SF_LA", "40", 1, "SF", "LAR", "00-0036389",
                         false, 0.41, 12.5, true, true));
     }
 
     @Test
     void playByPlayNeutralPlaysContent() {
-        pin(Feeds.PLAY_BY_PLAY, 7, -1888729765994194612L,
+        pin(Feeds.PLAY_BY_PLAY, 8, -1888729765994194612L,
                 new PlayByPlay.NeutralPlays("2026_01_SF_LA", 1, "SF", 48, 27, 25.5));
+    }
+
+    @Test
+    void playByPlayExtraContent() {
+        pin(Feeds.PLAY_BY_PLAY, 8, -6568096000973808355L,
+                new PlayByPlay.Extra("2026_01_SF_LA", "40", 1, "SF",
+                        PlayByPlay.ExtraKind.LATERAL_CATCH, "00-0036389", 12, true, 4, 95, 0.442));
+    }
+
+    @Test
+    void playByPlayWipedTouchdownContent() {
+        pin(Feeds.PLAY_BY_PLAY, 8, 8404294454479529976L,
+                new PlayByPlay.WipedTouchdown("2026_01_SF_LA", "40", 1, "SF",
+                        PlayByPlay.Kind.TARGET, "00-0036389", "00-0041021", 43, 29, false, true));
     }
 
     @Test
