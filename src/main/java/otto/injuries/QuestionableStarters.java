@@ -72,9 +72,14 @@ public class QuestionableStarters {
 
     private List<InjuryNote> notes(LeagueWeek league, RosterSnapshot roster, List<String> lineup,
             Subject subject, Instant now) {
+        List<Doubt> doubts = questionable(league, roster, lineup, now)
+                .map(playerId -> doubt(playerId, league, roster))
+                .toList();
         Backups backups = new Backups(roster, league.week(), lineup, now);
-        return questionable(league, roster, lineup, now)
-                .map(playerId -> note(playerId, league, roster, backups, subject))
+        backups.coverFromBench(doubts.stream().filter(doubt -> !doubt.almostCertain())
+                .map(Doubt::playerId).toList());
+        return doubts.stream()
+                .map(doubt -> note(doubt, league, roster, backups, subject))
                 .toList();
     }
 
@@ -94,28 +99,28 @@ public class QuestionableStarters {
                         .filter(InjuryWording::late).isPresent())
                 .sorted(Comparator.comparing((String playerId) -> !told.test(playerId)))
                 .toList();
-        if (late.stream().allMatch(told) || benchCovers(late, league, roster, now)) {
+        if (late.stream().allMatch(told)
+                || new Backups(roster, league.week(), roster.starters(), now)
+                        .coverFromBench(late)) {
             return List.of();
         }
+        List<Doubt> doubts = late.stream()
+                .map(playerId -> doubt(playerId, league, roster))
+                .filter(Doubt::worthABackup)
+                .toList();
         Backups backups = new Backups(roster, league.week(), roster.starters(), now);
+        backups.coverFromBench(doubts.stream().map(Doubt::playerId).toList());
         List<InjuryNote> notes = new ArrayList<>();
-        for (String playerId : late) {
-            Doubt doubt = doubt(playerId, league, roster);
-            if (doubt.worthABackup()) {
-                Cover cover = cover(playerId, kickoff(playerId, league, roster).orElseThrow(),
-                        league, roster, backups);
-                if (!told.test(playerId) && cover.backup().filter(Backup::pickup).isPresent()) {
-                    notes.add(InjuryWording.start(doubt, Optional.of(cover), Subject.PRONOUN));
-                }
+        for (Doubt doubt : doubts) {
+            Cover cover = cover(doubt.playerId(),
+                    kickoff(doubt.playerId(), league, roster).orElseThrow(), league, roster,
+                    backups);
+            if (!told.test(doubt.playerId())
+                    && cover.backup().filter(Backup::pickup).isPresent()) {
+                notes.add(InjuryWording.start(doubt, Optional.of(cover), Subject.PRONOUN));
             }
         }
         return notes;
-    }
-
-    private static boolean benchCovers(List<String> starters, LeagueWeek league,
-            RosterSnapshot roster, Instant now) {
-        Backups backups = new Backups(roster, league.week(), roster.starters(), now);
-        return starters.stream().allMatch(playerId -> backups.onBench(playerId).isPresent());
     }
 
     private static Stream<String> questionable(LeagueWeek league, RosterSnapshot roster,
@@ -157,9 +162,9 @@ public class QuestionableStarters {
                 pick.team(), week.weekNumber().getAsInt()), other.fullName(), canWait));
     }
 
-    private InjuryNote note(String playerId, LeagueWeek league, RosterSnapshot roster,
+    private InjuryNote note(Doubt doubt, LeagueWeek league, RosterSnapshot roster,
             Backups backups, Subject subject) {
-        Doubt doubt = doubt(playerId, league, roster);
+        String playerId = doubt.playerId();
         return InjuryWording.start(doubt, kickoff(playerId, league, roster)
                 .map(kickoff -> doubt.almostCertain()
                         ? new Cover(kickoff, Optional.empty(), false, true)

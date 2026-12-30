@@ -20,6 +20,7 @@ import otto.harness.OutboundStubs;
 import otto.harness.RosterMoveLeague;
 import otto.harness.WireSeamTest;
 import otto.nflverse.NflverseFeedService;
+import otto.storage.JsonStore;
 import otto.webhook.TelegramWebhook;
 import otto.webhook.WebhookResult;
 
@@ -40,6 +41,7 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
 
     private static final String JACOBS = "5850";
     private static final String JACOBS_GSIS = "00-0035700";
+    private static final String BIJAN = "9509";
     private static final String COOK = "8138";
     private static final String COOK_GSIS = "00-0037248";
     private static final int RB_SLOT = 2;
@@ -57,6 +59,9 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
 
     @Autowired
     private TelegramWebhook webhook;
+
+    @Autowired
+    private JsonStore store;
 
     private RosterMoveLeague league;
 
@@ -265,6 +270,117 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
     }
 
     @Test
+    void aBackupPlanNeverMovesAStarterAnotherPlanDependsOn() throws Exception {
+        NflverseStubs.injuryReport(nflverse,
+                NflverseStubs.listed(17, "GB", JACOBS_GSIS, "RB", "Ribs", "Questionable", LIMITED),
+                NflverseStubs.listed(17, "SF", "00-0033280", "RB", "Calf", "Questionable",
+                        LIMITED));
+        league.injured("4034", "Questionable").kickingOff("GB", MONDAY_NIGHT)
+                .kickingOff("SF", MONDAY_NIGHT).kickingOff("ARI", MONDAY_NIGHT)
+                .kickingOff("HOU", MONDAY_NIGHT).userRosters(RosterMoveLeague.WALLACE)
+                .userRosters(RosterMoveLeague.HARRISON)
+                .projecting(RosterMoveLeague.WALLACE, 70)
+                .projecting(RosterMoveLeague.HARRISON, 60);
+
+        assertThat(lineup()).contains("move James Cook to RB")
+                .doesNotContain("move Josh Jacobs", "move Christian McCaffrey");
+    }
+
+    private void questionableAtRbAndFlexWithTwoReceiversOnTheBench() {
+        questionableTonight("SF", "00-0033280", "BUF", COOK_GSIS);
+        league.injured(JACOBS, null).injured("4034", "Questionable").injured(COOK, "Questionable")
+                .starting(BIJAN, RB_SLOT).lineup(6, COOK).lineup(7, JACOBS).userRosters(JACOBS)
+                .nobodyRosters("8112")
+                .kickingOff("SF", MONDAY_NIGHT).kickingOff("BUF", MONDAY_NIGHT)
+                .kickingOff("ARI", MONDAY_NIGHT).kickingOff("HOU", MONDAY_NIGHT)
+                .kickingOff("PHI", MONDAY_NIGHT)
+                .userRosters(RosterMoveLeague.WALLACE).userRosters(RosterMoveLeague.HARRISON)
+                .projecting(RosterMoveLeague.WALLACE, 70)
+                .projecting(RosterMoveLeague.HARRISON, 60);
+    }
+
+    private void questionableTonight(String team, String gsisId, String otherTeam,
+            String otherGsisId) {
+        NflverseStubs.injuryReport(nflverse,
+                NflverseStubs.listed(17, team, gsisId, "RB", "Calf", "Questionable", LIMITED),
+                NflverseStubs.listed(17, otherTeam, otherGsisId, "RB", "Toe", "Questionable",
+                        LIMITED));
+    }
+
+    private List<String> texts() {
+        return telegram.findAll(postRequestedFor(urlEqualTo(OutboundStubs.SEND_MESSAGE_PATH)))
+                .stream().map(QuestionableStarterScenarioTest::text).toList();
+    }
+
+    @Test
+    void eachQuestionableStarterGetsHisOwnBackupFromTheBench() throws Exception {
+        questionableAtRbAndFlexWithTwoReceiversOnTheBench();
+
+        assertThat(lineup()).contains("move Josh Jacobs to RB", "Harrison Wallace III",
+                "Marvin Harrison Jr.")
+                .doesNotContain("move James Cook", "move Christian McCaffrey", "pick up");
+    }
+
+    @Test
+    void noPickupIsTextedWhenTheBenchCoversEveryone() {
+        questionableAtRbAndFlexWithTwoReceiversOnTheBench();
+        check();
+
+        assertThat(texts()).noneMatch(text -> text.contains("pick up"));
+    }
+
+    @Test
+    void aStarterAlreadyTextedAboutDoesNotTakeAnotherOnesBackup() {
+        questionableTonight("SF", "00-0033280", "BUF", COOK_GSIS);
+        league.injured(JACOBS, null).injured(COOK, "Questionable")
+                .kickingOff("SF", MONDAY_NIGHT).kickingOff("BUF", MONDAY_NIGHT)
+                .kickingOff("ARI", MONDAY_NIGHT).kickingOff("PHI", MONDAY_NIGHT)
+                .nobodyRosters("6813");
+        check();
+        assertThat(texts()).anyMatch(text -> text.contains("pick up"));
+        telegram.resetRequests();
+        league.userRosters(RosterMoveLeague.BIGSBY).userRosters(RosterMoveLeague.WALLACE)
+                .projecting(RosterMoveLeague.WALLACE, 70).injured("4034", "Questionable");
+        clock.advance(Duration.ofHours(1));
+        check();
+
+        assertThat(texts()).noneMatch(text -> text.contains("pick up"));
+    }
+
+    @Test
+    void theBenchIsSharedOutSoNobodyIsLeftWithoutABackup() throws Exception {
+        NflverseStubs.injuryReport(nflverse,
+                NflverseStubs.listed(17, "SF", "00-0033280", "RB", "Calf", "Questionable",
+                        LIMITED),
+                NflverseStubs.listed(17, "MIN", "00-0036322", "WR", "Toe", "Questionable",
+                        LIMITED));
+        league.injured(JACOBS, null).injured("4034", "Questionable").injured("6794", "Questionable")
+                .starting(BIJAN, RB_SLOT).lineup(6, COOK).lineup(7, JACOBS).userRosters(JACOBS)
+                .nobodyRosters("8112").nobodyRosters("6813")
+                .kickingOff("SF", MONDAY_NIGHT).kickingOff("MIN", MONDAY_NIGHT)
+                .kickingOff("ARI", MONDAY_NIGHT).kickingOff("PHI", MONDAY_NIGHT)
+                .userRosters(RosterMoveLeague.WALLACE).userRosters(RosterMoveLeague.DILLON)
+                .projecting(RosterMoveLeague.WALLACE, 115)
+                .projecting(RosterMoveLeague.DILLON, 100);
+
+        assertThat(lineup()).contains("swap in Harrison Wallace III", "swap in AJ Dillon")
+                .doesNotContain("pick up", "I'd put him");
+    }
+
+    @Test
+    void whenTheStoredStatsCannotBeReadTheAnswersGoOutWithoutTheOdds() throws Exception {
+        jacobs("Heel", NONE);
+        check();
+        store.write("nflverse-weekly-stats", "not a stats document");
+
+        assertThat(chat("recommend_lineup", "{}"))
+                .contains("RB: Josh Jacobs 12.5 🟡 Questionable").doesNotContain("coin flip");
+        assertThat(chat("compare_players",
+                "{\"first\":\"Josh Jacobs\",\"second\":\"Tank Bigsby\"}"))
+                .contains("----- COMPARISON -----").doesNotContain("Jacobs is Questionable");
+    }
+
+    @Test
     void aStarterWithoutATeamStillGetsALineup() throws Exception {
         league.onTeam(JACOBS, null);
 
@@ -323,6 +439,19 @@ class QuestionableStarterScenarioTest extends WireSeamTest {
         clock.advance(Duration.ofHours(1));
         check();
         assertThat(textsAboutJacobs()).isEmpty();
+    }
+
+    @Test
+    void aFullPracticeStopsTheTextForALowScorerToo() {
+        NflverseStubs.injuryReport(nflverse, NflverseStubs.listed(17, "PHI", "00-0038555", "RB",
+                "Toe", "Questionable", FULL));
+        league.injured(JACOBS, null).injured(RosterMoveLeague.BIGSBY, "Questionable")
+                .userRosters(RosterMoveLeague.BIGSBY).lineup(6, RosterMoveLeague.BIGSBY)
+                .nobodyRosters("8112").nobodyRosters("6813")
+                .kickingOff("PHI", MONDAY_NIGHT).kickingOff("ATL", MONDAY_NIGHT);
+        check();
+
+        assertThat(texts()).noneMatch(text -> text.contains("Bigsby"));
     }
 
     @Test
