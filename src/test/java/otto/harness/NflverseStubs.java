@@ -484,6 +484,16 @@ public final class NflverseStubs {
                 Fixtures.read("nflverse/ep-weekly-outlook-2026.csv"), week));
     }
 
+    /** The real 2026 games of Ted Hurst III and Jonah Coleman up to a week. */
+    public static void risingRookiesThrough(WireMockServer nflverse, int week) {
+        stubBody(nflverse, STATS_2026_PATH, playedThrough(
+                Fixtures.read("nflverse/stats-player-week-rising-rookies.csv"), week));
+        stubBody(nflverse, SCHEDULE_PATH, withResultsThrough(
+                Fixtures.read("nflverse/games-roster-moves.csv"), week));
+        stubBody(nflverse, PLAYER_IDS_PATH, "sleeper_id,gsis_id,pfr_id,fantasypros_id,position\n"
+                + "13317,00-0041048,NA,NA,WR\n13345,00-0041496,NA,NA,RB\n");
+    }
+
     private static String playedThrough(String stats, int week) {
         List<String> lines = stats.lines().toList();
         int column = List.of(lines.getFirst().split(",")).indexOf("week");

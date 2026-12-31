@@ -12,18 +12,21 @@ import otto.advice.ToolAnswer;
 import otto.draft.DraftAdvice;
 import otto.draft.DraftNote;
 import otto.draft.PickQuestion;
+import otto.draft.RisingRookies;
 import otto.lineup.PlayerPositions;
 
-/** The chat tools for the user's drafts. */
+/** The chat tools for the user's drafts and this season's rookies. */
 @Component
 public class DraftTools {
 
     private final UserWeekLoader loader;
     private final DraftAdvice advice;
+    private final RisingRookies rookies;
 
-    DraftTools(UserWeekLoader loader, DraftAdvice advice) {
+    DraftTools(UserWeekLoader loader, DraftAdvice advice, RisingRookies rookies) {
         this.loader = loader;
         this.advice = advice;
+        this.rookies = rookies;
     }
 
     /** @param message the whole answer as Telegram HTML */
@@ -69,6 +72,27 @@ public class DraftTools {
                 Boolean.TRUE.equals(tradedBack));
         return CheckedAnswers.of(context).offer(ToolAnswer.from(loader.leagueWeek(),
                 league -> ToolAnswer.from(advice.about(question, league),
+                        note -> ToolAnswer.of(answer(note, Boolean.TRUE.equals(why))))),
+                Answer::message);
+    }
+
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
+    @Tool(name = "find_rising_rookies", description = """
+            One of this season's rookies who is getting the ball more and
+            plays where the user is short, on another team or on nobody's.
+            Already written: send its message word for word. Call this for
+            "any rookies I should trade for?", "which rookies are breaking
+            out?" and "any young players I should go get?", and for "why?"
+            after such an answer. For veterans to buy or sell, use
+            find_buy_low_sell_high. For who to draft, use
+            advise_draft_pick.""")
+    public ToolAnswer<Answer> findRisingRookies(
+            @ToolParam(required = false, description = """
+                    true when the user asks why, after an answer from this
+                    tool.""")
+            Boolean why, ToolContext context) {
+        return CheckedAnswers.of(context).offer(ToolAnswer.from(loader.leagueWeek(),
+                league -> ToolAnswer.from(rookies.best(league),
                         note -> ToolAnswer.of(answer(note, Boolean.TRUE.equals(why))))),
                 Answer::message);
     }

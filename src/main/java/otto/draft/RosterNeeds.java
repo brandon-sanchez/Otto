@@ -29,6 +29,10 @@ record RosterNeeds(LeagueWeek league, LeagueValues values, RosterSnapshot user) 
         boolean inBottomThird() {
             return rank > teams - teams / 3;
         }
+
+        boolean inBottomHalf() {
+            return rank > teams / 2;
+        }
     }
 
     /** Returns the positions in the league's bottom third, the shortest first. */
