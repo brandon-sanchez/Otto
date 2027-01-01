@@ -3,6 +3,7 @@ package otto.draft;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,6 +74,28 @@ class DraftPositionFeedTest extends WireSeamTest {
 
         assertThat(feed.read("2027", NOW.plus(Duration.ofDays(14)))).isEmpty();
         sleeper.verify(2, getRequestedFor(urlPathEqualTo(PATH)));
+    }
+
+    @Test
+    void aRequestThatFailsLateKeepsWhatAnotherOneJustRead() throws Exception {
+        sleeper.stubFor(get(urlPathEqualTo(PATH)).inScenario("two at once")
+                .willReturn(serverError().withFixedDelay(1000)).willSetStateTo("one asked"));
+        sleeper.stubFor(get(urlPathEqualTo(PATH)).inScenario("two at once")
+                .whenScenarioStateIs("one asked").willReturn(aResponse()
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("""
+                                [{"player_id": "1", "stats": {"adp_dynasty_2qb": 12.5}}]
+                                """)));
+        CompletableFuture<Optional<DraftPositions>> slow =
+                CompletableFuture.supplyAsync(() -> feed.read("2027", NOW));
+        while (sleeper.getAllServeEvents().isEmpty() && !slow.isDone()) {
+            Thread.sleep(10);
+        }
+
+        assertThat(position("1", DraftPositions.League.DYNASTY_SUPERFLEX, NOW)).contains(12.5);
+
+        assertThat(slow.get()).isPresent();
+        assertThat(position("1", DraftPositions.League.DYNASTY_SUPERFLEX, NOW)).contains(12.5);
     }
 
     @Test
