@@ -6,11 +6,12 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.stream.Stream;
 
+import otto.advice.CodeWritten;
 import otto.advice.Prose;
 
 import static otto.draft.Wording.brief;
 import static otto.draft.Wording.name;
-import static otto.draft.Wording.paragraphs;
+import static otto.advice.CodeWritten.paragraphs;
 import static otto.draft.Wording.position;
 import static otto.draft.Wording.surname;
 
@@ -49,7 +50,7 @@ record PickAnswer(PickQuestion question, Spot spot, PickGrid grid, PlayerPool po
                     pass.bestOfAll() ? whyStar(pass) : whyReach(pass));
             case PickCall.LongShot shot -> new DraftNote(longShot(), whyLongShot(shot));
             case PickCall.NobodyListed _ -> new DraftNote(paragraphs(
-                    Wording.headline("Take whoever you like most" + spot.named()),
+                    CodeWritten.headline("Take whoever you like most" + spot.named()),
                     "Everyone people trade for should be gone by %s, so I don't have a favorite "
                             .formatted(grid.label(spot.pick())) + "there.", spot.guess()),
                     "I go by what people pay in trades, and nobody that far down has a price.");
@@ -241,12 +242,13 @@ record PickAnswer(PickQuestion question, Spot spot, PickGrid grid, PlayerPool po
 
     private String headline(PickCall.PassOnNeed pass) {
         return question.position().isPresent()
-                ? Wording.headline("%s take %s instead".formatted(
+                ? CodeWritten.headline("%s take %s instead".formatted(
                         question.tradedBack() ? "Then I'd" : "I'd", name(pass.player())))
                 : take(name(pass.player()), spot.named());
     }
 
     private String take(String whom, String where) {
-        return Wording.headline((question.tradedBack() ? "Then take " : "Take ") + whom + where);
+        return CodeWritten.headline(
+                (question.tradedBack() ? "Then take " : "Take ") + whom + where);
     }
 }

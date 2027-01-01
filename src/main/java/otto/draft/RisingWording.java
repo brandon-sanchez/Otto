@@ -8,8 +8,8 @@ import otto.format.TelegramHtml;
 import otto.matchup.TeamNames;
 
 import static otto.draft.Wording.brief;
-import static otto.draft.Wording.headline;
-import static otto.draft.Wording.paragraphs;
+import static otto.advice.CodeWritten.headline;
+import static otto.advice.CodeWritten.paragraphs;
 import static otto.draft.Wording.position;
 
 /** The answers about rookies who are getting the ball more. */

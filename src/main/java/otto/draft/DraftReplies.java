@@ -3,11 +3,12 @@ package otto.draft;
 import java.util.List;
 import java.util.Set;
 
+import otto.advice.CodeWritten;
 import otto.advice.Prose;
 import otto.lineup.PlayerPositions;
 import otto.trade.LeaguePicks;
 
-import static otto.draft.Wording.paragraphs;
+import static otto.advice.CodeWritten.paragraphs;
 import static otto.draft.Wording.position;
 
 /** The draft answers that name no player to take. */
@@ -114,7 +115,7 @@ final class DraftReplies {
      */
     static DraftNote lastSpot(Prospect player, Need need, String at, int left, int open) {
         String position = position(need.position());
-        return new DraftNote(paragraphs(Wording.headline("Take " + Wording.name(player) + at),
+        return new DraftNote(paragraphs(CodeWritten.headline("Take " + Wording.name(player) + at),
                 (left == 1 ? "It's your last pick and you still need a %s.".formatted(position)
                         : "You have %d picks left and %d starting spots to fill, so it's time to "
                                 .formatted(left, open) + "get a %s.".formatted(position))
