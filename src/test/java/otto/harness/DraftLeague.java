@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -34,6 +35,13 @@ public final class DraftLeague {
 
     public static final int USER = 1;
 
+    /** The rookies whose real 2026 games {@link #inSeason} publishes. */
+    public static final String HURST = "13317";
+    public static final String COLEMAN = "13345";
+
+    private static final Map<String, String> GSIS_IDS = Map.of(HURST, "00-0041048", COLEMAN,
+            "00-0041496");
+
     private static final String DRAFT_ID = "9001";
     private static final int TEAMS = 12;
     private static final List<String> VETERANS = List.of("QB", "QB", "RB", "RB", "WR", "WR",
@@ -53,6 +61,7 @@ public final class DraftLeague {
     private boolean drafted = true;
     private boolean dynasty = true;
     private boolean snake;
+    private int week = 2;
     private boolean positions = true;
     private int onFantasyCalc = Integer.MAX_VALUE;
     private boolean nflDraftHeld = true;
@@ -103,6 +112,13 @@ public final class DraftLeague {
         return type("snake");
     }
 
+    /** Makes it a redraft league already playing, with everyone's team as it is. */
+    public DraftLeague redraftInSeason() {
+        dynasty = false;
+        ((ObjectNode) league.get("settings")).put("type", 0);
+        return this;
+    }
+
     /** Makes it a keeper league where the user keeps these players. */
     public DraftLeague keeping(String... playerIds) {
         ((ObjectNode) league.get("settings")).put("type", 1).put("max_keepers", 3);
@@ -135,6 +151,40 @@ public final class DraftLeague {
         draft.putObject("draft_order").put("777001", slot);
         ObjectNode slots = (ObjectNode) draft.get("slot_to_roster_id");
         slots.put("1", slot).put(String.valueOf(slot), USER);
+        return this;
+    }
+
+    /** Moves the league to a week of the 2026 season, with trades open all year. */
+    public DraftLeague inSeason(int week) {
+        this.week = week;
+        league.put("status", "in_season");
+        ((ObjectNode) league.get("settings")).put("trade_deadline", 99);
+        return withoutADraft();
+    }
+
+    public DraftLeague tradesClosedAfter(int week) {
+        ((ObjectNode) league.get("settings")).put("trade_deadline", week);
+        return this;
+    }
+
+    public DraftLeague rivalHolds(String id) {
+        ((ArrayNode) rosters.get(1).get("players")).add(id);
+        return this;
+    }
+
+    /** Makes the user's players at a position the least valuable in the league. */
+    public DraftLeague userIsShortAt(String position) {
+        rosters.get(0).get("players").forEach(id -> {
+            if (position.equals(players.path(id.asText()).path("position").asText())) {
+                valued(id.asText(), 500);
+            }
+        });
+        return this;
+    }
+
+    public DraftLeague renamed(String rookieId, String name) {
+        rookies.stream().filter(rookie -> rookie[0].equals(rookieId))
+                .forEach(rookie -> rookie[1] = name);
         return this;
     }
 
@@ -184,7 +234,8 @@ public final class DraftLeague {
     }
 
     /** Adds a rookie people draft first; a blank id is one Sleeper doesn't list. */
-    public DraftLeague rookieDraftedFirst(String id, String name, String position, int value, String round) {
+    public DraftLeague rookieDraftedFirst(String id, String name, String position, int value,
+            String round) {
         rookies.addFirst(new String[] {id, name, position, String.valueOf(value), round});
         return this;
     }
@@ -255,6 +306,12 @@ public final class DraftLeague {
         NflverseStubs.healthy(nflverse);
         rookies.stream().filter(rookie -> !rookie[0].isEmpty())
                 .forEach(rookie -> player(rookie[0], rookie[1], rookie[2]));
+        ObjectNode state = (ObjectNode) read("sleeper/state-nfl.json");
+        body(SleeperStubs.STATE_PATH, state.put("week", week).put("leg", week)
+                .put("display_week", week));
+        if (week > 2) {
+            NflverseStubs.risingRookiesThrough(nflverse, week - 1);
+        }
         body(SleeperStubs.LEAGUE_PATH, league);
         body(SleeperStubs.ROSTERS_PATH, rosters);
         body(SleeperStubs.PLAYERS_PATH, players);
@@ -295,7 +352,8 @@ public final class DraftLeague {
             player.putObject("maybeDraftInfo").put("year", 2026);
         }
         fantasyCalc.stubFor(get(urlPathEqualTo("/values/current"))
-                .withQueryParam("isDynasty", equalTo(String.valueOf(dynasty))).willReturn(json(rows)));
+                .withQueryParam("isDynasty", equalTo(String.valueOf(dynasty)))
+                .willReturn(json(rows)));
         StringBuilder table = new StringBuilder("player,pos,team,age,draft_year,ecr_1qb,ecr_2qb,"
                 + "ecr_pos,value_1qb,value_2qb,scrape_date,fp_id\n");
         if (onFantasyCalc < rookies.size()) {
@@ -324,7 +382,8 @@ public final class DraftLeague {
         for (int index = 0; index < rookies.size() && nflDraftHeld; index++) {
             String[] rookie = rookies.get(index);
             if (!rookie[4].isEmpty()) {
-                csv.append("00-004%04d,,%s,%s,2004-01-01,2026,2026,%s,%d,TB\n".formatted(index,
+                csv.append("%s,,%s,%s,2004-01-01,2026,2026,%s,%d,TB\n".formatted(
+                        GSIS_IDS.getOrDefault(rookie[0], "00-009%04d".formatted(index)),
                         rookie[1].replace("Concepcion Jr.", "Concepcion"), rookie[2], rookie[4],
                         index + 1));
             }
