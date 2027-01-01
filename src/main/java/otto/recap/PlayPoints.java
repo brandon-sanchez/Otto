@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -69,7 +70,7 @@ public final class PlayPoints {
      * Returns the plays that gained or lost points for the lineup, most points first.
      *
      * <p>The points add up to what each player scored, less what no single play
-     * holds: kneels, bonuses for a whole game, and everything a kicker or a defense
+     * holds: kneels, sacks, bonuses for a whole game, and everything a kicker or a defense
      * does.
      *
      * @param week the week the plays are from
@@ -79,6 +80,7 @@ public final class PlayPoints {
         PlayPoints points = new PlayPoints(scoring, lineup);
         points.readCatchesAndRuns(plays, week);
         points.readExtras(plays, week);
+        points.readIncompletions(plays, week);
         return points.ranked();
     }
 
@@ -131,6 +133,28 @@ public final class PlayPoints {
                 });
     }
 
+    private void readIncompletions(PlayByPlay plays, int week) {
+        Set<Key> caught = plays.rows().stream()
+                .filter(play -> play.week() == week && play.yards() != null)
+                .map(play -> new Key(play.gameId(), play.playId())).collect(Collectors.toSet());
+        plays.rows().stream().filter(play -> play.week() == week && play.yards() == null
+                        && play.kind() == Kind.TARGET)
+                .forEach(play -> creditIncompletion(new Key(play.gameId(), play.playId()),
+                        play.gsisId(), Map.of("rec_tgt", 1.0)));
+        plays.dropbacks().stream().filter(play -> play.week() == week && !play.scramble()
+                        && !Boolean.TRUE.equals(play.sack())
+                        && !caught.contains(new Key(play.gameId(), play.playId())))
+                .forEach(play -> creditIncompletion(new Key(play.gameId(), play.playId()),
+                        play.passerId(), Map.of("pass_att", 1.0, "pass_inc", 1.0)));
+    }
+
+    private void creditIncompletion(Key key, String gsisId, Map<String, Double> line) {
+        FantasyStarter starter = gsisId == null ? null : starters.get(gsisId);
+        if (starter != null && scoring.price(line, starter.position()).isPresent()) {
+            credit(key, new Moment(null, null, null), gsisId, Type.INCOMPLETION, 0, false, line);
+        }
+    }
+
     private void readExtras(PlayByPlay plays, int week) {
         plays.extras().stream().filter(extra -> extra.week() == week).forEach(extra -> {
             Type type = switch (extra.kind()) {
@@ -173,9 +197,17 @@ public final class PlayPoints {
             play.yards = yards;
             play.touchdown = touchdown;
         }
-        play.credits.add(new Credit(starter, type == Type.PASS
-                || line.containsKey("pass_2pt") || line.containsKey("pass_int"),
-                scoring.price(line, starter.position()).orElse(0.0)));
+        Credit credit = new Credit(starter, type == Type.PASS || line.containsKey("pass_2pt")
+                || line.containsKey("pass_int") || line.containsKey("pass_att"),
+                scoring.price(line, starter.position()).orElse(0.0));
+        if (touchdown && !play.touchdown) {
+            play.type = type;
+            play.yards = yards;
+            play.touchdown = true;
+            play.credits.addFirst(credit);
+        } else {
+            play.credits.add(credit);
+        }
     }
 
     private List<ScoringPlay> ranked() {
@@ -202,13 +234,15 @@ public final class PlayPoints {
         if (scorer != null) {
             points += worth(scorer, caught ? caught(wiped.yards(), true, true)
                     : ran(wiped.yards(), true, true), wiped.keptYards() == null ? Map.of()
-                            : caught ? caught(wiped.keptYards(), false, false)
-                                    : ran(wiped.keptYards(), false, false));
+                            : caught ? caught(wiped.keptYards(), false,
+                                    wiped.keptFirstDown())
+                                    : ran(wiped.keptYards(), false, wiped.keptFirstDown()));
         }
         if (passer != null) {
             points += worth(passer, threw(new Thrown(wiped.yards(), true, true, null)),
                     wiped.keptYards() == null ? Map.of()
-                            : threw(new Thrown(wiped.keptYards(), false, false, null)));
+                            : threw(new Thrown(wiped.keptYards(), false,
+                                    wiped.keptFirstDown(), null)));
         }
         return new LostTouchdown(scorer == null ? passer : scorer, scorer == null, points);
     }

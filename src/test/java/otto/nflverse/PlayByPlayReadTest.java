@@ -199,7 +199,7 @@ class PlayByPlayReadTest {
         assertThat(rows(PlayByPlay.WipedTouchdown.class, HERBERT_TO_JOHNSTON,
                 wiped(Map.of()))).containsExactly(new PlayByPlay.WipedTouchdown("2026_01_SF_LA",
                         "60", 1, "LAR", PlayByPlay.Kind.TARGET, "00-2", "00-1", 3, null, false,
-                        false));
+                        false, false));
     }
 
     @Test
@@ -235,10 +235,11 @@ class PlayByPlayReadTest {
     void aRunCalledBackDownfieldKeepsTheYardsThatStillCounted() {
         assertThat(rows(PlayByPlay.WipedTouchdown.class, wiped(Map.of("play_type", "run",
                 "rusher_player_id", "00-7", "rusher_player_name", "B.Purdy", "rushing_yards", "35",
+                "first_down", "1",
                 "desc", "\"(1:52) (Shotgun) 13-B.Purdy scrambles left end for 45 yards, "
                         + "TOUCHDOWN NULLIFIED by Penalty.\"")))).containsExactly(
                 new PlayByPlay.WipedTouchdown("2026_01_SF_LA", "60", 1, "LAR",
-                        PlayByPlay.Kind.CARRY, null, "00-7", 45, 35, false, false));
+                        PlayByPlay.Kind.CARRY, null, "00-7", 45, 35, true, false, false));
     }
 
     @Test

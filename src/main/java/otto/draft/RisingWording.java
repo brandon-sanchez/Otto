@@ -96,6 +96,17 @@ final class RisingWording {
                 "I compare a rookie's last six weeks with the games he played before that.");
     }
 
+    static DraftNote rookiesUnknown() {
+        return new DraftNote("""
+                <b>I can't tell which rookies are on the way up right now.</b>
+
+                I have their stats, but I couldn't match them to the players in your league.
+
+                Ask me again in a few hours.""",
+                "Your league and the stats list players under different ids, and the list that "
+                        + "connects them hasn't arrived yet.");
+    }
+
     static DraftNote needsUnknown() {
         return new DraftNote("""
                 <b>I can't tell which rookies would help you right now.</b>

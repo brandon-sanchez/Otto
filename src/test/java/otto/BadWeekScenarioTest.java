@@ -218,6 +218,13 @@ class BadWeekScenarioTest extends WireSeamTest {
     }
 
     @Test
+    void aWeekWithHisOldTeamCountsEvenInHisNewTeamsBye() throws Exception {
+        open(afterWeek16().starting("DK Metcalf").traded("DK Metcalf", 12, "SEA"));
+
+        assertThat(ask("DK Metcalf", 11, false)).contains("He got 4 targets");
+    }
+
+    @Test
     void aWeekThatWasNotBadSaysSo() throws Exception {
         open(afterWeek16().starting("Quentin Johnston"));
 
