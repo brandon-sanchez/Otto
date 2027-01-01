@@ -35,7 +35,7 @@ A document either belongs to a league or is shared by all of them.
 | `settings`, `mutes` | `conversation` (each turn notes its league), `chat-league` |
 | `snapshot-current`, `snapshot-previous`, `last-check` | `watchlist` (a player is worth watching in any league) |
 | `event-log`, `unsaved-run-outcomes` | `player-directory`, nflverse feeds, research, team reports |
-| `habit-weeks`, `starter-points`, `role-slips`, `roster-moves` | `market-values-*` (kept per format, so per league already) |
+| `habit-weeks`, `starter-points`, `role-slips`, `roster-moves` | `market-values-*` (kept per format, so per league already), `draft-positions-*` |
 | `watchlist-observations` | `waiver-preferences`, `team-directions`, `keeper-rules`, `waiver-comparisons` (each entry carries its league id already) |
 | `alert-delivery-key:*`, `alert-delivery-lease:*` | `alert-delivery-id:*`, `alert-id-sequence`, `board-options-sent-*` |
 | | Decision Records (their keys carry the league id already) |

@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -822,7 +823,15 @@ public class SleeperAdapter {
 
     /** Every future rookie pick in this league that has changed hands. */
     public SourceResult<List<TradedPick>> tradedPicks() {
-        String path = leaguePath() + "/traded_picks";
+        return tradedPicks(leaguePath() + "/traded_picks");
+    }
+
+    /** Returns the picks of one draft that have changed hands, for {@link SleeperDrafts}. */
+    SourceResult<List<TradedPick>> tradedPicksIn(String draftId) {
+        return tradedPicks("/v1/draft/" + draftId + "/traded_picks");
+    }
+
+    private SourceResult<List<TradedPick>> tradedPicks(String path) {
         return fetch(path).flatMap(body -> {
             if (!body.isArray()) {
                 return schemaDrift(path, "traded_picks is not an array");
@@ -842,6 +851,18 @@ public class SleeperAdapter {
         });
     }
 
+    /**
+     * Returns the players this league's teams have chosen to keep, from the
+     * undocumented {@code keepers} of each roster; empty when nobody has.
+     */
+    public SourceResult<Set<String>> keepers() {
+        return fetch(leaguePath() + "/rosters").flatMap(body -> {
+            Set<String> keepers = new HashSet<>();
+            body.forEach(roster -> keepers.addAll(textList(roster.path("keepers"))));
+            return ok(keepers);
+        });
+    }
+
     /** Returns any league's document as Sleeper sends it, for {@link SleeperDrafts}. */
     SourceResult<JsonNode> leagueDocument(String leagueId) {
         return fetch("/v1/league/" + leagueId);
@@ -850,6 +871,11 @@ public class SleeperAdapter {
     /** Returns the list of any league's drafts as Sleeper sends it, for {@link SleeperDrafts}. */
     SourceResult<JsonNode> drafts(String leagueId) {
         return fetch("/v1/league/" + leagueId + "/drafts");
+    }
+
+    /** Returns one draft as Sleeper sends it, for {@link SleeperDrafts}. */
+    SourceResult<JsonNode> draft(String draftId) {
+        return fetch("/v1/draft/" + draftId);
     }
 
     /** Returns one draft's picks as Sleeper sends them, for {@link SleeperDrafts}. */
