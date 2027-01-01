@@ -29,7 +29,7 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Row, PlayByPlay> {
             "receiver_player_id", "rusher_player_id", "passer_player_id", "qb_scramble",
             "down", "half_seconds_remaining", "wp", "xpass", "pass", "qb_epa", "cpoe",
             "receiving_yards", "rushing_yards", "run_location", "sack", "qb_hit",
-            "yards_after_catch", "xyac_mean_yardage");
+            "yards_after_catch", "xyac_mean_yardage", "qtr", "td_player_id", "first_down");
 
     private static final String PASS = "pass";
 
@@ -67,11 +67,18 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Row, PlayByPlay> {
     public List<PlayByPlay.Row> read(Basis basis, Stream<Csv.Row> rows) {
         List<PlayByPlay.Row> kept = new ArrayList<>();
         Map<GameTeam, PlayByPlay.NeutralPlays> neutral = new LinkedHashMap<>();
+        WipedTouchdowns wiped = new WipedTouchdowns();
         rows.forEach(row -> {
             requireColumns(row, COLUMNS);
+            requireColumns(row, ScoringExtras.COLUMNS);
+            requireColumns(row, WipedTouchdowns.COLUMNS);
+            if (!REGULAR_SEASON.equals(row.text("season_type"))) {
+                return;
+            }
+            kept.addAll(ScoringExtras.of(row));
+            wiped.see(row);
             Double yardline = optionalNumber(row, "yardline_100");
-            if (!REGULAR_SEASON.equals(row.text("season_type"))
-                    || !PLAYS.contains(row.text("play_type"))
+            if (!PLAYS.contains(row.text("play_type"))
                     || row.integer("two_point_attempt") == 1
                     || yardline == null) {
                 return;
@@ -103,6 +110,7 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Row, PlayByPlay> {
             }
         });
         kept.addAll(neutral.values());
+        kept.addAll(wiped.found());
         return kept;
     }
 
@@ -127,9 +135,14 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Row, PlayByPlay> {
                 first.expectedPasses() + second.expectedPasses());
     }
 
-    private static Integer optionalInteger(Csv.Row row, String column) {
+    static Integer optionalInteger(Csv.Row row, String column) {
         Double number = optionalNumber(row, column);
         return number == null ? null : number.intValue();
+    }
+
+    static Double roundedWinProbability(Csv.Row row, String column) {
+        Double probability = optionalNumber(row, column);
+        return probability == null ? null : Math.round(probability * 1000) / 1000.0;
     }
 
     private record GameTeam(String gameId, String team) {
@@ -138,11 +151,16 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Row, PlayByPlay> {
     private static PlayByPlay.Opportunity opportunity(Csv.Row row, PlayByPlay.Kind kind,
             String gsisId, double yardline, Integer airYards, Integer yards,
             PlayByPlay.RunSide side, Double overExpectedAfterCatch) {
+        boolean gained = yards != null;
         return new PlayByPlay.Opportunity(row.text("game_id"), row.text("play_id"),
                 row.integer("week"), NflTeams.normalize(row.text("posteam")),
                 NflTeams.normalize(row.text("defteam")), kind, gsisId, (int) yardline, airYards,
                 optionalInteger(row, "down"), optionalInteger(row, "half_seconds_remaining"),
-                yards, side, overExpectedAfterCatch);
+                yards, side, overExpectedAfterCatch,
+                gained ? optionalInteger(row, "qtr") : null,
+                gained ? roundedWinProbability(row, "wp") : null,
+                gained && gsisId.equals(row.text("td_player_id")) ? true : null,
+                gained && row.integer("first_down") == 1 ? true : null);
     }
 
     private static Double overExpectedAfterCatch(Csv.Row row) {
@@ -163,7 +181,7 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Row, PlayByPlay> {
 
     @Override
     public int contentVersion() {
-        return 7;
+        return 8;
     }
 
     @Override
@@ -172,22 +190,26 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Row, PlayByPlay> {
         List<PlayByPlay.Opportunity> opportunities = new ArrayList<>();
         List<PlayByPlay.Dropback> dropbacks = new ArrayList<>();
         List<PlayByPlay.NeutralPlays> neutralPlays = new ArrayList<>();
+        List<PlayByPlay.Extra> extras = new ArrayList<>();
+        List<PlayByPlay.WipedTouchdown> wiped = new ArrayList<>();
         for (PlayByPlay.Row row : rows) {
             switch (row) {
                 case PlayByPlay.Opportunity opportunity -> opportunities.add(opportunity);
                 case PlayByPlay.Dropback dropback -> dropbacks.add(dropback);
                 case PlayByPlay.NeutralPlays neutral -> neutralPlays.add(neutral);
+                case PlayByPlay.Extra extra -> extras.add(extra);
+                case PlayByPlay.WipedTouchdown touchdown -> wiped.add(touchdown);
             }
         }
         return new PlayByPlay(basis.season(), basis.priorSeasonFinal(), assetUpdatedAt, checkedAt,
-                coverage, opportunities, dropbacks, neutralPlays);
+                coverage, opportunities, dropbacks, neutralPlays, extras, wiped);
     }
 
     @Override
     public PlayByPlay recheck(PlayByPlay current, Basis basis, Instant checkedAt) {
         return new PlayByPlay(basis.season(), basis.priorSeasonFinal(), current.assetUpdatedAt(),
                 checkedAt, current.coverage(), current.rows(), current.dropbacks(),
-                current.neutralPlays());
+                current.neutralPlays(), current.extras(), current.wipedTouchdowns());
     }
 
     @Override

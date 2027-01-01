@@ -62,7 +62,8 @@ class OlderStoredFeedsTest {
     @Test
     void aPlayByPlayCopyWithoutDropbacksLoadsHoldingNone() {
         storeWithoutDropbacks("pbp", new PlayByPlay("2026", false, AT, AT,
-                new Coverage(1, List.of()), List.of(), List.of(), List.of()));
+                new Coverage(1, List.of()), List.of(), List.of(), List.of(), List.of(),
+                List.of()));
 
         assertThat(store.read("pbp", PlayByPlay.class))
                 .hasValueSatisfying(plays -> assertThat(plays.dropbacks()).isEmpty());
@@ -105,7 +106,8 @@ class OlderStoredFeedsTest {
     void aPlayByPlayCopyThatNeverKeptSacksSaysSoInsteadOfNone() {
         storeWithout("pbp", new PlayByPlay("2026", false, AT, AT, new Coverage(1, List.of()),
                 List.of(), List.of(new PlayByPlay.Dropback("2026_01_SF_LA", "40", 1, "SF", "LAR",
-                        "00-0036389", false, null, null, false, false)), List.of()), "(?:sack|hit)", "false");
+                        "00-0036389", false, null, null, false, false)), List.of(), List.of(), List.of()),
+                "(?:sack|hit)", "false");
 
         assertThat(store.read("pbp", PlayByPlay.class)).hasValueSatisfying(plays ->
                 assertThat(plays.dropbacks()).singleElement().satisfies(play -> {
@@ -135,5 +137,7 @@ class OlderStoredFeedsTest {
         assertThat(plays.dropbacks()).singleElement()
                 .satisfies(dropback -> assertThat(dropback.epa()).isNull());
         assertThat(plays.neutralPlays()).isEmpty();
+        assertThat(plays.extras()).isEmpty();
+        assertThat(plays.wipedTouchdowns()).isEmpty();
     }
 }

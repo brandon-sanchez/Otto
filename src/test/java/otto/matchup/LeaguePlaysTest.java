@@ -32,7 +32,8 @@ class LeaguePlaysTest {
             dropbacks.add(new PlayByPlay.Dropback(game(week), "10", week, "LAC", "SEA",
                     "00-0036355", false, null, null, false, false));
         }
-        return new PlayByPlay("2026", false, AT, AT, NONE, List.of(), dropbacks, List.of());
+        return new PlayByPlay("2026", false, AT, AT, NONE, List.of(), dropbacks, List.of(),
+                List.of(), List.of());
     }
 
     private static Snap snap(boolean motion) {
@@ -82,7 +83,7 @@ class LeaguePlaysTest {
     private static PlayByPlay.Opportunity run(String playId, Integer yards, RunSide side) {
         return new PlayByPlay.Opportunity(game(1), playId, 1, "LAC", "SEA",
                 PlayByPlay.Kind.CARRY, "00-0040666", 50, null, null, null, yards,
-                side, null);
+                side, null, null, null, null, null);
     }
 
     private static PlayByPlay.Dropback pass(String playId, Boolean sack, Boolean hit) {
@@ -98,7 +99,7 @@ class LeaguePlaysTest {
     private static TeamPlays chargers(List<PlayByPlay.Opportunity> runs,
             List<PlayByPlay.Dropback> passes, Snap... snaps) {
         return LeaguePlays.of(new PlayByPlay("2026", false, AT, AT, NONE, runs, passes,
-                        List.of()),
+                        List.of(), List.of(), List.of()),
                 Optional.of(charting("2026", new FtnCharting.Game(game(1), List.of(snaps)))),
                 WeekSpan.SEASON).offenses().get("LAC");
     }
