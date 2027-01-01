@@ -58,6 +58,7 @@ public final class PlayedSeason {
     private String plays = "nflverse/play-by-play-bad-weeks.csv";
     private final List<String> snaps = new ArrayList<>();
     private final Set<String> uncharted = new HashSet<>();
+    private final Map<String, Map.Entry<Integer, String>> trades = new HashMap<>();
     private final Set<String> unfinished = new HashSet<>();
     private final Set<String> unpublished = new HashSet<>();
     private final Map<Integer, Double> setScores = new HashMap<>();
@@ -93,6 +94,13 @@ public final class PlayedSeason {
 
     public PlayedSeason injured(String player, String designation) {
         ((ObjectNode) players.get(id(player))).put("injury_status", designation);
+        return this;
+    }
+
+    /** Moves the player to another team from this week on, in nflverse's stats. */
+    public PlayedSeason traded(String player, int from, String team) {
+        trades.put(season.get("players").get(id(player)).get("gsis").asText(),
+                Map.entry(from, team));
         return this;
     }
 
@@ -212,7 +220,14 @@ public final class PlayedSeason {
         text(NflverseStubs.SCHEDULE_PATH, String.join("\n", schedule));
         text(NflverseStubs.ROSTERS_2026_PATH, weeklyRosters());
         text(NflverseStubs.STATS_2026_PATH, rows("nflverse/stats-player-week-bad-weeks.csv",
-                row -> !unfinished.contains(row.get("week") + row.get("team"))));
+                row -> {
+                    boolean played = !unfinished.contains(row.get("week") + row.get("team"));
+                    Map.Entry<Integer, String> trade = trades.get(row.get("player_id"));
+                    if (trade != null && Integer.parseInt(row.get("week")) >= trade.getKey()) {
+                        row.set("team", trade.getValue());
+                    }
+                    return played;
+                }));
         text(NflverseStubs.PBP_2026_PATH, rows(plays,
                 row -> !unfinished.contains(row.get("game_id"))
                         && !unpublished.contains(row.get("game_id"))));
