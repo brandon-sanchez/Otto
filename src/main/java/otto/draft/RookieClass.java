@@ -112,8 +112,9 @@ class RookieClass {
                 .collect(Collectors.toSet());
         if (first instanceof SourceResult.Ok<MarketValues.Listing<MarketDay>> ok) {
             Values fantasyCalc = fantasyCalc(ok.value(), ids, year, knownClass);
-            boolean listsHalfTheClass = fantasyCalc.rookies().size() * 2 >= knownClass.size();
-            if (dynastyProcess.isEmpty() || listsHalfTheClass) {
+            int listed = fantasyCalc.rookies().size();
+            boolean listsEnough = listed >= format.teams() && listed * 2 >= knownClass.size();
+            if (dynastyProcess.isEmpty() || listsEnough) {
                 return new SourceResult.Ok<>(fantasyCalc);
             }
         }
