@@ -13,9 +13,11 @@ import org.springframework.stereotype.Component;
 import otto.advice.ToolAnswer;
 import otto.directory.DirectoryPlayer;
 import otto.directory.PlayerLookup;
+import otto.dynasty.ContractSwap;
 import otto.dynasty.EndingDeals;
 import otto.league.LeagueWeek;
 import otto.sleeper.SourceResult;
+import otto.snapshot.RosterSnapshot;
 import otto.trade.TradeEvaluator;
 
 /**
@@ -36,11 +38,13 @@ public class TradeTools {
     private final InjuredBuyLow injuredBuyLow;
     private final PlayerLookup lookup;
     private final EndingDeals endingDeals;
+    private final ContractSwap contractSwap;
     private final Clock clock;
 
     public TradeTools(UserWeekLoader loader, TradeEvaluator trades, TradeIdeas tradeIdeas,
             MarketValueAnswers marketValues, BuyLowSellHigh buySell, InjuredBuyLow injuredBuyLow,
-            PlayerLookup lookup, EndingDeals endingDeals, Clock clock) {
+            PlayerLookup lookup, EndingDeals endingDeals, ContractSwap contractSwap,
+            Clock clock) {
         this.loader = loader;
         this.trades = trades;
         this.tradeIdeas = tradeIdeas;
@@ -49,6 +53,7 @@ public class TradeTools {
         this.injuredBuyLow = injuredBuyLow;
         this.lookup = lookup;
         this.endingDeals = endingDeals;
+        this.contractSwap = contractSwap;
         this.clock = clock;
     }
 
@@ -79,7 +84,31 @@ public class TradeTools {
                     or FAAB, separated by commas.""")
             String gives) {
         return ToolAnswer.from(loader.leagueWeek(), league -> Managers.named(league, manager,
-                partner -> trades.evaluate(league, partner, gets, gives)));
+                partner -> withContracts(trades.evaluate(league, partner, gets, gives),
+                        partner, gets, gives, league)));
+    }
+
+    private ToolAnswer<TradeEvaluator.TradeEvaluation> withContracts(
+            ToolAnswer<TradeEvaluator.TradeEvaluation> priced, RosterSnapshot partner,
+            String gets, String gives, LeagueWeek league) {
+        TradeEvaluator.TradeEvaluation trade = priced.facts();
+        if (trade == null && league.regularSeasonOver()) {
+            return player(gets).filter(in -> partner.holds(in.playerId()))
+                    .flatMap(in -> player(gives).filter(out -> league.userRoster()
+                                    .filter(user -> user.holds(out.playerId())).isPresent())
+                            .flatMap(out -> contractSwap.afterSeason(in, out, league)))
+                    .map(verdict -> ToolAnswer.of(TradeEvaluator.TradeEvaluation.afterSeason(
+                            partner.manager(), verdict.headline(), verdict.reason())))
+                    .orElse(priced);
+        }
+        if (trade == null || !trade.even()) {
+            return priced;
+        }
+        return player(gets).flatMap(in -> player(gives)
+                        .flatMap(out -> contractSwap.decide(in, out, league)))
+                .map(verdict -> ToolAnswer.of(trade.decidedByContracts(verdict.headline(),
+                        verdict.reason())))
+                .orElse(priced);
     }
 
     private Optional<DirectoryPlayer> player(String reference) {

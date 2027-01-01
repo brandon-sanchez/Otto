@@ -78,7 +78,7 @@ class ToolLeagueNeedTest {
             "get_team_roster",
             "review_habits", "get_team_weaknesses", "get_team_directions",
             "manage_team_direction", "evaluate_trade", "suggest_trades", "get_market_value",
-            "find_buy_low_sell_high", "judge_injured_player", "get_league_settings",
+            "find_buy_low_sell_high", "choose_keeper", "judge_injured_player", "get_league_settings",
             "manage_keeper_rule", "manage_settings"})
     void whatDependsOnTheLeagueNeedsOne(String tool) {
         assertThat(NEED.needsLeague(tool, "{}")).isTrue();

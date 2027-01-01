@@ -41,6 +41,21 @@ public record LeagueWeek(
                 : OptionalInt.empty();
     }
 
+    /** Returns true once every regular-season week has passed; false when either week is unknown. */
+    public boolean regularSeasonOver() {
+        return past(lastRegularWeek());
+    }
+
+    /** Returns true once the league's final is over; false when either week is unknown. */
+    public boolean playoffsOver() {
+        return past(lastPlayoffWeek());
+    }
+
+    private boolean past(OptionalInt last) {
+        OptionalInt now = week.weekNumber();
+        return now.isPresent() && last.isPresent() && now.getAsInt() > last.getAsInt();
+    }
+
     /**
      * The last week of the league's playoffs: one round for each halving
      * of the playoff field, each as long as the league's playoff rounds,

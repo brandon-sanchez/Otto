@@ -146,6 +146,9 @@ public class TradeEvaluator {
      * @param playoffOdds what the trade does to the user's chance of making
      *        the playoffs, written for the answer to quote; null when it
      *        makes no real difference or the league gets no odds
+     * @param contracts how the players' NFL contracts settle an even trade,
+     *        or why to make or refuse one after the season, written for the
+     *        answer to quote; null when neither applies
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record TradeEvaluation(String headline, String tradeDeadline, String week,
@@ -154,9 +157,34 @@ public class TradeEvaluator {
             Perspective yours, Perspective theirs, String verdict, String favours,
             String gap, String confidence, String drivenBy, String otherMeasure,
             TradeMarket.MarketRead market, String partnerOutcome, String playoffOdds,
-            List<String> leverage,
+            String contracts, List<String> leverage,
             PostTradeRoster yourRosterAfter, PostTradeRoster partnerRosterAfter,
             List<String> notes) {
+
+        /** Returns true when the two sides are worth about the same. */
+        public boolean even() {
+            return headline != null && VerdictBand.EVEN.equals(verdict);
+        }
+
+        /**
+         * Returns a trade judged once the regular season is over, when no
+         * weeks are left to price either roster over.
+         */
+        public static TradeEvaluation afterSeason(String partner, String headline,
+                String reason) {
+            return new TradeEvaluation(headline, null, null, partner, null, null, null, null,
+                    null, null, null, null, null, null, null, null, reason, null, null, null,
+                    List.of("The regular season is over, so this is the whole answer: send the headline "
+                            + "and the contracts text, with no rosters after them"));
+        }
+
+        /** Returns the same trade with contracts as what settles it. */
+        public TradeEvaluation decidedByContracts(String newHeadline, String reason) {
+            return new TradeEvaluation(newHeadline, tradeDeadline, week, partner,
+                    restOfSeasonWeeks, yours, theirs, verdict, favours, gap, confidence, drivenBy,
+                    otherMeasure, market, partnerOutcome, playoffOdds, reason, leverage,
+                    yourRosterAfter, partnerRosterAfter, notes);
+        }
     }
 
     /**

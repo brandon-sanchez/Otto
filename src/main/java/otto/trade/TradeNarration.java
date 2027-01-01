@@ -87,6 +87,7 @@ class TradeNarration {
                 window.closed() || unpriced(priced) || !priced.deliverable()
                         ? null
                         : playoffOdds(leagueWeek, mine, partner, gets, gives, call),
+                null,
                 window.closed()
                         ? List.of()
                         : leverage(leagueWeek, basis.shape(), mine, partner),

@@ -17,9 +17,12 @@ import static otto.advice.CodeWritten.lastName;
  *        contract file doesn't know
  * @param seasonInjury the injury that ended his season, when the news says one did
  * @param contractsFrom when the contract file was last updated
+ * @param calledInFull true when his surname alone could mean someone else
+ *        in the same answer
  */
 record ContractOutlook(DirectoryPlayer player, Optional<Contracts.Deal> deal, PlayerNews news,
-        Optional<SeasonInjury> seasonInjury, NflYear year, Instant contractsFrom) {
+        Optional<SeasonInjury> seasonInjury, NflYear year, Instant contractsFrom,
+        boolean calledInFull) {
 
     boolean seasonOver() {
         return seasonInjury.isPresent();
@@ -30,7 +33,7 @@ record ContractOutlook(DirectoryPlayer player, Optional<Contracts.Deal> deal, Pl
     }
 
     String surname() {
-        return TelegramHtml.escape(lastName(player.fullName()));
+        return calledInFull ? name() : TelegramHtml.escape(lastName(player.fullName()));
     }
 
     /** Returns his team as people say it, such as "the Bucs", or "his team" without one. */
@@ -43,6 +46,15 @@ record ContractOutlook(DirectoryPlayer player, Optional<Contracts.Deal> deal, Pl
     /** Returns what belongs to his team, such as "the Bengals'". */
     String teams() {
         return team() + (team().endsWith("s") ? "'" : "'s");
+    }
+
+    ContractOutlook inFull() {
+        return new ContractOutlook(player, deal, news, seasonInjury, year, contractsFrom,
+                true);
+    }
+
+    boolean sharesSurnameWith(ContractOutlook other) {
+        return lastName(player.fullName()).equals(lastName(other.player().fullName()));
     }
 
     /** Returns the news of a new deal, unless the contract file already holds that deal. */
