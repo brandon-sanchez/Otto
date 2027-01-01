@@ -180,8 +180,7 @@ public class PlayoffOdds {
     private static Optional<BigGame> bigGame(LeagueWeek league, LeagueSeason season, int team,
             SeasonSimulation.Outcome outcome, int played) {
         double[] swings = IntStream.range(0, outcome.won().length)
-                .mapToDouble(week -> outcome.chanceIfWon(week) - outcome.chanceIfLost(team, week))
-                .toArray();
+                .mapToDouble(week -> outcome.swing(team, week).orElse(0)).toArray();
         int biggest = IntStream.range(0, swings.length)
                 .reduce((one, other) -> swings[other] > swings[one] ? other : one).orElseThrow();
         boolean standsOut = swings[biggest] >= BIG_SWING
