@@ -90,7 +90,7 @@ A pickup stands out this week, and a receiver is worth a claim behind him.
 
 ## Ask it anything
 
-The chat model picks from 29 tools, each one a piece of Java that computes the answer. Answers lead with exactly what you asked.
+The chat model picks from 32 tools, each one a piece of Java that computes the answer. Answers lead with exactly what you asked.
 
 ```text
 you:  where does Bucky Irving rank
@@ -186,7 +186,8 @@ You can ask about:
 - **Matchups.** How a defense ranks against a position, how often it blitzes, gets to the quarterback and stops the run, which of its starters are out, how good a team's offensive line is, and how hard a team's remaining schedule is.
 - **Game totals.** Which of your games betting markets expect to be high scoring, and how many points each team is implied for.
 - **Weather.** Which of your outdoor games has wind, heavy rain, snow or extreme cold in the forecast. Otto reads it hourly in the last day before kickoff.
-- **The league.** Standings, the playoff race, and another manager's roster.
+- **The playoffs.** Your chance of making them, which game left matters most, and what to do if it's a long shot. Leagues with divisions, best ball or median games get your place in the standings instead, because the odds haven't been tested on them.
+- **The league.** Standings, who has clinched or is out, and another manager's roster.
 - **Your habits.** Points you left on your bench, and how following or overriding Otto's advice turned out. Otto only brings this up when you ask.
 - **Keeper costs.** What keeping a player costs next season, using the keeper rule you tell it.
 - **Settings.** Your watchlist, mutes, alert switches, the bench-swap margin and your largest waiver bid.

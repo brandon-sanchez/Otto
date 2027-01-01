@@ -12,8 +12,8 @@ import otto.habits.HabitService;
 
 /**
  * The chat tools for teams and the league table: standings, the playoff
- * race, a league mate's roster, the user's habits and weaknesses, and
- * every team's direction.
+ * race, the user's playoff odds, a league mate's roster, the user's habits
+ * and weaknesses, and every team's direction.
  */
 @Component
 public class TeamTools {
@@ -23,15 +23,18 @@ public class TeamTools {
     private final HabitService habits;
     private final TeamWeaknesses weaknesses;
     private final TeamDirectionAnswers directions;
+    private final PlayoffOddsAnswers playoffOdds;
     private final Clock clock;
 
     public TeamTools(UserWeekLoader loader, LeagueAnalysis league, HabitService habits,
-            TeamWeaknesses weaknesses, TeamDirectionAnswers directions, Clock clock) {
+            TeamWeaknesses weaknesses, TeamDirectionAnswers directions,
+            PlayoffOddsAnswers playoffOdds, Clock clock) {
         this.loader = loader;
         this.league = league;
         this.habits = habits;
         this.weaknesses = weaknesses;
         this.directions = directions;
+        this.playoffOdds = playoffOdds;
         this.clock = clock;
     }
 
@@ -49,10 +52,34 @@ public class TeamTools {
     @Tool(name = "analyze_playoff_race", description = """
             What each team still needs: who has clinched a playoff place,
             who is out, and how many of their remaining games the user must
-            win to be certain of a seed. Call this for playoff, clinch,
-            elimination and "what do I need" questions.""")
+            win to be certain of a seed. Call this for "who's clinched?",
+            "who's eliminated?" and "how many games do I need to win?". It
+            gives no odds: for whether the user makes the playoffs, call
+            get_playoff_odds.""")
     public ToolAnswer<LeagueAnalysis.PlayoffRace> analyzePlayoffRace() {
         return ToolAnswer.from(loader.leagueWeek(), league::playoffRace);
+    }
+
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
+    @Tool(name = "get_playoff_odds", description = """
+            The user's own chance of making the league's playoffs, the one
+            game left that matters most, and what to do about it, or how
+            the playoffs are going once they start. Already written: send
+            its message word for word. Call this for "am I making the
+            playoffs?", "what are my playoff odds?", "do I still have a
+            shot?", "should I give up on this season?" and "how did my
+            season end?", and for "why?" after an answer about the user's
+            playoff chances. For the league table, use get_standings. For
+            who has clinched or is out, use analyze_playoff_race. For which
+            teams are contending or rebuilding, use get_team_directions.""")
+    public ToolAnswer<PlayoffOddsAnswers.Answer> getPlayoffOdds(
+            @ToolParam(required = false, description = """
+                    true when the user asks why, after an answer about their
+                    playoff chances.""")
+            Boolean why, ToolContext context) {
+        return CheckedAnswers.of(context).offer(
+                playoffOdds.answer(Boolean.TRUE.equals(why), clock.instant()),
+                PlayoffOddsAnswers.Answer::message);
     }
 
     @LeagueNeed(LeagueNeed.When.ALWAYS)

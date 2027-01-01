@@ -4,9 +4,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.Locale;
 
+import otto.advice.Prose;
 import otto.format.TelegramHtml;
 import otto.injuries.Sidelined.Return;
 import otto.injuries.Sidelined.Timing;
@@ -21,8 +21,6 @@ final class HoldWording {
     private static final String PARAGRAPH = "\n\n";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MMMM d", Locale.US);
     private static final ZoneId EASTERN = ZoneId.of("America/New_York");
-    private static final List<String> NUMBERS = List.of("no", "one", "two", "three", "four",
-            "five", "six", "seven", "eight", "nine");
 
     private HoldWording() {
     }
@@ -258,16 +256,12 @@ final class HoldWording {
     }
 
     private static String weeks(int fewest, int most) {
-        return fewest == most ? "about %s more %s".formatted(number(most),
+        return fewest == most ? "about %s more %s".formatted(Prose.count(most),
                 most == 1 ? "week" : "weeks")
-                : "%s to %s more weeks".formatted(number(fewest), number(most));
+                : "%s to %s more weeks".formatted(Prose.count(fewest), Prose.count(most));
     }
 
     private static String games(int count) {
-        return number(count) + (count == 1 ? " game" : " games");
-    }
-
-    private static String number(int value) {
-        return value < NUMBERS.size() ? NUMBERS.get(value) : String.valueOf(value);
+        return Prose.count(count) + (count == 1 ? " game" : " games");
     }
 }
