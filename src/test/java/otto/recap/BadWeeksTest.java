@@ -62,9 +62,11 @@ class BadWeeksTest {
                 char result = his ? passes.charAt(play) : CAUGHT;
                 plays.add(new PlayByPlay.Opportunity(game, playId, week, "ARI", "SEA",
                         PlayByPlay.Kind.TARGET, his ? "receiver" : "teammate", 50, 10, 1, 900,
-                        result == DROPPED || result == UNCATCHABLE ? null : 10, null, null, null, null, null, null));
+                        result == DROPPED || result == UNCATCHABLE ? null : 10, null,
+                        null, null, null, null, null));
                 dropbacks.add(new PlayByPlay.Dropback(game, playId, week, "ARI", "SEA",
-                        result == FROM_ANOTHER_PASSER ? "starter" : "passer", false, null, null, false, false));
+                        result == FROM_ANOTHER_PASSER ? "starter" : "passer", false, 0.0,
+                        null, false, false));
                 if (result != UNCATCHABLE) {
                     catchable.add(playId);
                 }
