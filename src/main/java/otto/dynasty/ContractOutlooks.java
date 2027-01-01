@@ -45,6 +45,7 @@ class ContractOutlooks {
         PlayerResearch news = research.refresh(player.playerId()).research();
         return new ContractOutlook(player, deal, PlayerNews.of(news, player.fullName(), now),
                 player.health().rulesOutPlaying() ? SeasonInjury.in(news, player, now)
-                        : Optional.empty(), year);
+                        : Optional.empty(), year,
+                false);
     }
 }

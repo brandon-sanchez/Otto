@@ -56,7 +56,7 @@ public class DraftKeeperCosts implements KeeperCosts {
         Optional<KeeperScale.KeeperSpot> spot = scale.spotOf(playerId);
         String cost = spot.map(DraftKeeperCosts::spotCost)
                 .orElse("Keeping him costs no draft pick, only a keeper spot.");
-        return new KeeperCost(spot.map(KeeperScale.KeeperSpot::value).orElse(0), true, cost,
+        return new KeeperCost(spot.map(KeeperScale.KeeperSpot::value).orElse(0), true, true, cost,
                 inForce.sentence(), inForce.question(), Optional.empty());
     }
 
@@ -78,7 +78,7 @@ public class DraftKeeperCosts implements KeeperCosts {
         if (inForce.rule().yearLimit().filter(limit -> kept >= limit).isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new KeeperCost(0, false, ("He can't be kept again: he has been kept "
+        return Optional.of(new KeeperCost(0, false, false, ("He can't be kept again: he has been kept "
                 + "%d %s in a row, your league's limit.").formatted(kept,
                 kept == 1 ? "season" : "seasons"), inForce.sentence(), inForce.question(),
                 budget));
@@ -106,7 +106,7 @@ public class DraftKeeperCosts implements KeeperCosts {
         String cost = (auction ? "Keeping him would cost $%d next season" : "Keeping him "
                 + "would cost a round %d pick next season").formatted(next)
                 + why(pick, last, latest, auction) + yearsKeptNote(kept);
-        return new KeeperCost(value, true, cost, inForce.sentence(), inForce.question(), budget);
+        return new KeeperCost(value, false, true, cost, inForce.sentence(), inForce.question(), budget);
     }
 
     private static String why(Optional<SleeperDrafts.Pick> pick, Optional<Integer> last,

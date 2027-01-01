@@ -8,6 +8,8 @@ import java.util.Optional;
  *
  * @param value what the pick, dollars or keeper spot he uses up is
  *        worth, in the same dynasty value points as his own value
+ * @param spotOnly true when he costs no pick or dollars, only the keeper
+ *        spot any other keeper would use too
  * @param keepable false when he has been kept as many seasons as the
  *        league allows, so he can't be kept again
  * @param cost what keeping him costs and why, in a sentence
@@ -19,6 +21,6 @@ import java.util.Optional;
  * @param budget each team's auction budget in dollars, empty in a
  *        league that drafts in rounds
  */
-public record KeeperCost(int value, boolean keepable, String cost, String rule,
+public record KeeperCost(int value, boolean spotOnly, boolean keepable, String cost, String rule,
         Optional<String> question, Optional<Integer> budget) {
 }

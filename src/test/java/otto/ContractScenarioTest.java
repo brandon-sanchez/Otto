@@ -22,6 +22,7 @@ import otto.webhook.WebhookResult;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -32,6 +33,8 @@ class ContractScenarioTest extends WireSeamTest {
     private static final String FLOWERS = "9997";
     private static final String NACUA = "9493";
     private static final String BROWN = "10229";
+    private static final String IRVING = "11584";
+    private static final String WASHINGTON = "9500";
     private static final String STAFFORD = "421";
     private static final int TWELVE_BETTER = 12;
 
@@ -301,6 +304,132 @@ class ContractScenarioTest extends WireSeamTest {
         assertThat(sell("Puka Nacua")).doesNotContain("free agent");
     }
 
+    private ObjectNode keep(String first, String second) {
+        return OttoJson.MAPPER.createObjectNode().put("first", first).put("second", second);
+    }
+
+    @Test
+    void newsThatAPlayerMightNotBeBackBeatsHisLongerDeal() throws Exception {
+        league.pro(1, IRVING, "Bucky Irving", "RB", "TB", 3600, 24.4).valueMoved(IRVING, -3000);
+        open(rookie(BROWN, "RB"), Contract.rookie(DraftLeague.gsisId(IRVING), "RB", 2024, 4));
+        news(IRVING, new Story("2026-12-27", "Bucky Irving - Not expected back this season",
+                "Irving (personal) isn't expected to play again this season, according to Adam "
+                        + "Schefter of ESPN."));
+
+        assertThat(ask("choose_keeper", keep("Chase Brown", "Bucky Irving"))).isEqualTo("""
+                <b>Keep Chase Brown.</b>
+
+                Irving is signed with the Bucs through the 2027-2028 season, but he's been away \
+                from the team for personal reasons. It isn't clear if he'll play for them next \
+                year.
+
+                Brown is a free agent in March, but he's still the safer one to keep.""");
+        assertThat(ask("choose_keeper", keep("Chase Brown", "Bucky Irving").put("why", true)))
+                .isEqualTo("""
+                Adam Schefter reported that Irving isn't expected to play again this season. His \
+                trade value has also dropped by almost half in the last month.""");
+    }
+
+    @Test
+    void theSaferContractSettlesPlayersWorthAboutTheSame() throws Exception {
+        league.pro(1, IRVING, "Bucky Irving", "RB", "TB", 3400, 24.4);
+        open(rookie(BROWN, "RB"), Contract.rookie(DraftLeague.gsisId(IRVING), "RB", 2024, 4));
+
+        assertThat(ask("choose_keeper", keep("Chase Brown", "Bucky Irving"))).isEqualTo("""
+                <b>Keep Bucky Irving.</b>
+
+                They're worth about the same, but Irving is signed with the Bucs through the \
+                2027-2028 season.
+
+                Brown is a free agent in March, and he could end up anywhere.""");
+    }
+
+    @Test
+    void aPlayerWorthALotMoreIsKeptWhateverHisDeal() throws Exception {
+        open(rookie(NACUA, "WR"), rookie(BROWN, "RB").paidThrough(2029));
+
+        assertThat(ask("choose_keeper", keep("Chase Brown", "Puka Nacua"))).isEqualTo("""
+                <b>Keep Puka Nacua.</b>
+
+                He's worth more than twice as much in trades as Brown.
+
+                He's a free agent in March though, so he could be on a new team next year.""");
+    }
+
+    @Test
+    void anEvenTradeIsSettledByTheLongerDeal() throws Exception {
+        inWeek(10);
+        league.pro(1, WASHINGTON, "Parker Washington", "WR", "JAX", 4500, 24.8);
+        open(flowers(), rookie(WASHINGTON, "WR"));
+
+        assertThat(trade("Zay Flowers", "Parker Washington"))
+                .contains("Yeah, I'd take Zay Flowers.")
+                .contains("They're worth about the same, but Flowers is signed with the Ravens "
+                        + "through the 2031-2032 season.")
+                .contains("Washington is a free agent in March, and he could end up anywhere.");
+    }
+
+    @Test
+    void aTradeThatIsNotEvenKeepsItsVerdict() throws Exception {
+        inWeek(10);
+        league.pro(1, WASHINGTON, "Parker Washington", "WR", "JAX", 2000, 24.8);
+        open(flowers(), rookie(WASHINGTON, "WR"));
+
+        assertThat(trade("Zay Flowers", "Parker Washington")).contains("clear edge")
+                .doesNotContain("is a free agent in March");
+    }
+
+    @Test
+    void aTradeAfterTheSeasonIsJudgedOnNextSeason() throws Exception {
+        league.pro(1, WASHINGTON, "Parker Washington", "WR", "JAX", 4500, 24.8);
+        open(flowers(), rookie(WASHINGTON, "WR"));
+
+        assertThat(trade("Zay Flowers", "Parker Washington"))
+                .contains("Yeah, I'd take Zay Flowers.")
+                .contains("They're worth about the same, but Flowers is signed")
+                .contains("The regular season is over, so this is the whole answer");
+        assertThat(trade("Zay Flowers", "Puka Nacua")).contains("No, I'd keep Puka Nacua.")
+                .contains("He's worth about 80% more in trades than Flowers.");
+    }
+
+    private void inWeek(int week) {
+        clock.set(Instant.parse("2026-11-12T20:00:00Z"));
+        league.inSeason(week);
+    }
+
+    private String trade(String gets, String gives) throws Exception {
+        ask("evaluate_trade", OttoJson.MAPPER.createObjectNode().put("manager", "GridironGoblin")
+                .put("gets", gets).put("gives", gives));
+        return llm.findAll(postRequestedFor(urlPathMatching(
+                OutboundStubs.CHAT_COMPLETIONS_PATH))).getLast().getBodyAsString();
+    }
+
+    @Test
+    void aTradeForSomeoneTheOtherTeamDoesNotHaveIsNotJudged() throws Exception {
+        open(rookie(NACUA, "WR"), rookie(BROWN, "RB"));
+
+        assertThat(trade("Puka Nacua", "Chase Brown")).doesNotContain("I'd take Puka Nacua");
+    }
+
+    @Test
+    void aTradeAfterTheDeadlineSaysItHasToWait() throws Exception {
+        league.tradesClosedAfter(12);
+        open(flowers(), rookie(NACUA, "WR"));
+
+        assertThat(trade("Zay Flowers", "Puka Nacua")).contains("Trades are closed in your "
+                + "league right now, so it has to wait until they open again.");
+    }
+
+    @Test
+    void beforeTheSeasonADealThatCoversItIsNoReasonToDropAPlayer() throws Exception {
+        clock.set(Instant.parse("2026-08-20T20:00:00Z"));
+        league.pro(1, IRVING, "Bucky Irving", "RB", "TB", 3400, 24.4);
+        open(rookie(BROWN, "RB"), Contract.rookie(DraftLeague.gsisId(IRVING), "RB", 2024, 4));
+
+        assertThat(ask("choose_keeper", keep("Chase Brown", "Bucky Irving")))
+                .startsWith("<b>You can't go wrong with either one.</b>");
+    }
+
     @Test
     void anExtensionOnADealSignedThisYearIsNews() throws Exception {
         open(Contract.signed(DraftLeague.gsisId(BROWN), "RB", 2026, 1, 5));
@@ -308,6 +437,16 @@ class ContractScenarioTest extends WireSeamTest {
                 "Brown agreed to a three-year extension, per ESPN's Adam Schefter."));
 
         assertThat(length("Chase Brown")).startsWith("<b>Chase Brown just got a new deal.</b>");
+    }
+
+    @Test
+    void playersWithTheSameSurnameAreCalledByTheirFullNames() throws Exception {
+        league.pro(1, "5859", "A.J. Brown", "WR", "PHI", 3600, 29.5);
+        open(rookie(BROWN, "RB"), Contract.signed(DraftLeague.gsisId("5859"), "WR", 2024, 5, 84));
+
+        assertThat(ask("choose_keeper", keep("Chase Brown", "A.J. Brown")))
+                .contains("but A.J. Brown is signed with the Eagles")
+                .contains("Chase Brown is a free agent in March");
     }
 
     @Test

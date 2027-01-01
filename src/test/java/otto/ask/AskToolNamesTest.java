@@ -33,7 +33,7 @@ class AskToolNamesTest {
                 "get_team_usage", "get_league_rank", "get_stat_leaders", "get_standings", "analyze_playoff_race", "get_playoff_odds",
                 "get_team_roster", "evaluate_trade", "suggest_trades", "review_habits",
                 "get_market_value", "find_buy_low_sell_high", "judge_injured_player",
-                "get_contract", "advise_draft_pick", "find_rising_rookies", "manage_keeper_rule", "get_team_weaknesses", "get_team_directions",
+                "get_contract", "choose_keeper", "advise_draft_pick", "find_rising_rookies", "manage_keeper_rule", "get_team_weaknesses", "get_team_directions",
                 "manage_team_direction", "manage_watchlist", "manage_settings");
     }
 }
