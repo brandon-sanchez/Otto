@@ -2,6 +2,8 @@ package otto.ask;
 
 import java.time.Clock;
 import java.util.Optional;
+import java.util.function.BiFunction;
+import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,7 +16,9 @@ import otto.advice.ToolAnswer;
 import otto.directory.DirectoryPlayer;
 import otto.directory.PlayerLookup;
 import otto.dynasty.ContractSwap;
+import otto.dynasty.DynastyNote;
 import otto.dynasty.EndingDeals;
+import otto.dynasty.RebuildingAdvice;
 import otto.league.LeagueWeek;
 import otto.sleeper.SourceResult;
 import otto.snapshot.RosterSnapshot;
@@ -39,12 +43,13 @@ public class TradeTools {
     private final PlayerLookup lookup;
     private final EndingDeals endingDeals;
     private final ContractSwap contractSwap;
+    private final RebuildingAdvice rebuilding;
     private final Clock clock;
 
     public TradeTools(UserWeekLoader loader, TradeEvaluator trades, TradeIdeas tradeIdeas,
             MarketValueAnswers marketValues, BuyLowSellHigh buySell, InjuredBuyLow injuredBuyLow,
             PlayerLookup lookup, EndingDeals endingDeals, ContractSwap contractSwap,
-            Clock clock) {
+            RebuildingAdvice rebuilding, Clock clock) {
         this.loader = loader;
         this.trades = trades;
         this.tradeIdeas = tradeIdeas;
@@ -54,6 +59,7 @@ public class TradeTools {
         this.lookup = lookup;
         this.endingDeals = endingDeals;
         this.contractSwap = contractSwap;
+        this.rebuilding = rebuilding;
         this.clock = clock;
     }
 
@@ -212,7 +218,9 @@ public class TradeTools {
             Boolean why, ToolContext context) {
         CheckedAnswers checked = CheckedAnswers.of(context);
         if (player != null && !player.isBlank()) {
-            return checked.offer(contractAdvice(player, Boolean.TRUE.equals(why))
+            return checked.offer(dynastyAdvice(player, Boolean.TRUE.equals(why),
+                            rebuilding::about, endingDeals::about)
+                            .map(text -> ToolAnswer.of(new BuyLowSellHigh.Answer(text)))
                             .orElseGet(() -> buySell.player(player, clock.instant(),
                                     checked.delivery())),
                     BuyLowSellHigh.Answer::message);
@@ -224,13 +232,15 @@ public class TradeTools {
                         "side must be buy, sell or both, not \"%s\"".formatted(side)));
     }
 
-    private Optional<ToolAnswer<BuyLowSellHigh.Answer>> contractAdvice(String reference,
-            boolean why) {
+    @SafeVarargs
+    private Optional<String> dynastyAdvice(String reference, boolean why,
+            BiFunction<DirectoryPlayer, LeagueWeek, Optional<DynastyNote>>... advisers) {
         return player(reference).flatMap(player -> loader.leagueWeek()
                         instanceof SourceResult.Ok<LeagueWeek>(LeagueWeek league, _)
-                        ? endingDeals.about(player, league) : Optional.empty())
-                .map(note -> ToolAnswer.of(
-                        new BuyLowSellHigh.Answer(why ? note.why() : note.message())));
+                        ? Stream.of(advisers).map(adviser -> adviser.apply(player, league))
+                                .flatMap(Optional::stream).findFirst()
+                        : Optional.empty())
+                .map(note -> why ? note.why() : note.message());
     }
 
     @LeagueNeed(LeagueNeed.When.ALWAYS)
@@ -240,15 +250,26 @@ public class TradeTools {
             he likely plays after he returns before the league's playoffs
             end, what he is worth in this league's format (redraft,
             keeper or dynasty), and why the timing suits both teams.
+            When the user is rebuilding in a dynasty league, it says
+            whether to wait for a good player who is out for the season,
+            whether the user holds him or someone else does.
             Its message is already written and fact-checked: send it
             exactly as it is, adding nothing. Call this for "should I buy
-            <player> while he's hurt?" and "is <injured player> worth
-            trading for?".""")
+            <player> while he's hurt?", "is <injured player> worth
+            trading for?" and "should I keep or trade <player> while he's
+            hurt?", and for "why?" after such an answer.""")
     public ToolAnswer<InjuredBuyLow.Answer> judgeInjuredPlayer(
             @ToolParam(description = "The injured player, by name or Sleeper player id")
-            String player, ToolContext context) {
+            String player,
+            @ToolParam(required = false, description = """
+                    true when the user asks why, after an answer about this
+                    player.""")
+            Boolean why, ToolContext context) {
         CheckedAnswers checked = CheckedAnswers.of(context);
-        return checked.offer(injuredBuyLow.answer(player, clock.instant(), checked.delivery()),
+        return checked.offer(dynastyAdvice(player, Boolean.TRUE.equals(why), rebuilding::about)
+                        .map(text -> ToolAnswer.of(new InjuredBuyLow.Answer(text)))
+                        .orElseGet(() -> injuredBuyLow.answer(player, clock.instant(),
+                                checked.delivery())),
                 InjuredBuyLow.Answer::message);
     }
 }
