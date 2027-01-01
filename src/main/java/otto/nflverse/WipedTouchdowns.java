@@ -101,11 +101,12 @@ final class WipedTouchdowns {
         String passer = found.passer() == null ? null : id(row, found.passer());
         String role = found.kind() == Kind.TARGET ? "receiver" : "rusher";
         String yards = found.kind() == Kind.TARGET ? "receiving_yards" : "rushing_yards";
+        Integer kept = scorer.equals(row.text(role + "_player_id"))
+                ? PlayByPlayFeed.optionalInteger(row, yards) : null;
         return Optional.of(new WipedTouchdown(row.text("game_id"), row.text("play_id"),
                 row.integer("week"), NflTeams.normalize(row.text("posteam")), found.kind(),
-                passer, scorer, found.yards(),
-                scorer.equals(row.text(role + "_player_id"))
-                        ? PlayByPlayFeed.optionalInteger(row, yards) : null,
+                passer, scorer, found.yards(), kept,
+                kept != null && row.integer("first_down") == 1,
                 scoredLater(row, scorer), passer != null && scoredLater(row, passer)));
     }
 

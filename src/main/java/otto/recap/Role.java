@@ -2,11 +2,13 @@ package otto.recap;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.stream.IntStream;
 
 import otto.matchup.Position;
+import otto.nflverse.Passing;
 import otto.nflverse.PlayerUsage;
 import otto.nflverse.PlayerUsage.Game;
 
@@ -19,7 +21,8 @@ import otto.nflverse.PlayerUsage.Game;
  *        passes for a back, in the games other than the one asked about
  * @param shareBefore his average share before his last {@value #RECENT_GAMES} games
  * @param shareLately his average share over those games
- * @param lastPlayed the last week he played, when his team has played since
+ * @param lastPlayed the last week he played, when his team has played since or he
+ *        was the backup in it
  */
 record Role(Trend trend, OptionalDouble usualShare, OptionalDouble shareBefore,
         OptionalDouble shareLately, OptionalInt lastPlayed) {
@@ -29,11 +32,14 @@ record Role(Trend trend, OptionalDouble usualShare, OptionalDouble shareBefore,
     private static final double SHRUNK = 0.7;
     private static final double SMALL_FOR_A_RECEIVER = 0.10;
     private static final double SMALL_FOR_A_BACK = 0.15;
+    private static final double STARTERS_SHARE = 0.5;
 
     enum Trend {
         STEADY,
         SHRINKING,
         SMALL,
+        /** A quarterback someone else threw for in his latest game. */
+        BACKUP,
         NOT_PLAYING
     }
 
@@ -52,12 +58,24 @@ record Role(Trend trend, OptionalDouble usualShare, OptionalDouble shareBefore,
             return new Role(Trend.NOT_PLAYING, usual, before, lately,
                     OptionalInt.of(last.week()));
         }
+        if (position == Position.QB && threwLittle(usage, last)) {
+            return new Role(Trend.BACKUP, usual, before, lately, OptionalInt.of(last.week()));
+        }
         boolean shrunk = split >= RECENT_GAMES && before.isPresent() && lately.isPresent()
                 && lately.getAsDouble() < SHRUNK * before.getAsDouble();
         boolean small = average(played, position).orElse(1) < (position == Position.RB
                 ? SMALL_FOR_A_BACK : SMALL_FOR_A_RECEIVER);
         return new Role(shrunk ? Trend.SHRINKING : small ? Trend.SMALL : Trend.STEADY, usual,
                 before, lately, OptionalInt.empty());
+    }
+
+    private static boolean threwLittle(PlayerUsage usage, Game game) {
+        if (game.passing() == null) {
+            return false;
+        }
+        int team = usage.team(game.team(), game.week()).stream().map(Game::passing)
+                .filter(Objects::nonNull).mapToInt(Passing::dropbacks).sum();
+        return game.passing().dropbacks() < STARTERS_SHARE * team;
     }
 
     /** Returns his share of the team's work in one game; empty when no source holds it. */

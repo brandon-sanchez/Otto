@@ -262,6 +262,9 @@ final class BadWeekWording {
         return switch (facts.role().trend()) {
             case NOT_PLAYING -> "He hasn't played since week %d, so I wouldn't count on him."
                     .formatted(facts.role().lastPlayed().orElseThrow());
+            case BACKUP -> ("Someone else did most of the throwing in week %d, so I wouldn't count "
+                    + "on him until he's starting again.")
+                    .formatted(facts.role().lastPlayed().orElseThrow());
             case SHRINKING -> (back ? "He's been getting the ball less lately"
                     : "He's been getting fewer passes lately") + count;
             case SMALL -> (back ? "He doesn't get the ball much to begin with"

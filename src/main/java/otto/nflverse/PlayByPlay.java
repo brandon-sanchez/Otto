@@ -218,13 +218,14 @@ public record PlayByPlay(
      * @param yards how long it was
      * @param keptYards the yards that still counted, from the snap to the foul;
      *        null when none of the play did
+     * @param keptFirstDown true when those yards gained a first down
      * @param scoredLater true when the same player ran, caught or threw for a
      *        touchdown later on the same drive, so the penalty cost him little
      * @param passerScoredLater the same for {@code passerId}
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record WipedTouchdown(String gameId, String playId, int week, String team, Kind kind,
-            String passerId, String gsisId, int yards, Integer keptYards, boolean scoredLater,
-            boolean passerScoredLater) implements Row {
+            String passerId, String gsisId, int yards, Integer keptYards,
+            boolean keptFirstDown, boolean scoredLater, boolean passerScoredLater) implements Row {
     }
 }

@@ -66,7 +66,7 @@ public final class DraftLeague {
     private boolean snake;
     private int week = 2;
     private boolean positions = true;
-    private boolean onFantasyCalc = true;
+    private int onFantasyCalc = Integer.MAX_VALUE;
     private boolean nflDraftHeld = true;
     private final List<Pro> pros = new ArrayList<>();
     private final List<String> quarterbacks = new ArrayList<>();
@@ -218,7 +218,14 @@ public final class DraftLeague {
 
     /** Leaves the class to DynastyProcess, as in the weeks before FantasyCalc lists it. */
     public DraftLeague pricedByDynastyProcessAlone() {
-        onFantasyCalc = false;
+        onFantasyCalc = 0;
+        return this;
+    }
+
+    /** Cuts the class to its first players, and FantasyCalc to fewer still. */
+    public DraftLeague classOf(int size, int onFantasyCalc) {
+        rookies.subList(size, rookies.size()).clear();
+        this.onFantasyCalc = onFantasyCalc;
         return this;
     }
 
@@ -494,7 +501,7 @@ public final class DraftLeague {
 
     private void market() {
         ArrayNode rows = values.deepCopy();
-        for (String[] rookie : onFantasyCalc ? rookies : List.<String[]>of()) {
+        for (String[] rookie : rookies.stream().limit(onFantasyCalc).toList()) {
             ObjectNode player = rows.addObject().put("value", Integer.parseInt(rookie[3]))
                     .putObject("player").put("id", rows.size()).put("name", rookie[1])
                     .put("sleeperId", rookie[0].isEmpty() ? null : rookie[0])
@@ -506,7 +513,7 @@ public final class DraftLeague {
                 .willReturn(json(rows)));
         StringBuilder table = new StringBuilder("player,pos,team,age,draft_year,ecr_1qb,ecr_2qb,"
                 + "ecr_pos,value_1qb,value_2qb,scrape_date,fp_id\n");
-        if (!onFantasyCalc) {
+        if (onFantasyCalc < rookies.size()) {
             rookies.forEach(rookie -> table.append("%s,%s,FA,22,2026,,,,0,%s,2026-05-08,NA\n"
                     .formatted(rookie[1], rookie[2], rookie[3])));
             nflverse.stubFor(get(urlEqualTo(

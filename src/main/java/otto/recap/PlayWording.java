@@ -34,6 +34,8 @@ final class PlayWording {
             case RECOVERY -> who + " recovered a fumble for a touchdown";
             case TWO_POINT -> who + " scored on a two-point try";
             case INTERCEPTION -> who + " threw an interception";
+            case INCOMPLETION -> first(play).passer() ? who + " threw an incomplete pass"
+                    : who + " didn't catch a pass";
             case LOST_FUMBLE -> who + " lost a fumble";
         };
         return what + when(play);
@@ -52,6 +54,7 @@ final class PlayWording {
             case RECOVERY -> "fumble recovery touchdown";
             case TWO_POINT -> "two-point try";
             case INTERCEPTION -> "interception";
+            case INCOMPLETION -> "incomplete pass";
             case LOST_FUMBLE -> "lost fumble";
         };
         return possessive(who) + " " + what
@@ -74,6 +77,7 @@ final class PlayWording {
             case RECOVERY -> "fumble recovery TD";
             case TWO_POINT -> "two-point try";
             case INTERCEPTION -> "interception";
+            case INCOMPLETION -> "incomplete pass";
             case LOST_FUMBLE -> "lost fumble";
         };
         return "%s, %s: %.1f".formatted(play.type() == Type.CATCH && passer(play) != null
