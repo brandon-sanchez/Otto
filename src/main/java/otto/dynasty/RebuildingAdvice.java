@@ -15,6 +15,8 @@ import otto.directory.DirectoryPlayer;
 import otto.directory.PlayerHealth;
 import otto.league.LeagueWeek;
 import otto.market.DraftPick;
+import otto.market.MarketPlayer;
+import otto.market.MarketQuote;
 import otto.market.MarketValuation;
 import otto.nflverse.NflverseStore;
 import otto.nflverse.WeeklyStats;
@@ -93,7 +95,7 @@ public class RebuildingAdvice {
                                 MarketValuation.LeagueValues market, _))) {
             return Optional.empty();
         }
-        return hurt(player, league, market).map(hurt -> {
+        return hurt(player, league, market, now).map(hurt -> {
             boolean closed = tradeWindows.read(league).closed();
             if (holder.get().userRoster()) {
                 return RebuildingWording.holding(hurt, greatOffer(hurt, league, now), closed);
@@ -116,11 +118,12 @@ public class RebuildingAdvice {
     }
 
     private Optional<HurtPlayer> hurt(DirectoryPlayer player, LeagueWeek league,
-            MarketValuation.LeagueValues market) {
+            MarketValuation.LeagueValues market, Instant now) {
         Integer value = market.values().get(player.playerId());
         Double age = market.ages().get(player.playerId());
         if (value == null || age == null
-                || !HurtPlayer.worthWaitingFor(player.position(), rank(player, league, market))) {
+                || !HurtPlayer.worthWaitingFor(player.position(),
+                        rank(player, league, market, now))) {
             return Optional.empty();
         }
         OptionalInt lastWeek = lastWeek(player);
@@ -131,7 +134,20 @@ public class RebuildingAdvice {
                 .filter(HurtPlayer::longAbsence);
     }
 
-    private static int rank(DirectoryPlayer player, LeagueWeek league,
+    /** Returns his place among everyone at his position, or among the rostered without a list. */
+    private int rank(DirectoryPlayer player, LeagueWeek league,
+            MarketValuation.LeagueValues market, Instant now) {
+        MarketValuation.Subject him = new MarketValuation.Subject.Player(player.playerId(),
+                player.fullName());
+        if (valuation.quote(league.league(), league.rosters(), him, now)
+                        instanceof SourceResult.Ok<MarketQuote>(MarketQuote quote, _)
+                && quote.listing().flatMap(MarketPlayer::positionRank).isPresent()) {
+            return quote.listing().flatMap(MarketPlayer::positionRank).get();
+        }
+        return rosteredRank(player, league, market);
+    }
+
+    private static int rosteredRank(DirectoryPlayer player, LeagueWeek league,
             MarketValuation.LeagueValues market) {
         int value = market.values().get(player.playerId());
         return 1 + (int) league.rosters().stream()

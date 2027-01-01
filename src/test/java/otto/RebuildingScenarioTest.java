@@ -157,8 +157,16 @@ class RebuildingScenarioTest extends WireSeamTest {
                 GridironGoblin is rebuilding too and can wait for Achane to get healthy just like \
                 you can. That means there's no reason to sell him cheap.
 
-                If you still want him, a fair price is around an early 2027 first and a \
-                third.""");
+                If you still want him, a fair price is around an early 2027 first and an \
+                early third.""");
+    }
+
+    @Test
+    void aBackTheWholeMarketRanksLowIsNotATopOneForLeadingTheLeaguesRosters() throws Exception {
+        achaneOn(RIVAL, 25.2).rankedAtHisPosition(ACHANE, 30);
+        openRebuilding();
+
+        assertThat(judge()).doesNotContain("You're rebuilding");
     }
 
     @Test

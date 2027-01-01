@@ -149,13 +149,17 @@ final class RebuildingWording {
         }
         DraftPick second = price.getLast();
         return pick(first) + " and " + (first.year() == second.year()
-                ? "a " + round(second) : pick(second));
+                ? pick(second, "") : pick(second));
     }
 
     private static String pick(DraftPick pick) {
+        return pick(pick, pick.year() + " ");
+    }
+
+    private static String pick(DraftPick pick, String year) {
         String slot = pick.slot().map(place -> place.name().toLowerCase(Locale.ROOT) + " ")
                 .orElse("");
-        return (slot.startsWith("early") ? "an " : "a ") + slot + pick.year() + " " + round(pick);
+        return (slot.startsWith("early") ? "an " : "a ") + slot + year + round(pick);
     }
 
     private static String round(DraftPick pick) {
