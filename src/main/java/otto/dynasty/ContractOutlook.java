@@ -13,11 +13,17 @@ import static otto.advice.CodeWritten.lastName;
 /**
  * A player's contract and what the news says about his next season.
  *
- * @param deal empty when the contract file lists none, as for a free agent
+ * @param deal the deal in force, empty for a free agent and for one the
+ *        contract file doesn't know
+ * @param seasonInjury the injury that ended his season, when the news says one did
  * @param contractsFrom when the contract file was last updated
  */
 record ContractOutlook(DirectoryPlayer player, Optional<Contracts.Deal> deal, PlayerNews news,
-        NflYear year, Instant contractsFrom) {
+        Optional<SeasonInjury> seasonInjury, NflYear year, Instant contractsFrom) {
+
+    boolean seasonOver() {
+        return seasonInjury.isPresent();
+    }
 
     String name() {
         return TelegramHtml.escape(player.fullName());
@@ -32,6 +38,11 @@ record ContractOutlook(DirectoryPlayer player, Optional<Contracts.Deal> deal, Pl
         return player.team() == null ? "his team"
                 : "the " + ("TB".equals(player.team()) ? "Bucs"
                         : TeamNames.nickname(player.team()));
+    }
+
+    /** Returns what belongs to his team, such as "the Bengals'". */
+    String teams() {
+        return team() + (team().endsWith("s") ? "'" : "'s");
     }
 
     /** Returns the news of a new deal, unless the contract file already holds that deal. */

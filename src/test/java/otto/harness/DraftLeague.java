@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeSet;
 import java.util.Map;
 import java.util.stream.IntStream;
 
@@ -38,6 +39,8 @@ public final class DraftLeague {
     /** The rookies whose real 2026 games {@link #inSeason} publishes. */
     public static final String HURST = "13317";
     public static final String COLEMAN = "13345";
+
+    private static final int LAST_REGULAR_WEEK = 14;
 
     private static final Map<String, String> GSIS_IDS = Map.of(HURST, "00-0041048", COLEMAN,
             "00-0041496");
@@ -184,6 +187,14 @@ public final class DraftLeague {
         return this;
     }
 
+    /** Makes a team's veterans the least valuable in the league. */
+    public DraftLeague worthLittle(int team) {
+        for (int spot = 0; spot < VETERANS.size(); spot++) {
+            valued("%d%02d".formatted(700 + team, spot), 300);
+        }
+        return this;
+    }
+
     public DraftLeague renamed(String rookieId, String name) {
         rookies.stream().filter(rookie -> rookie[0].equals(rookieId))
                 .forEach(rookie -> rookie[1] = name);
@@ -306,6 +317,31 @@ public final class DraftLeague {
         return this;
     }
 
+    /** Says how far a pro's trade value moved over the last month. */
+    public DraftLeague valueMoved(String id, int change) {
+        values.forEach(row -> {
+            if (row.path("player").path("sleeperId").asText().equals(id)) {
+                ((ObjectNode) row).put("trend30Day", change);
+            }
+        });
+        return this;
+    }
+
+    /** Gives a team its record, with 100 points scored for each win. */
+    public DraftLeague record(int team, int wins, int losses) {
+        ((ObjectNode) rosters.get(team - 1)).putObject("settings").put("wins", wins)
+                .put("losses", losses).put("ties", 0).put("fpts", 100 * wins);
+        return this;
+    }
+
+    /** Prices a future rookie pick, such as "2027 1st (Early)". */
+    public DraftLeague pickValued(String name, int value) {
+        values.addObject().put("value", value).putObject("player").put("id", values.size())
+                .put("name", name).put("position", "PICK")
+                .put("sleeperId", "FP_" + name);
+        return this;
+    }
+
     public DraftLeague hurt(String id, String status, String bodyPart) {
         ((ObjectNode) players.get(id)).put("injury_status", status)
                 .put("injury_body_part", bodyPart);
@@ -331,18 +367,46 @@ public final class DraftLeague {
         StringBuilder ids = new StringBuilder("sleeper_id,gsis_id,pfr_id,fantasypros_id,position\n");
         StringBuilder stats = new StringBuilder("player_id,player_display_name,position,"
                 + "position_group,season,week,season_type,team,opponent_team,receptions,targets,"
-                + "receiving_yards\n");
+                + "receiving_yards,target_share,air_yards_share,wopr,racr,receiving_epa,"
+                + "carries,fumbles_lost_total,passing_2pt_conversions,passing_interceptions,"
+                + "passing_tds,passing_yards,receiving_2pt_conversions,receiving_tds,"
+                + "rushing_2pt_conversions,rushing_tds,rushing_yards\n");
         for (Pro pro : pros) {
             String gsis = gsisId(pro.id());
             JsonNode player = players.get(pro.id());
             ids.append("%s,%s,NA,NA,%s\n".formatted(pro.id(), gsis, pro.position()));
             for (int week = 1; week <= pro.games(); week++) {
-                stats.append("%s,%s,%s,%s,2026,%d,REG,%s,NO,%d,%d,%d\n".formatted(gsis,
+                stats.append(("%s,%s,%s,%s,2026,%d,REG,%s,NO,%d,%d,%d"
+                        + ",0.2,0.2,0.5,1,1" + ",0".repeat(11) + "\n").formatted(gsis,
                         player.path("full_name").asText(), pro.position(), pro.position(), week,
                         player.path("team").asText(), pro.catches(), pro.catches(), pro.yards()));
             }
         }
         NflverseStubs.pros(nflverse, ids.toString(), stats.toString(), depthCharts());
+    }
+
+    private void stubWeekAhead(int ahead) {
+        ObjectNode projections = OttoJson.MAPPER.createObjectNode();
+        TreeSet<String> teams = new TreeSet<>();
+        rosters.forEach(roster -> roster.get("players").forEach(id -> {
+            String team = players.path(id.asText()).path("team").asText("");
+            if (!team.isEmpty()) {
+                teams.add(team);
+            }
+            projections.putObject(id.asText()).put("rec_yd", 70.0);
+        }));
+        ArrayNode games = OttoJson.MAPPER.createArrayNode();
+        List<String> playing = List.copyOf(teams);
+        for (int index = 0; index < playing.size(); index += 2) {
+            ObjectNode game = games.addObject().put("status", "pre_game")
+                    .put("date", "2026-12-01").put("start_time", 1796151600000L)
+                    .put("week", ahead).put("season", "2026").put("season_type", "regular")
+                    .put("sport", "nfl").put("game_id", "2026%02d%d".formatted(ahead, index));
+            game.putObject("metadata").put("home_team", playing.get(index)).put("away_team",
+                    index + 1 < playing.size() ? playing.get(index + 1) : "NONE");
+        }
+        body("/v1/projections/nfl/regular/2026/" + ahead, projections);
+        body("/scores/nfl/regular/2026/" + ahead, games);
     }
 
     private String depthCharts() {
@@ -391,6 +455,9 @@ public final class DraftLeague {
         }
         if (!pros.isEmpty()) {
             stubPros();
+        }
+        for (int left = week; left <= LAST_REGULAR_WEEK; left++) {
+            stubWeekAhead(left);
         }
         body(SleeperStubs.LEAGUE_PATH, league);
         body(SleeperStubs.ROSTERS_PATH, rosters);

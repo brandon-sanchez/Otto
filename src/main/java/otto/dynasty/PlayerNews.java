@@ -122,6 +122,12 @@ record PlayerNews(Optional<Report> tag, Optional<Report> newDeal,
                         .filter(said -> said.healthyFor(next) && !said.denied())));
     }
 
+    /** Returns the headlines and sentences about him in original stories, newest story first. */
+    static List<String> sentences(PlayerResearch research, String player, Instant now,
+            Duration window) {
+        return new Reader(research, lastName(player), now).within(window).map(Said::text).toList();
+    }
+
     private static Optional<Report> creditedFirst(Stream<Said> said) {
         return said.min(Comparator.comparing((Said each) -> !each.credited())).map(Said::report);
     }

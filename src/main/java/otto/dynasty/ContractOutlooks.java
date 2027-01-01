@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import otto.directory.DirectoryPlayer;
 import otto.nflverse.Contracts;
 import otto.nflverse.NflverseStore;
+import otto.research.PlayerResearch;
 import otto.research.ResearchCache;
 
 /** Reads a player's contract and the news about his future. */
@@ -26,9 +27,7 @@ class ContractOutlooks {
     }
 
     /**
-     * Reads one player.
-     *
-     * <p>Side effects: one Sleeper news request, and a research cache write
+     * Side effects: one Sleeper news request, and a research cache write
      * when the feed held something new.
      *
      * @return empty while no contracts are stored, or when he can't be matched to them
@@ -45,8 +44,9 @@ class ContractOutlooks {
         NflYear year = NflYear.at(now);
         Optional<Contracts.Deal> deal = contracts.of(gsisId)
                 .filter(held -> held.through() >= year.season());
-        return new ContractOutlook(player, deal, PlayerNews.of(
-                research.refresh(player.playerId()).research(), player.fullName(), now), year,
-                contracts.assetUpdatedAt());
+        PlayerResearch news = research.refresh(player.playerId()).research();
+        return new ContractOutlook(player, deal, PlayerNews.of(news, player.fullName(), now),
+                player.health().rulesOutPlaying() ? SeasonInjury.in(news, player, now)
+                        : Optional.empty(), year, contracts.assetUpdatedAt());
     }
 }
