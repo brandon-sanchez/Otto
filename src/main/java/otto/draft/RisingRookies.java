@@ -84,6 +84,10 @@ public class RisingRookies {
         if (latest < RoleGrowth.FIRST_WEEK) {
             return new SourceResult.Ok<>(RisingWording.tooFewGames(latest > 0));
         }
+        Optional<PlayerIdMap> ids = nflverse.playerIds();
+        if (ids.isEmpty()) {
+            return new SourceResult.Ok<>(RisingWording.rookiesUnknown());
+        }
         if (!(valuation.rostered(league.league(), league.rosters(), clock.instant())
                 instanceof SourceResult.Ok<MarketValuation.LeagueValues>(
                         MarketValuation.LeagueValues values, _))) {
@@ -93,7 +97,7 @@ public class RisingRookies {
                 .filter(RosterNeeds.Standing::inBottomHalf)
                 .map(standing -> standing.need().position()).toList();
         Set<String> his = rostered(Stream.of(user.get()));
-        List<Riser> risers = risers(stats.get(), latest, league.week().scoring()).stream()
+        List<Riser> risers = risers(stats.get(), ids.get(), latest, league.week().scoring()).stream()
                 .filter(riser -> !his.contains(riser.player().playerId()))
                 .sorted(Comparator.comparingDouble(
                         (Riser riser) -> riser.growth().lately().points()).reversed())
@@ -128,10 +132,10 @@ public class RisingRookies {
                 || last.isPresent() && week.isPresent() && week.getAsInt() > last.getAsInt();
     }
 
-    private List<Riser> risers(WeeklyStats stats, int latest, LeagueScoring scoring) {
+    private List<Riser> risers(WeeklyStats stats, PlayerIdMap ids, int latest,
+            LeagueScoring scoring) {
         Map<String, DirectoryPlayer> players = directory.read().map(PlayerDirectory::players)
                 .orElse(Map.of());
-        Optional<PlayerIdMap> ids = nflverse.playerIds();
         Map<String, Players.Draft> drafts = new HashMap<>();
         nflverse.players().map(Players::rows).orElse(List.of()).stream()
                 .filter(player -> player.draft() != null)
@@ -141,7 +145,7 @@ public class RisingRookies {
                 .filter(line -> PlayerPositions.FLEX.contains(line.position()))
                 .collect(Collectors.groupingBy(WeeklyStats.StatLine::gsisId));
         return byPlayer.entrySet().stream().flatMap(entry -> ids
-                .flatMap(map -> map.sleeperForGsis(entry.getKey())).map(players::get)
+                .sleeperForGsis(entry.getKey()).map(players::get)
                 .filter(player -> drafts.containsKey(entry.getKey())
                         || player.rookie().orElse(false))
                 .filter(player -> !player.health().rulesOutPlaying())
