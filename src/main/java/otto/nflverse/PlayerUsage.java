@@ -541,7 +541,8 @@ public final class PlayerUsage {
             Double overExpected = play.yardsOverExpectedAfterCatch();
             int caught = play.yards() == null ? 0 : 1;
             return new Passes(1, Math.max(caught, in(catchable, play)), caught,
-                    in(dropped, play), in(contested, play), overExpected == null ? 0 : 1,
+                    caught == 1 ? 0 : in(dropped, play), in(contested, play),
+                    overExpected == null ? 0 : 1,
                     overExpected == null ? 0.0 : overExpected);
         }
 
