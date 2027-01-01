@@ -84,7 +84,8 @@ final class PlayoffOddsWording {
                     "Ask me again after week %d.".formatted(PlayoffOdds.FIRST_TESTED_WEEK));
             case Outlook.Untested(Outlook.Untried why, Standing standing) -> answer(
                     "I can't give you good odds in this league.", untested(why),
-                    whereYouStand(standing));
+                    why == Outlook.Untried.DIVISIONS ? byRecordAlone(standing)
+                            : whereYouStand(standing));
             case Outlook.AwaitingScores(int week) -> answer(
                     "I'm still waiting on week %d's scores.".formatted(week),
                     "Sleeper hasn't added them to your league's standings yet, and I need those "
@@ -192,6 +193,14 @@ final class PlayoffOddsWording {
         return "You're %s with %s to play%s.".formatted(gap(standing),
                 Prose.count(standing.gamesLeft()), hope.isEmpty() ? ", so you'd need a lot of help"
                         : " though, so " + hope);
+    }
+
+    /** Says nothing of playoff spots, because a division winner can hold one from anywhere. */
+    private static String byRecordAlone(Standing standing) {
+        return standing.record().games() == 0 ? ""
+                : "By record alone you're %s of %d, with %s to play.".formatted(
+                        Ordinal.of(standing.seed()), standing.teams(),
+                        Prose.count(standing.gamesLeft()));
     }
 
     private static String standingNow(Standing standing) {
