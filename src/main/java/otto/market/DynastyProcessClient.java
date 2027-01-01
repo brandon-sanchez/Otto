@@ -79,7 +79,9 @@ public class DynastyProcessClient {
                 present(row.text("age")).map(Double::valueOf),
                 present(row.text("fp_id")),
                 (int) row.number("value_1qb"),
-                (int) row.number("value_2qb")));
+                (int) row.number("value_2qb"),
+                present(row.text("draft_year")).filter(year -> year.matches("\\d{4}"))
+                        .map(Integer::valueOf)));
     }
 
     /** DynastyProcess writes a missing field as NA. */

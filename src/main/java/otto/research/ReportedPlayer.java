@@ -1,11 +1,10 @@
 package otto.research;
 
-import java.text.Normalizer;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 
 import otto.directory.DirectoryPlayer;
+import otto.directory.NameMatch;
 import otto.directory.PlayerDirectory;
 
 /** Ties a name on a team's report to one player in the Player Directory. */
@@ -25,10 +24,10 @@ final class ReportedPlayer {
      */
     static Optional<String> match(PlayerDirectory directory, String team, String name,
             String position) {
-        String wanted = key(name);
+        String wanted = NameMatch.key(name);
         List<DirectoryPlayer> matches = directory.players().values().stream()
                 .filter(player -> team.equals(player.team()))
-                .filter(player -> wanted.equals(key(player.fullName())))
+                .filter(player -> wanted.equals(NameMatch.key(player.fullName())))
                 .toList();
         if (matches.size() > 1) {
             matches = matches.stream()
@@ -38,22 +37,5 @@ final class ReportedPlayer {
         return matches.size() == 1
                 ? Optional.of(matches.getFirst().playerId())
                 : Optional.empty();
-    }
-
-    /**
-     * The name as lowercase letters and digits, without a generational
-     * suffix: team sites print "Kenneth Walker III" where Sleeper has
-     * "Kenneth Walker".
-     */
-    private static String key(String name) {
-        if (name == null) {
-            return "";
-        }
-        return Normalizer.normalize(name, Normalizer.Form.NFKD)
-                .toLowerCase(Locale.ROOT)
-                .replaceAll("[^\\p{L}\\p{N} ]", "")
-                .strip()
-                .replaceFirst("\\s+(jr|sr|ii|iii|iv|v)$", "")
-                .replace(" ", "");
     }
 }
