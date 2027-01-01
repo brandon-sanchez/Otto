@@ -1,11 +1,13 @@
 package otto.nflverse;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -28,6 +30,8 @@ import java.util.stream.Collectors;
  * snapshot that does not follow later downloads.
  */
 public final class PlayerUsage {
+
+    private static final double CHARTED_SHARE_OF_CATCHES = 0.5;
 
     private final String season;
     private final boolean priorSeasonFinal;
@@ -57,11 +61,14 @@ public final class PlayerUsage {
      * @param passing null when the play-by-play does not hold his game's EPA
      * @param bigPlays null when the play-by-play does not hold his game's detail
      * @param situations null when the play-by-play does not hold his game's detail
+     * @param targeted the passes thrown to him, or null when FTN has not
+     *        charted his game or the play-by-play does not hold it
+     * @param thrown the passes he threw to a receiver, or null as {@code targeted} is
      */
     public record Game(String gsisId, String player, String position, String team, int week,
             Snaps snaps, Volume volume, Receiving receiving, Opportunities opportunities,
             Formations formations, Expected expected, Passing passing, BigPlays bigPlays,
-            Situations situations) {
+            Situations situations, Passes targeted, Passes thrown) {
     }
 
     /**
@@ -126,6 +133,42 @@ public final class PlayerUsage {
     }
 
     /**
+     * Passes in one or several charted games, by whether FTN judged that they
+     * could be caught.
+     *
+     * @param passes how many there were, two-point tries left out
+     * @param catchable the ones that could be caught, counting every one that was
+     * @param dropped the catchable ones the receiver should have caught and didn't
+     * @param contested the ones a defender was close enough to challenge
+     * @param rated the catches nflverse gave an expected gain
+     * @param yardsOverExpected the yards gained after those catches less the
+     *        yards nflverse expected
+     */
+    public record Passes(int passes, int catchable, int caught, int dropped, int contested,
+            int rated, double yardsOverExpected) {
+
+        static final Passes NONE = new Passes(0, 0, 0, 0, 0, 0, 0.0);
+
+        /** Returns both sums as one. */
+        public Passes plus(Passes other) {
+            return new Passes(passes + other.passes, catchable + other.catchable,
+                    caught + other.caught, dropped + other.dropped,
+                    contested + other.contested, rated + other.rated,
+                    yardsOverExpected + other.yardsOverExpected);
+        }
+
+        /** Returns the share that could be caught, from 0 to 1; NaN with no passes. */
+        public double catchableShare() {
+            return (double) catchable / passes;
+        }
+
+        /** Returns the passes over all the games FTN has charted, the rest left out. */
+        public static Passes over(Collection<Game> games, Function<Game, Passes> side) {
+            return games.stream().map(side).filter(Objects::nonNull).reduce(NONE, Passes::plus);
+        }
+    }
+
+    /**
      * What he scored beside what his opportunities were worth, under
      * ffopportunity's full-PPR scoring. Each is null when the file left it
      * blank; all four are zero when he had no opportunity in a week the
@@ -160,8 +203,10 @@ public final class PlayerUsage {
         store.playByPlay().filter(feed -> feed.season().equals(season)).ifPresent(pbp -> {
             builder.passing(pbp);
             builder.playDetail(pbp);
-            builder.opportunities(pbp,
-                    store.ftnCharting().filter(ftn -> ftn.season().equals(season)));
+            Optional<FtnCharting> ftn = store.ftnCharting()
+                    .filter(feed -> feed.season().equals(season));
+            builder.opportunities(pbp, ftn);
+            ftn.ifPresent(charting -> builder.passes(pbp, charting));
         });
         store.expectedPoints().filter(feed -> feed.season().equals(season))
                 .ifPresent(builder::expected);
@@ -297,6 +342,50 @@ public final class PlayerUsage {
                         game.formations = tally.formations.formations(teamFormations.getOrDefault(
                                 new TeamWeek(game.team, key.week()), new FormationTally()));
                     }
+                }
+            });
+        }
+
+        /**
+         * A caught pass could be caught, so a game where FTN marks few of its
+         * catches catchable is one it lists but hasn't charted.
+         */
+        void passes(PlayByPlay pbp, FtnCharting ftn) {
+            Map<PlayKey, String> passers = new HashMap<>();
+            pbp.dropbacks().stream().filter(play -> play.passerId() != null).forEach(play ->
+                    passers.put(new PlayKey(play.gameId(), play.playId()), play.passerId()));
+            Map<String, List<PlayByPlay.Opportunity>> targets = pbp.rows().stream()
+                    .filter(play -> play.kind() == PlayByPlay.Kind.TARGET)
+                    .collect(Collectors.groupingBy(PlayByPlay.Opportunity::gameId));
+            Set<TeamWeek> charted = new HashSet<>();
+            Map<Key, Passes> targeted = new HashMap<>();
+            Map<Key, Passes> thrown = new HashMap<>();
+            for (FtnCharting.Throws game : ftn.throwsByGame()) {
+                List<PlayByPlay.Opportunity> plays = targets.getOrDefault(game.gameId(), List.of());
+                Judged judged = new Judged(Set.copyOf(game.catchable()), Set.copyOf(game.dropped()),
+                        Set.copyOf(game.contested()));
+                Passes all = plays.stream().map(judged::passes).reduce(Passes.NONE, Passes::plus);
+                long catchableCatches = plays.stream().filter(play -> play.yards() != null
+                        && judged.catchable().contains(play.playId())).count();
+                if (all.caught() == 0
+                        || catchableCatches < CHARTED_SHARE_OF_CATCHES * all.caught()) {
+                    continue;
+                }
+                for (PlayByPlay.Opportunity play : plays) {
+                    charted.add(new TeamWeek(play.team(), play.week()));
+                    charted.add(new TeamWeek(play.defense(), play.week()));
+                    Passes one = judged.passes(play);
+                    targeted.merge(new Key(play.gsisId(), play.week()), one, Passes::plus);
+                    String passer = passers.get(new PlayKey(play.gameId(), play.playId()));
+                    if (passer != null) {
+                        thrown.merge(new Key(passer, play.week()), one, Passes::plus);
+                    }
+                }
+            }
+            games.forEach((key, game) -> {
+                if (charted.contains(new TeamWeek(game.team, key.week()))) {
+                    game.targeted = targeted.getOrDefault(key, Passes.NONE);
+                    game.thrown = thrown.getOrDefault(key, Passes.NONE);
                 }
             });
         }
@@ -446,6 +535,22 @@ public final class PlayerUsage {
     private record Totals(int targets, int carries) {
     }
 
+    private record Judged(Set<String> catchable, Set<String> dropped, Set<String> contested) {
+
+        Passes passes(PlayByPlay.Opportunity play) {
+            Double overExpected = play.yardsOverExpectedAfterCatch();
+            int caught = play.yards() == null ? 0 : 1;
+            return new Passes(1, Math.max(caught, in(catchable, play)), caught,
+                    caught == 1 ? 0 : in(dropped, play), in(contested, play),
+                    overExpected == null ? 0 : 1,
+                    overExpected == null ? 0.0 : overExpected);
+        }
+
+        private static int in(Set<String> judged, PlayByPlay.Opportunity play) {
+            return judged.contains(play.playId()) ? 1 : 0;
+        }
+    }
+
     private static final class FormationTally {
 
         private int playActionTargets;
@@ -534,6 +639,8 @@ public final class PlayerUsage {
         private Passing passing;
         private BigPlays bigPlays;
         private Situations situations;
+        private Passes targeted;
+        private Passes thrown;
 
         Pending(String gsisId, int week, String team) {
             this.gsisId = gsisId;
@@ -543,7 +650,8 @@ public final class PlayerUsage {
 
         Game toGame() {
             return new Game(gsisId, player, position, team, week, snaps, volume, receiving,
-                    opportunities, formations, expected, passing, bigPlays, situations);
+                    opportunities, formations, expected, passing, bigPlays, situations, targeted,
+                    thrown);
         }
     }
 }

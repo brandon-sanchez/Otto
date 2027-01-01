@@ -28,7 +28,8 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Row, PlayByPlay> {
             "yardline_100", "air_yards", "rush_attempt", "two_point_attempt",
             "receiver_player_id", "rusher_player_id", "passer_player_id", "qb_scramble",
             "down", "half_seconds_remaining", "wp", "xpass", "pass", "qb_epa", "cpoe",
-            "receiving_yards", "rushing_yards", "run_location", "sack", "qb_hit");
+            "receiving_yards", "rushing_yards", "run_location", "sack", "qb_hit",
+            "yards_after_catch", "xyac_mean_yardage");
 
     private static final String PASS = "pass";
 
@@ -91,13 +92,14 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Row, PlayByPlay> {
             if (!blankOrNa(receiver)) {
                 kept.add(opportunity(row, PlayByPlay.Kind.TARGET, receiver, yardline,
                         optionalInteger(row, "air_yards"),
-                        optionalInteger(row, "receiving_yards"), null));
+                        optionalInteger(row, "receiving_yards"), null,
+                        overExpectedAfterCatch(row)));
             }
             String rusher = row.text("rusher_player_id");
             if (!blankOrNa(rusher) && row.integer("rush_attempt") == 1) {
                 kept.add(opportunity(row, PlayByPlay.Kind.CARRY, rusher, yardline, null,
                         optionalInteger(row, "rushing_yards"),
-                        runSide(row.text("run_location"))));
+                        runSide(row.text("run_location")), null));
             }
         });
         kept.addAll(neutral.values());
@@ -135,12 +137,19 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Row, PlayByPlay> {
 
     private static PlayByPlay.Opportunity opportunity(Csv.Row row, PlayByPlay.Kind kind,
             String gsisId, double yardline, Integer airYards, Integer yards,
-            PlayByPlay.RunSide side) {
+            PlayByPlay.RunSide side, Double overExpectedAfterCatch) {
         return new PlayByPlay.Opportunity(row.text("game_id"), row.text("play_id"),
                 row.integer("week"), NflTeams.normalize(row.text("posteam")),
                 NflTeams.normalize(row.text("defteam")), kind, gsisId, (int) yardline, airYards,
                 optionalInteger(row, "down"), optionalInteger(row, "half_seconds_remaining"),
-                yards, side);
+                yards, side, overExpectedAfterCatch);
+    }
+
+    private static Double overExpectedAfterCatch(Csv.Row row) {
+        Double gained = optionalNumber(row, "yards_after_catch");
+        Double expected = optionalNumber(row, "xyac_mean_yardage");
+        return gained == null || expected == null ? null
+                : Math.round((gained - expected) * 10) / 10.0;
     }
 
     private static PlayByPlay.RunSide runSide(String location) {
@@ -154,7 +163,7 @@ final class PlayByPlayFeed implements FeedSpec<PlayByPlay.Row, PlayByPlay> {
 
     @Override
     public int contentVersion() {
-        return 6;
+        return 7;
     }
 
     @Override

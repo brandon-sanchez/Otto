@@ -18,7 +18,8 @@ class PlayByPlayReadTest {
             "rush_attempt", "two_point_attempt", "receiver_player_id", "rusher_player_id",
             "passer_player_id", "qb_scramble", "down", "half_seconds_remaining", "wp", "xpass",
             "pass", "qb_epa", "cpoe", "receiving_yards", "rushing_yards",
-            "run_location", "sack", "qb_hit");
+            "run_location", "sack", "qb_hit",
+            "yards_after_catch", "xyac_mean_yardage");
 
     private static final Map<String, String> PASS = Map.ofEntries(
             Map.entry("game_id", "2026_01_SF_LA"), Map.entry("play_id", "40"),
@@ -86,11 +87,20 @@ class PlayByPlayReadTest {
                     assertThat(target.yards()).isEqualTo(23);
                     assertThat(target.down()).isEqualTo(1);
                     assertThat(target.halfSecondsRemaining()).isEqualTo(900);
+                    assertThat(target.yardsOverExpectedAfterCatch()).isNull();
                 });
         assertThat(rows(PlayByPlay.Dropback.class, caught)).singleElement()
                 .satisfies(dropback -> {
                     assertThat(dropback.epa()).isEqualTo(1.25);
                     assertThat(dropback.completionOverExpected()).isEqualTo(31.5);
                 });
+    }
+
+    @Test
+    void aCatchKeepsTheYardsHeGainedBeyondTheExpectedOnes() {
+        assertThat(rows(PlayByPlay.Opportunity.class, pass(Map.of("receiving_yards", "23",
+                "yards_after_catch", "2", "xyac_mean_yardage", "5.6789")))).singleElement()
+                .satisfies(target -> assertThat(target.yardsOverExpectedAfterCatch())
+                        .isEqualTo(-3.7));
     }
 }

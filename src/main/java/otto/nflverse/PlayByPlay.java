@@ -97,11 +97,15 @@ public record PlayByPlay(
      *        null when he caught nothing or the file left it out
      * @param side where a carry went, or null on a target or when the
      *        file left it out
+     * @param yardsOverExpectedAfterCatch the yards he gained after the catch
+     *        less what nflverse expected there; null on a carry, on a pass he
+     *        didn't catch and when the file left it out
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Opportunity(String gameId, String playId, int week, String team,
             String defense, Kind kind, String gsisId, int yardline100, Integer airYards,
-            Integer down, Integer halfSecondsRemaining, Integer yards, RunSide side)
+            Integer down, Integer halfSecondsRemaining, Integer yards, RunSide side,
+            Double yardsOverExpectedAfterCatch)
             implements Play {
 
         /** Returns true when the play started at or inside the opponent's 20. */

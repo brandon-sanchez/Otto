@@ -29,7 +29,7 @@ class BlitzRatesTest {
                 pass("2026_05_LAC_SEA", "30", 5)), List.of());
         FtnCharting charting = new FtnCharting("2026", AT, AT, NONE, List.of(), List.of(
                 new FtnCharting.Dropback("2026_03_LAC_SEA", "10", 1),
-                new FtnCharting.Dropback("2026_04_LAC_SEA", "20", 0)), List.of());
+                new FtnCharting.Dropback("2026_04_LAC_SEA", "20", 0)), List.of(), List.of());
 
         BlitzRates rates = BlitzRates.of(playByPlay, charting,
                 new Players("2026", AT, AT, NONE, List.of())).orElseThrow();

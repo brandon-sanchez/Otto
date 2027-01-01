@@ -53,7 +53,7 @@ class OlderStoredFeedsTest {
     @Test
     void aChartingCopyWithoutDropbacksLoadsHoldingNone() {
         storeWithoutDropbacks("ftn", new FtnCharting("2026", AT, AT,
-                new Coverage(1, List.of()), List.of(), List.of(), List.of()));
+                new Coverage(1, List.of()), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(store.read("ftn", FtnCharting.class))
                 .hasValueSatisfying(charting -> assertThat(charting.dropbacks()).isEmpty());
@@ -71,10 +71,19 @@ class OlderStoredFeedsTest {
     @Test
     void aChartingCopyWithoutSnapsLoadsHoldingNone() {
         storeWithout("ftn", new FtnCharting("2026", AT, AT, new Coverage(1, List.of()), List.of(),
-                List.of(), List.of()), "games", "\\[\\s*]");
+                List.of(), List.of(), List.of()), "games", "\\[\\s*]");
 
         assertThat(store.read("ftn", FtnCharting.class))
                 .hasValueSatisfying(charting -> assertThat(charting.games()).isEmpty());
+    }
+
+    @Test
+    void aChartingCopyWithoutJudgedPassesLoadsHoldingNone() {
+        storeWithout("ftn", new FtnCharting("2026", AT, AT, new Coverage(1, List.of()), List.of(),
+                List.of(), List.of(), List.of()), "throwsByGame", "\\[\\s*]");
+
+        assertThat(store.read("ftn", FtnCharting.class))
+                .hasValueSatisfying(charting -> assertThat(charting.throwsByGame()).isEmpty());
     }
 
     @Test
@@ -84,7 +93,9 @@ class OlderStoredFeedsTest {
                         new FtnCharting.Snap("40", FtnCharting.Formation.PISTOL, 8, true, false,
                                 true, false, true, 0, false),
                         new FtnCharting.Snap("62", null, null, false, true, false, true, false,
-                                null, true)))));
+                                null, true)))),
+                List.of(new FtnCharting.Throws("2026_01_SF_LA", List.of("40"), List.of(),
+                        List.of("40"))));
         store.write("ftn", charting);
 
         assertThat(store.read("ftn", FtnCharting.class)).contains(charting);

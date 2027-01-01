@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -19,7 +20,8 @@ final class FtnChartingFeed implements FeedSpec<FtnCharting.Play, FtnCharting> {
     private static final Set<String> COLUMNS = Set.of(
             "nflverse_game_id", "week", "nflverse_play_id", "date_pulled", "read_thrown",
             "n_blitzers", "n_pass_rushers", "qb_location", "n_defense_box", "is_motion",
-            "is_play_action", "is_rpo", "is_screen_pass", "is_no_huddle", "is_qb_fault_sack");
+            "is_play_action", "is_rpo", "is_screen_pass", "is_no_huddle", "is_qb_fault_sack",
+            "is_catchable_ball", "is_drop", "is_contested_ball");
 
     private static final String NO_THROW = "0";
 
@@ -66,7 +68,9 @@ final class FtnChartingFeed implements FeedSpec<FtnCharting.Play, FtnCharting> {
             }
             plays.add(new FtnCharting.Play(gameId, row.integer("week"),
                     datePulled(row.text("date_pulled")), readThrown(row.text("read_thrown")),
-                    count(row, "n_blitzers"), snap(row)));
+                    count(row, "n_blitzers"), snap(row),
+                    new FtnCharting.Ball(flag(row, "is_catchable_ball"), flag(row, "is_drop"),
+                            flag(row, "is_contested_ball"))));
         });
         return plays;
     }
@@ -135,15 +139,16 @@ final class FtnChartingFeed implements FeedSpec<FtnCharting.Play, FtnCharting> {
      */
     @Override
     public Object content(FtnCharting.Play play) {
-        return new ChartedPlay(play.readThrown(), play.blitzers(), play.snap());
+        return new ChartedPlay(play.readThrown(), play.blitzers(), play.snap(), play.ball());
     }
 
-    private record ChartedPlay(String readThrown, Integer blitzers, FtnCharting.Snap snap) {
+    private record ChartedPlay(String readThrown, Integer blitzers, FtnCharting.Snap snap,
+            FtnCharting.Ball ball) {
     }
 
     @Override
     public int contentVersion() {
-        return 4;
+        return 5;
     }
 
     @Override
@@ -167,15 +172,30 @@ final class FtnChartingFeed implements FeedSpec<FtnCharting.Play, FtnCharting> {
                 .entrySet().stream()
                 .map(game -> new FtnCharting.Game(game.getKey(), game.getValue()))
                 .toList();
+        List<FtnCharting.Throws> throwsByGame = rows.stream()
+                .collect(Collectors.groupingBy(FtnCharting.Play::gameId, TreeMap::new,
+                        Collectors.toList()))
+                .entrySet().stream()
+                .map(game -> new FtnCharting.Throws(game.getKey(),
+                        playIds(game.getValue(), FtnCharting.Ball::catchable),
+                        playIds(game.getValue(), FtnCharting.Ball::dropped),
+                        playIds(game.getValue(), FtnCharting.Ball::contested)))
+                .toList();
         return new FtnCharting(basis.season(), assetUpdatedAt, checkedAt, coverage, reads,
-                dropbacks, games);
+                dropbacks, games, throwsByGame);
+    }
+
+    private static List<String> playIds(List<FtnCharting.Play> plays,
+            Predicate<FtnCharting.Ball> judged) {
+        return plays.stream().filter(play -> judged.test(play.ball()))
+                .map(play -> play.snap().playId()).toList();
     }
 
     @Override
     public FtnCharting recheck(FtnCharting current, Basis basis, Instant checkedAt) {
         return new FtnCharting(basis.season(), current.assetUpdatedAt(), checkedAt,
                 current.coverage(), current.reads(), current.dropbacks(),
-                current.games());
+                current.games(), current.throwsByGame());
     }
 
     /**

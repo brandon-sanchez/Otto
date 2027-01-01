@@ -392,6 +392,26 @@ public final class NflverseStubs {
         stubCsv(nflverse, FTN_2026_PATH, "nflverse/ftn-charting-2026-repulled.csv");
     }
 
+    /**
+     * FTN's file as it lists a game before charting its passes: every pass
+     * reads as neither catchable, dropped nor contested.
+     */
+    public static void ftnHasNotJudgedThePasses(WireMockServer nflverse) {
+        stubJson(nflverse, FTN_RELEASE_PATH, "nflverse/release-ftn-charting-repulled.json");
+        List<String> lines = Fixtures.read("nflverse/ftn-charting-usage.csv").lines().toList();
+        List<String> header = List.of(lines.getFirst().split(","));
+        stubBody(nflverse, FTN_2026_PATH, lines.stream().map(line -> {
+            String[] cells = line.split(",", -1);
+            if (!line.equals(lines.getFirst())) {
+                for (String judged : List.of("is_catchable_ball", "is_drop",
+                        "is_contested_ball")) {
+                    cells[header.indexOf(judged)] = "FALSE";
+                }
+            }
+            return String.join(",", cells);
+        }).collect(Collectors.joining("\n")));
+    }
+
     private static void nextGenStats(WireMockServer nflverse) {
         stubJson(nflverse, NGS_RELEASE_PATH, "nflverse/release-nextgen-stats.json");
         stubGzippedCsv(nflverse, NGS_PASSING_PATH, "nflverse/ngs-passing.csv");
