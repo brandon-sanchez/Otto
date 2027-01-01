@@ -19,16 +19,18 @@ public class DraftAdvice {
 
     private final SleeperDrafts drafts;
     private final RookieDraft rookieDraft;
+    private final RegularDraft regularDraft;
 
-    DraftAdvice(SleeperDrafts drafts, RookieDraft rookieDraft) {
+    DraftAdvice(SleeperDrafts drafts, RookieDraft rookieDraft, RegularDraft regularDraft) {
         this.drafts = drafts;
         this.rookieDraft = rookieDraft;
+        this.regularDraft = regularDraft;
     }
 
     /**
      * Answers one question about a pick.
      *
-     * <p>Side effects: up to four Sleeper requests for the draft as it stands
+     * <p>Side effects: up to five Sleeper requests for the draft as it stands
      * now, and at most one request a day to each source of values and draft
      * positions.
      *
@@ -53,10 +55,11 @@ public class DraftAdvice {
                         .isPresent()) {
                     yield new SourceResult.Ok<>(DraftReplies.auction());
                 }
-                yield takesRookies(league, draft)
-                        ? rookieDraft.answer(question, league, user.get(), draft)
-                        : new SourceResult.Unavailable<>("draft",
-                                "I can only help with rookie drafts so far");
+                if (takesRookies(league, draft)) {
+                    yield rookieDraft.answer(question, league, user.get(), draft);
+                }
+                yield draft.isEmpty() ? new SourceResult.Ok<>(DraftReplies.noDraft())
+                        : regularDraft.answer(question, league, user.get(), draft.get());
             }
         };
     }

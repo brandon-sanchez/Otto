@@ -44,7 +44,13 @@ final class Wording {
     }
 
     static String surname(Prospect player) {
-        return TelegramHtml.escape(BundlePlayer.surname(player.name()));
+        return TelegramHtml.escape(lastName(player.name()));
+    }
+
+    private static String lastName(String fullName) {
+        String surname = BundlePlayer.surname(fullName);
+        boolean saintName = fullName.contains(" St. " + surname);
+        return saintName ? "St. " + surname : surname;
     }
 
     /** Returns how much more the first player costs, such as "about 40% more than". */
@@ -58,7 +64,7 @@ final class Wording {
     static String shortReason(Need need) {
         return switch (need.reason()) {
             case Need.Reason.Aging(List<Need.Held> best) -> "%s won't be around much longer."
-                    .formatted(listed(best, held -> BundlePlayer.surname(held.name())));
+                    .formatted(listed(best, held -> lastName(held.name())));
             case Need.Reason.Thin(List<Need.Held> best, int _) when best.isEmpty() ->
                     "You don't have a %s yet.".formatted(brief(need.position()));
             case Need.Reason.Thin(List<Need.Held> _, int worse) when worse == 0 ->
@@ -66,6 +72,10 @@ final class Wording {
             case Need.Reason.Thin(List<Need.Held> _, int worse) ->
                     "Only %s in your league %s weaker there.".formatted(teams(worse),
                             worse == 1 ? "is" : "are");
+            case Need.Reason.Unfilled(List<String> have, int _) when have.isEmpty() ->
+                    "You don't have a %s yet.".formatted(brief(need.position()));
+            case Need.Reason.Unfilled(List<String> _, int open) ->
+                    "You still have %s to fill there.".formatted(spots(open));
             case Need.Reason.Wanted() -> "";
         };
     }
@@ -83,8 +93,18 @@ final class Wording {
                     "%s, and %s would get less for theirs in a trade, so you do need one."
                             .formatted(yourBest(need, best), worse == 0
                                     ? "no team in your league" : "only " + teams(worse));
+            case Need.Reason.Unfilled(List<String> have, int open) when have.isEmpty() ->
+                    "You have %s that a %s can fill.".formatted(spots(open),
+                            brief(need.position()));
+            case Need.Reason.Unfilled(List<String> have, int _) -> "You only have %s at %s so far."
+                    .formatted(Prose.listed(have.stream().map(TelegramHtml::escape).toList()),
+                            position(need.position()));
             case Need.Reason.Wanted() -> "";
         };
+    }
+
+    private static String spots(int open) {
+        return open == 1 ? "a starting spot" : open + " starting spots";
     }
 
     private static String yourBest(Need need, List<Need.Held> best) {

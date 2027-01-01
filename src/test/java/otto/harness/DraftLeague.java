@@ -51,6 +51,8 @@ public final class DraftLeague {
     private final ArrayNode made = OttoJson.MAPPER.createArrayNode();
     private final ArrayNode traded = OttoJson.MAPPER.createArrayNode();
     private boolean drafted = true;
+    private boolean dynasty = true;
+    private boolean snake;
     private boolean positions = true;
     private int onFantasyCalc = Integer.MAX_VALUE;
     private boolean nflDraftHeld = true;
@@ -83,11 +85,61 @@ public final class DraftLeague {
         IntStream.rangeClosed(1, TEAMS).forEach(slot -> slots.put(String.valueOf(slot), slot));
     }
 
+    /**
+     * Makes it a redraft league about to draft 60 players: nobody holds one,
+     * and it also starts a kicker and a defense.
+     */
+    public DraftLeague redraft() {
+        dynasty = false;
+        ((ObjectNode) league.get("settings")).put("type", 0);
+        ((ArrayNode) league.get("roster_positions")).add("K").add("DEF");
+        rosters.forEach(roster -> ((ArrayNode) roster.get("players")).removeAll());
+        rookies.clear();
+        values.removeAll();
+        Fixtures.read("market/redraft-2026.csv").lines().skip(1)
+                .map(line -> line.split(",", -1)).forEach(rookies::add);
+        ((ObjectNode) draft.get("settings")).put("rounds", 15).put("player_type", 0);
+        snake = true;
+        return type("snake");
+    }
+
+    /** Makes it a keeper league where the user keeps these players. */
+    public DraftLeague keeping(String... playerIds) {
+        ((ObjectNode) league.get("settings")).put("type", 1).put("max_keepers", 3);
+        ArrayNode kept = ((ObjectNode) rosters.get(0)).putArray("keepers");
+        for (String id : playerIds) {
+            kept.add(id);
+            ((ArrayNode) rosters.get(0).get("players")).add(id);
+        }
+        return this;
+    }
+
+    /** Leaves players on a team from last season, with no word on who it keeps. */
+    public DraftLeague stillHolding(int team, String... playerIds) {
+        for (String id : playerIds) {
+            ((ArrayNode) rosters.get(team - 1).get("players")).add(id);
+        }
+        return this;
+    }
+
+    /** Makes it a dynasty league's first draft, which takes everyone. */
+    public DraftLeague startup() {
+        redraft();
+        dynasty = true;
+        ((ObjectNode) league.get("settings")).put("type", 2);
+        return this;
+    }
+
     /** Sets the order so the user picks from this slot and the rest keep theirs. */
     public DraftLeague orderedWithUserPicking(int slot) {
         draft.putObject("draft_order").put("777001", slot);
         ObjectNode slots = (ObjectNode) draft.get("slot_to_roster_id");
         slots.put("1", slot).put(String.valueOf(slot), USER);
+        return this;
+    }
+
+    public DraftLeague rounds(int rounds) {
+        ((ObjectNode) draft.get("settings")).put("rounds", rounds);
         return this;
     }
 
@@ -146,9 +198,22 @@ public final class DraftLeague {
     public DraftLeague picked(String playerId) {
         int pick = made.size() + 1;
         made.addObject().put("player_id", playerId).put("round", (pick - 1) / TEAMS + 1)
-                .put("pick_no", pick).put("roster_id", (pick - 1) % TEAMS + 1);
+                .put("pick_no", pick).put("roster_id", ownerOf(pick));
         draft.put("status", "drafting");
         return this;
+    }
+
+    /** Makes this many picks, each team taking the most valuable player left. */
+    public DraftLeague pickInOrder(int picks) {
+        rookies.stream().limit(picks).toList().forEach(player -> picked(player[0]));
+        return this;
+    }
+
+    private int ownerOf(int pick) {
+        int place = (pick - 1) % TEAMS + 1;
+        boolean backwards = snake && (pick - 1) / TEAMS % 2 == 1;
+        return draft.get("slot_to_roster_id")
+                .get(String.valueOf(backwards ? TEAMS + 1 - place : place)).asInt();
     }
 
     /** Hands a pick issued to one team to another. */
@@ -167,7 +232,8 @@ public final class DraftLeague {
     public DraftLeague userHasNobodyAt(String position) {
         ArrayNode his = (ArrayNode) rosters.get(0).get("players");
         for (int index = his.size() - 1; index >= 0; index--) {
-            if (position.equals(players.path(his.get(index).asText()).path("position").asText())) {
+            String id = his.get(index).asText();
+            if (position.equals(players.path(id).path("position").asText())) {
                 his.remove(index);
             }
         }
@@ -229,13 +295,14 @@ public final class DraftLeague {
             player.putObject("maybeDraftInfo").put("year", 2026);
         }
         fantasyCalc.stubFor(get(urlPathEqualTo("/values/current"))
-                .withQueryParam("isDynasty", equalTo("true")).willReturn(json(rows)));
+                .withQueryParam("isDynasty", equalTo(String.valueOf(dynasty))).willReturn(json(rows)));
         StringBuilder table = new StringBuilder("player,pos,team,age,draft_year,ecr_1qb,ecr_2qb,"
                 + "ecr_pos,value_1qb,value_2qb,scrape_date,fp_id\n");
         if (onFantasyCalc < rookies.size()) {
             rookies.forEach(rookie -> table.append("%s,%s,FA,22,2026,,,,0,%s,2026-05-08,NA\n"
                     .formatted(rookie[1], rookie[2], rookie[3])));
-            nflverse.stubFor(get(urlEqualTo("/dynastyprocess/data/master/files/values.csv"))
+            nflverse.stubFor(get(urlEqualTo(
+                    "/dynastyprocess/data/master/files/values.csv"))
                     .willReturn(aResponse().withBody(table.toString())));
         }
     }
@@ -244,7 +311,8 @@ public final class DraftLeague {
         ArrayNode averages = OttoJson.MAPPER.createArrayNode();
         for (int turn = 0; turn < rookies.size(); turn++) {
             averages.addObject().put("player_id", rookies.get(turn)[0])
-                    .putObject("stats").put("adp_dynasty_2qb", 40 + 4 * turn);
+                    .putObject("stats").put(dynasty ? "adp_dynasty_2qb" : "adp_2qb",
+                            40 + 4 * turn);
         }
         return averages;
     }
