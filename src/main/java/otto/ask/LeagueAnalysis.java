@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.stereotype.Component;
@@ -13,6 +12,7 @@ import org.springframework.stereotype.Component;
 import otto.advice.ToolAnswer;
 import otto.league.LeagueShapes;
 import otto.league.LeagueWeek;
+import otto.league.PlayoffMath;
 import otto.league.Seeding;
 import otto.league.TeamDepth;
 import otto.league.UserWeek;
@@ -120,27 +120,8 @@ public class LeagueAnalysis {
     private static final String IN_THE_HUNT = "in the hunt";
 
     /**
-     * A win is worth two points and a tie one, so the arithmetic below
-     * stays in whole numbers and still counts a tie as half a win - the
-     * same order the standings seed on.
-     */
-    private static final int WIN = 2;
-    private static final int TIE = 1;
-
-    /**
-     * The playoff race as scenario math, never as a simulation. Two
-     * counts settle every certainty:
-     *
-     * <p>A team is out when the number of teams already above the best
-     * finish it can reach is the size of the playoff field or more. A
-     * team is in when fewer than that many other teams can still reach
-     * the standing it already holds. Both hold whatever the tiebreaker
-     * does, because one counts teams strictly above and the other counts
-     * teams that can only draw level.
-     *
-     * <p>Games remaining come from each team's own record rather than
-     * from the calendar: a team that has played eleven of fourteen has
-     * three left, whichever week Sleeper says it is.
+     * The playoff race as {@link PlayoffMath} settles it, never as a
+     * simulation.
      */
     public ToolAnswer<PlayoffRace> playoffRace(LeagueWeek league) {
         int playoffTeams = league.league().playoffTeams();
@@ -159,14 +140,16 @@ public class LeagueAnalysis {
         // with no team of his in the league, the longest run left says
         // how much of the season is still to play.
         int gamesRemaining = seeded.stream()
-                .mapToInt(roster -> gamesLeft(roster, lastWeek))
+                .mapToInt(roster -> PlayoffMath.gamesLeft(roster, lastWeek))
                 .max()
                 .orElse(0);
         for (int index = 0; index < seeded.size(); index++) {
             RosterSnapshot roster = seeded.get(index);
-            int remaining = gamesLeft(roster, lastWeek);
-            String status = status(seeded, roster, playoffTeams, lastWeek);
-            Integer winsToClinch = winsToClinch(seeded, roster, playoffTeams, lastWeek);
+            int remaining = PlayoffMath.gamesLeft(roster, lastWeek);
+            String status = status(
+                    PlayoffMath.fate(seeded, roster, playoffTeams, lastWeek));
+            Integer winsToClinch = PlayoffMath.winsToClinch(seeded, roster, playoffTeams, lastWeek)
+                    .orElse(null);
             if (roster.userRoster()) {
                 yourStatus = status;
                 yourWinsToClinch = winsToClinch;
@@ -201,69 +184,12 @@ public class LeagueAnalysis {
                 notes));
     }
 
-    private static String status(List<RosterSnapshot> teams, RosterSnapshot roster,
-            int playoffTeams, int lastWeek) {
-        if (aboveOutright(teams, roster, lastWeek) >= playoffTeams) {
-            return ELIMINATED;
-        }
-        return clinchedAt(teams, roster, winPoints(roster), playoffTeams, lastWeek)
-                ? CLINCHED
-                : IN_THE_HUNT;
-    }
-
-    /** How many other teams already stand above the best finish this one can reach. */
-    private static int aboveOutright(List<RosterSnapshot> teams, RosterSnapshot roster,
-            int lastWeek) {
-        int best = maxWinPoints(roster, lastWeek);
-        return (int) others(teams, roster)
-                .filter(other -> winPoints(other) > best)
-                .count();
-    }
-
-    /**
-     * True when fewer other teams than the playoff field can still reach
-     * this standing. Drawing level is enough to count as a contender, so
-     * the tiebreaker can never turn this answer over.
-     */
-    private static boolean clinchedAt(List<RosterSnapshot> teams, RosterSnapshot roster,
-            int standing, int playoffTeams, int lastWeek) {
-        long contenders = others(teams, roster)
-                .filter(other -> maxWinPoints(other, lastWeek) >= standing)
-                .count();
-        return contenders < playoffTeams;
-    }
-
-    /** The rest of the league. A roster id is what tells two teams apart. */
-    private static Stream<RosterSnapshot> others(List<RosterSnapshot> teams,
-            RosterSnapshot roster) {
-        return teams.stream().filter(other -> other.rosterId() != roster.rosterId());
-    }
-
-    /**
-     * The smallest number of remaining wins that makes a place certain,
-     * or null when winning out still leaves it to other results.
-     */
-    private static Integer winsToClinch(List<RosterSnapshot> teams, RosterSnapshot roster,
-            int playoffTeams, int lastWeek) {
-        for (int wins = 0; wins <= gamesLeft(roster, lastWeek); wins++) {
-            if (clinchedAt(teams, roster, winPoints(roster) + WIN * wins, playoffTeams,
-                    lastWeek)) {
-                return wins;
-            }
-        }
-        return null;
-    }
-
-    private static int winPoints(RosterSnapshot roster) {
-        return WIN * roster.teamRecord().wins() + TIE * roster.teamRecord().ties();
-    }
-
-    private static int maxWinPoints(RosterSnapshot roster, int lastWeek) {
-        return winPoints(roster) + WIN * gamesLeft(roster, lastWeek);
-    }
-
-    private static int gamesLeft(RosterSnapshot roster, int lastWeek) {
-        return Math.max(0, lastWeek - roster.teamRecord().games());
+    private static String status(PlayoffMath.Fate fate) {
+        return switch (fate) {
+            case IN -> CLINCHED;
+            case OUT -> ELIMINATED;
+            case OPEN -> IN_THE_HUNT;
+        };
     }
 
     // -- get_team_roster ----------------------------------------------------
