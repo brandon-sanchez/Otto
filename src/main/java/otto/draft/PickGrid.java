@@ -1,7 +1,13 @@
 package otto.draft;
 
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+
+import otto.sleeper.LeagueRules;
+import otto.sleeper.SleeperDrafts;
+import otto.sleeper.UpcomingDraft;
 
 /**
  * How a draft's picks are numbered and written.
@@ -14,6 +20,17 @@ record PickGrid(int teams, int rounds, Set<Integer> used) {
 
     PickGrid {
         used = Set.copyOf(used);
+    }
+
+    /**
+     * Numbers the picks of a league's draft, or before it has one, of the
+     * rookie draft its settings describe.
+     */
+    static PickGrid of(Optional<UpcomingDraft> draft, LeagueRules rules) {
+        return draft.map(each -> new PickGrid(each.teams(), each.rounds(), each.made().stream()
+                        .map(SleeperDrafts.Pick::pickNumber).collect(Collectors.toSet())))
+                .orElseGet(() -> new PickGrid(rules.teams().orElseThrow(),
+                        rules.draftRounds().orElse(0), Set.of()));
     }
 
     /** Returns a pick the way people say it, such as "1.05" for the fifth pick. */

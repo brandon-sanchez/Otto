@@ -204,11 +204,12 @@ public class AskService {
     private final Clock clock;
 
     public AskService(ModelChain chain, LineupTools lineupTools, PlayerTools playerTools,
-            TradeTools tradeTools, TeamTools teamTools, SettingsTools settingsTools,
-            ToolCallingManager toolCalling, ConversationStore conversation,
+            TradeTools tradeTools, DraftTools draftTools, TeamTools teamTools,
+            SettingsTools settingsTools, ToolCallingManager toolCalling, ConversationStore conversation,
             RosterMoveAnswers rosterMoves, SavedChats savedChats, Clock clock) {
         this.chain = chain;
-        Object[] tools = {lineupTools, playerTools, tradeTools, teamTools, settingsTools};
+        Object[] tools = {lineupTools, playerTools, tradeTools, draftTools, teamTools,
+                settingsTools};
         this.toolCallbacks = List.of(ToolCallbacks.from(tools));
         this.leagueNeed = ToolLeagueNeed.of(Stream.of(tools)
                 .map(ClassUtils::getUserClass)

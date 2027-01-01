@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
@@ -46,6 +48,11 @@ public record UpcomingDraft(String season, Order order, int teams, int rounds,
 
     public boolean orderSet() {
         return rosterBySlot.size() == teams;
+    }
+
+    /** Returns the players already picked, kept players included. */
+    public Set<String> taken() {
+        return made.stream().map(SleeperDrafts.Pick::playerId).collect(Collectors.toSet());
     }
 
     public boolean isMade(int pick) {
