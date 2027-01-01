@@ -130,7 +130,8 @@ public class AskService {
             each followed by one player per line, and one line per side on what it
             does to the starting lineup, with 🟢 when it gains points and 🔴 when it
             loses them. Never quote the tool's "gap" percentage; the points each lineup
-            gains or loses say it. Then both complete post-trade
+            gains or loses say it. When the tool gives "playoffOdds", send it word for
+            word as its own paragraph next. Then both complete post-trade
             rosters under ----- YOUR ROSTER AFTER TRADE ----- and
             ----- OTHER TEAM AFTER TRADE -----. If the tool cannot construct both
             rosters confidently, withhold the verdict and state why.

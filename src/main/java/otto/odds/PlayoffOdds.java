@@ -1,7 +1,9 @@
 package otto.odds;
 
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
@@ -71,6 +73,48 @@ public class PlayoffOdds {
             return new Outlook.NotStarted(firstWeek(league));
         }
         return withoutOdds(league, team).orElseGet(() -> odds(league, team, now));
+    }
+
+    /**
+     * Returns what a trade does to the team's chance, or empty when the
+     * change is too small to mean anything or the league gets no odds.
+     *
+     * <p>Side effects: the same reads as {@link #outlook}.
+     *
+     * @param gets the ids of the players the team receives
+     * @param gives the ids of the players it sends the partner
+     */
+    public Optional<TradeEffect> tradeEffect(LeagueWeek league, RosterSnapshot team,
+            RosterSnapshot partner, Set<String> gets, Set<String> gives) {
+        if (withoutOdds(league, team).isPresent()) {
+            return Optional.empty();
+        }
+        int played = weeksPlayed(league, team);
+        if (!(reader.read(league, testedSlots(league).orElseThrow(), played)
+                instanceof SeasonReader.Reading.Ready(LeagueSeason season))) {
+            return Optional.empty();
+        }
+        Map<Integer, Set<String>> traded = Map.of(
+                team.rosterId(), afterTrading(team, gets, gives),
+                partner.rosterId(), afterTrading(partner, gives, gets));
+        TradeEffect effect = new TradeEffect(
+                chance(season.asItStands(optimizer), season.indexOf(team), seed(league, played)),
+                chance(season.withRosters(optimizer, traded), season.indexOf(team),
+                        seed(league, played)));
+        return Optional.of(effect).filter(TradeEffect::worthSaying);
+    }
+
+    private static Chance chance(RemainingSeason season, int team, long seed) {
+        return new Chance(SeasonSimulation.play(season, team, seed, SeasonSimulation.RUNS)
+                .chance(team));
+    }
+
+    private static Set<String> afterTrading(RosterSnapshot team, Set<String> gets,
+            Set<String> gives) {
+        Set<String> players = new HashSet<>(team.players());
+        players.removeAll(gives);
+        players.addAll(gets);
+        return players;
     }
 
     private Optional<Outlook> withoutOdds(LeagueWeek league, RosterSnapshot team) {

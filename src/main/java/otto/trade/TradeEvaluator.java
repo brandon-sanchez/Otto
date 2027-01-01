@@ -143,6 +143,9 @@ public class TradeEvaluator {
      * @param partnerOutcome what the same trade does for the partner's
      *        roster, which is context for what he will accept and never a
      *        reason to turn down a trade that is good for the user
+     * @param playoffOdds what the trade does to the user's chance of making
+     *        the playoffs, written for the answer to quote; null when it
+     *        makes no real difference or the league gets no odds
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record TradeEvaluation(String headline, String tradeDeadline, String week,
@@ -150,7 +153,8 @@ public class TradeEvaluator {
             String restOfSeasonWeeks,
             Perspective yours, Perspective theirs, String verdict, String favours,
             String gap, String confidence, String drivenBy, String otherMeasure,
-            TradeMarket.MarketRead market, String partnerOutcome, List<String> leverage,
+            TradeMarket.MarketRead market, String partnerOutcome, String playoffOdds,
+            List<String> leverage,
             PostTradeRoster yourRosterAfter, PostTradeRoster partnerRosterAfter,
             List<String> notes) {
     }
