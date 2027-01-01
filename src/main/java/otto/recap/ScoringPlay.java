@@ -26,6 +26,7 @@ public record ScoringPlay(String gameId, String playId, Type type, int yards, bo
         RUN,
         PASS,
         INTERCEPTION,
+        INCOMPLETION,
         LOST_FUMBLE,
         TWO_POINT,
         RETURN,

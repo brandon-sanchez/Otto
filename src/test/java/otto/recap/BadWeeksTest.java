@@ -35,6 +35,8 @@ class BadWeeksTest {
     private static final char CAUGHT = 'C';
     private static final char DROPPED = 'D';
     private static final char UNCATCHABLE = 'U';
+    private static final char BOBBLED_BUT_CAUGHT = 'B';
+    private static final char FROM_ANOTHER_PASSER = 'X';
 
     private static PlayerUsage usage(String... weeks) {
         List<WeeklyStats.StatLine> stats = new ArrayList<>();
@@ -49,6 +51,9 @@ class BadWeeksTest {
             stats.add(line("teammate", "Trey McBride", "TE", week, Map.of("rec_tgt", 1.0)));
             stats.add(line("passer", "Kyler Murray", "QB", week, Map.of("pass_yd", 247.0,
                     "pass_td", 1.0)));
+            if (passes.indexOf(FROM_ANOTHER_PASSER) >= 0) {
+                stats.add(line("starter", "Jacoby Brissett", "QB", week, Map.of("pass_yd", 80.0)));
+            }
             List<String> catchable = new ArrayList<>();
             List<String> dropped = new ArrayList<>();
             for (int play = 0; play <= passes.length(); play++) {
@@ -57,13 +62,15 @@ class BadWeeksTest {
                 char result = his ? passes.charAt(play) : CAUGHT;
                 plays.add(new PlayByPlay.Opportunity(game, playId, week, "ARI", "SEA",
                         PlayByPlay.Kind.TARGET, his ? "receiver" : "teammate", 50, 10, 1, 900,
-                        result == CAUGHT ? 10 : null, null, null, null, null, null, null));
-                dropbacks.add(new PlayByPlay.Dropback(game, playId, week, "ARI", "SEA", "passer",
-                        false, null, null, false, false));
+                        result == DROPPED || result == UNCATCHABLE ? null : 10, null,
+                        null, null, null, null, null));
+                dropbacks.add(new PlayByPlay.Dropback(game, playId, week, "ARI", "SEA",
+                        result == FROM_ANOTHER_PASSER ? "starter" : "passer", false, 0.0,
+                        null, false, false));
                 if (result != UNCATCHABLE) {
                     catchable.add(playId);
                 }
-                if (result == DROPPED) {
+                if (result == DROPPED || result == BOBBLED_BUT_CAUGHT) {
                     dropped.add(playId);
                 }
             }
@@ -144,5 +151,19 @@ class BadWeeksTest {
         assertThat(better.message())
                 .contains("He scored 14.0 points, and he averages 10.0 in his other games.");
         assertThat(better.why()).isEqualTo("He threw for 247 yards and 1 touchdown.");
+    }
+
+    @Test
+    void aPassHeBobbledButCaughtIsNotADrop() {
+        assertThat(usage("BC").games("receiver").getFirst().targeted().dropped()).isZero();
+    }
+
+    @Test
+    void aQuarterbackSomeoneElseThrewForIsNotOneToKeepStarting() {
+        Explanation benched = explain(usage("CCCC", "CCCC", "CCCC", "XXXX"), "passer",
+                "Kyler Murray", Position.QB, 2, Map.of("pass_yd", 20.0));
+
+        assertThat(benched.message()).contains("Someone else did most of the throwing in week 4")
+                .doesNotContain("Keep starting");
     }
 }
