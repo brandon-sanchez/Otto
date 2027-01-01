@@ -1,5 +1,7 @@
 package otto.draft;
 
+import otto.advice.CodeWritten;
+
 /**
  * One draft answer.
  *
@@ -10,6 +12,6 @@ public record DraftNote(String message, String why) {
 
     /** Returns the answer with one more paragraph at its end, unless that is blank. */
     DraftNote adding(String paragraph) {
-        return new DraftNote(Wording.paragraphs(message, paragraph), why);
+        return new DraftNote(CodeWritten.paragraphs(message, paragraph), why);
     }
 }

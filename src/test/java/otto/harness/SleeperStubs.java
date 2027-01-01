@@ -2,7 +2,10 @@ package otto.harness;
 
 import java.time.Instant;
 
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.github.tomakehurst.wiremock.WireMockServer;
+
+import otto.storage.OttoJson;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
@@ -84,6 +87,29 @@ public final class SleeperStubs {
                                 "source": "rotowire", "sport": "nfl", "player_id": "%s",
                                 "source_key": "1", "published": %d}]""".formatted(title,
                                 playerId, published.toEpochMilli()))));
+    }
+
+    /**
+     * One RotoBaller story.
+     *
+     * @param day the day it came out, such as "2026-12-04"
+     */
+    public record Story(String day, String title, String description) {
+    }
+
+    /** Stubs a player's feed with these stories. */
+    public static void stubStories(WireMockServer server, String playerId, Story... stories) {
+        ArrayNode feed = OttoJson.MAPPER.createArrayNode();
+        for (Story story : stories) {
+            feed.addObject().put("source", "rotoballer").put("source_key", story.title())
+                    .put("player_id", playerId)
+                    .put("published", Instant.parse(story.day() + "T15:00:00Z").toEpochMilli())
+                    .putObject("metadata").put("title", story.title())
+                    .put("description", story.description());
+        }
+        server.stubFor(get(urlPathEqualTo("/players/nfl/" + playerId + "/news"))
+                .willReturn(aResponse().withHeader("Content-Type", "application/json")
+                        .withBody(feed.toString())));
     }
 
     /**

@@ -520,6 +520,13 @@ public final class NflverseStubs {
                 + "13317,00-0041048,NA,NA,WR\n13345,00-0041496,NA,NA,RB\n");
     }
 
+    /** Publishes the id map, this season's games and the depth charts of made-up players. */
+    static void pros(WireMockServer nflverse, String ids, String games, String depthCharts) {
+        stubBody(nflverse, PLAYER_IDS_PATH, ids);
+        stubBody(nflverse, STATS_2026_PATH, games);
+        stubBody(nflverse, DEPTH_2026_PATH, depthCharts);
+    }
+
     private static String playedThrough(String stats, int week) {
         List<String> lines = stats.lines().toList();
         int column = List.of(lines.getFirst().split(",")).indexOf("week");
@@ -541,6 +548,13 @@ public final class NflverseStubs {
             }
             return String.join(",", cells);
         }).collect(Collectors.joining("\n"));
+    }
+
+    /** Says when nflverse last updated the contract file. Call it after the other stubs. */
+    public static void contractsUpdated(WireMockServer nflverse, String at) {
+        stubBody(nflverse, CONTRACTS_RELEASE_PATH, """
+                {"assets": [{"name": "historical_contracts.parquet", "updated_at": "%s"}]}"""
+                .formatted(at));
     }
 
     /** Publishes the contract file with these deals in it and no others. */

@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ToolLeagueNeedTest {
 
     private static final List<Class<?>> CHAT_TOOLS = List.of(LineupTools.class,
-            PlayerTools.class, TradeTools.class, TeamTools.class, SettingsTools.class);
+            PlayerTools.class, TradeTools.class, ContractTools.class, TeamTools.class, SettingsTools.class);
 
     private static final ToolLeagueNeed NEED = ToolLeagueNeed.of(
             CHAT_TOOLS.toArray(Class<?>[]::new));
@@ -64,7 +64,7 @@ class ToolLeagueNeedTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"get_player_news", "get_team_usage", "get_stat_leaders",
-            "manage_watchlist"})
+            "get_contract", "manage_watchlist"})
     void whatIsTheSameInEveryLeagueNeedsNoLeague(String tool) {
         assertThat(NEED.needsLeague(tool, "{}")).isFalse();
     }

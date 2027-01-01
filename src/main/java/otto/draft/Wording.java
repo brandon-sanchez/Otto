@@ -3,12 +3,11 @@ package otto.draft;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
-import otto.advice.BundlePlayer;
 import otto.advice.Prose;
 import otto.format.TelegramHtml;
+
+import static otto.advice.CodeWritten.lastName;
 
 /** The words every draft answer shares, with names escaped for Telegram. */
 final class Wording {
@@ -17,17 +16,6 @@ final class Wording {
             "running back", "WR", "receiver", "TE", "tight end");
 
     private Wording() {
-    }
-
-    /** Puts a blank line between the paragraphs that have something to say. */
-    static String paragraphs(String... paragraphs) {
-        return Stream.of(paragraphs).filter(paragraph -> !paragraph.isBlank())
-                .collect(Collectors.joining("\n\n"));
-    }
-
-    /** Writes a headline, whose full stop a name such as "Omar Cooper Jr." already brings. */
-    static String headline(String text) {
-        return "<b>" + text + (text.endsWith(".") ? "" : ".") + "</b>";
     }
 
     static String position(String position) {
@@ -45,12 +33,6 @@ final class Wording {
 
     static String surname(Prospect player) {
         return TelegramHtml.escape(lastName(player.name()));
-    }
-
-    private static String lastName(String fullName) {
-        String surname = BundlePlayer.surname(fullName);
-        boolean saintName = fullName.contains(" St. " + surname);
-        return saintName ? "St. " + surname : surname;
     }
 
     /** Returns how much more the first player costs, such as "about 40% more than". */

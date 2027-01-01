@@ -105,7 +105,7 @@ If the latest week's stats are late, the board waits. Three hours before the dea
 
 ## The Ask loop, when you send a message
 
-A chat answer is a tool-calling loop. The model chooses from 36 tools, and each tool is Java that reads stored data and computes the answer.
+A chat answer is a tool-calling loop. The model chooses from 37 tools, and each tool is Java that reads stored data and computes the answer.
 
 ```mermaid
 sequenceDiagram
@@ -262,12 +262,13 @@ Packages under `src/main/java/otto` are grouped by feature.
 | --- | --- |
 | `check`, `snapshot`, `events` | The Check loop, snapshots and the diff between them |
 | `alerts`, `delivery`, `settings` | The detectors, alert sending, the outbox, mutes and settings |
-| `ask` | The Ask loop and its 36 tools |
+| `ask` | The Ask loop and its 37 tools |
 | `advice`, `records` | Evidence bundles, the Advice Check and Decision Records |
 | `board`, `waivers`, `claims` | The waiver board, FAAB bids and claim rounds |
 | `lineup`, `decisions`, `needs`, `team` | Lineup optimizing, player decisions and roster needs |
 | `trade`, `offers`, `market`, `buysell`, `keeper` | Trade pricing, trade offers, market values, buy-low and sell-high, keeper costs |
 | `draft` | Who to take with a draft pick, and rookies worth getting |
+| `dynasty` | How long players are signed for, and what the news says about their future |
 | `analytics` | Every player fact Otto holds for a week, gathered for recommendations |
 | `recap` | Why a player had a bad week, and the plays that decided a fantasy matchup, priced in the league's scoring |
 | `matchup`, `ceiling`, `habits` | Matchup ranks, team tendencies and line play, player ceilings and manager habits |
