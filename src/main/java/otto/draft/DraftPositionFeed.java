@@ -67,13 +67,20 @@ class DraftPositionFeed {
 
     private DraftPositions refresh(String season, Optional<DraftPositions> stored, Instant now) {
         Map<String, Map<DraftPositions.League, Double>> positions = fetch(season);
-        DraftPositions refreshed = positions.isEmpty()
-                ? new DraftPositions(season, now,
-                        stored.map(DraftPositions::readAt).orElse(null),
-                        stored.map(DraftPositions::byPlayer).orElse(Map.of()))
-                : new DraftPositions(season, now, now, positions);
-        store.write(DOCUMENT + season, refreshed);
-        return refreshed;
+        if (!positions.isEmpty()) {
+            return write(new DraftPositions(season, now, now, positions));
+        }
+        Optional<DraftPositions> held = store.read(DOCUMENT + season, DraftPositions.class);
+        boolean refreshedMeanwhile = held.isPresent() && !held.equals(stored)
+                && !due(held.get(), now);
+        return refreshedMeanwhile ? held.get() : write(new DraftPositions(season, now,
+                held.map(DraftPositions::readAt).orElse(null),
+                held.map(DraftPositions::byPlayer).orElse(Map.of())));
+    }
+
+    private DraftPositions write(DraftPositions positions) {
+        store.write(DOCUMENT + positions.season(), positions);
+        return positions;
     }
 
     private Map<String, Map<DraftPositions.League, Double>> fetch(String season) {

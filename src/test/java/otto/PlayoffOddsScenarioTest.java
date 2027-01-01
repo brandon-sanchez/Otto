@@ -129,8 +129,7 @@ class PlayoffOddsScenarioTest extends WireSeamTest {
 
                 It has divisions, and I haven't tested my odds on leagues like that yet.
 
-                You're one game out of the last spot with three to play though, so you're still \
-                in it.""");
+                By record alone you're 7th of 12, with three to play.""");
         assertThat(why()).isEqualTo("Winning a division can get a team in with a worse record "
                 + "than yours, and my odds only look at wins and points.");
     }

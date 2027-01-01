@@ -74,6 +74,16 @@ class SeasonSimulationTest {
     }
 
     @Test
+    void aWeekThatAlmostAlwaysGoesOneWayHasNoSwing() {
+        SeasonSimulation.Outcome outcome = new SeasonSimulation.Outcome(10_000,
+                new int[] {8_000}, new int[] {10_000, 9_950, 5_000}, new int[] {8_000, 7_990, 4_500});
+
+        assertThat(outcome.swing(0, 0)).isEmpty();
+        assertThat(outcome.swing(0, 1)).isEmpty();
+        assertThat(outcome.swing(0, 2).orElseThrow()).isCloseTo(0.2, within(1e-9));
+    }
+
+    @Test
     void everyRunFillsEverySpot() throws IOException {
         for (Case league : cases()) {
             SeasonSimulation.Outcome outcome =

@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import otto.check.CheckRunner;
 import otto.harness.DraftLeague;
+import otto.harness.NflverseStubs;
 import otto.harness.OutboundStubs;
 import otto.harness.WireSeamTest;
 import otto.nflverse.NflverseFeedService;
@@ -15,7 +16,9 @@ import otto.storage.OttoJson;
 import otto.webhook.TelegramWebhook;
 import otto.webhook.WebhookResult;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.serverError;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -157,7 +160,20 @@ class RisingRookiesScenarioTest extends WireSeamTest {
 
                 They haven't played enough games yet to tell a bigger role from a good week.
 
-                Ask me again after week 7.""");
+                Ask me again after week 9.""");
+    }
+
+    @Test
+    void rookiesWhoCannotBeMatchedToTheLeagueAreNotCalledQuiet() throws Exception {
+        league.stub();
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.PLAYER_IDS_PATH)).willReturn(serverError()));
+        OutboundStubs.telegramOk(telegram);
+        OutboundStubs.llmPhrases(llm, "An alert.");
+        feeds.updateIfDue();
+        checkRunner.runCheck();
+
+        assertThat(ask(false)).startsWith(
+                "<b>I can't tell which rookies are on the way up right now.</b>");
     }
 
     @Test
