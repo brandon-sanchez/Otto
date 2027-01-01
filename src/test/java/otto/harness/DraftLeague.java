@@ -65,6 +65,8 @@ public final class DraftLeague {
     private boolean positions = true;
     private boolean onFantasyCalc = true;
     private boolean nflDraftHeld = true;
+    private final List<Pro> pros = new ArrayList<>();
+    private final List<String> quarterbacks = new ArrayList<>();
 
     public DraftLeague(WireMockServer sleeper, WireMockServer fantasyCalc,
             WireMockServer nflverse) {
@@ -273,6 +275,81 @@ public final class DraftLeague {
         return this;
     }
 
+    /**
+     * Puts a player nflverse knows on a team in the league.
+     *
+     * @param team his roster, or 0 for a free agent in the league
+     * @param nfl his NFL team, or null for a free agent
+     */
+    public DraftLeague pro(int team, String id, String name, String position, String nfl,
+            int value, double age) {
+        veteran(id, name, position, value, age);
+        ((ObjectNode) players.get(id)).put("team", nfl);
+        pros.add(new Pro(id, position, 0, 0, 0));
+        if (team > 0) {
+            ((ArrayNode) rosters.get(team - 1).get("players")).add(id);
+        }
+        return this;
+    }
+
+    /** Gives a pro this many games, all alike, from week 1. */
+    public DraftLeague played(String id, int games, int catches, int yards) {
+        pros.replaceAll(pro -> pro.id().equals(id)
+                ? new Pro(id, pro.position(), games, catches, yards) : pro);
+        return this;
+    }
+
+    public DraftLeague hurt(String id, String status, String bodyPart) {
+        ((ObjectNode) players.get(id)).put("injury_status", status)
+                .put("injury_body_part", bodyPart);
+        return this;
+    }
+
+    /** Makes a pro the first quarterback on his team's depth chart. */
+    public DraftLeague starting(String id, String birthDate) {
+        quarterbacks.add(id);
+        quarterbacks.add(birthDate);
+        return this;
+    }
+
+    /** Returns the id nflverse's files use for a pro. */
+    public static String gsisId(String id) {
+        return "00-1" + "0".repeat(Math.max(0, 6 - id.length())) + id;
+    }
+
+    private record Pro(String id, String position, int games, int catches, int yards) {
+    }
+
+    private void stubPros() {
+        StringBuilder ids = new StringBuilder("sleeper_id,gsis_id,pfr_id,fantasypros_id,position\n");
+        StringBuilder stats = new StringBuilder("player_id,player_display_name,position,"
+                + "position_group,season,week,season_type,team,opponent_team,receptions,targets,"
+                + "receiving_yards\n");
+        for (Pro pro : pros) {
+            String gsis = gsisId(pro.id());
+            JsonNode player = players.get(pro.id());
+            ids.append("%s,%s,NA,NA,%s\n".formatted(pro.id(), gsis, pro.position()));
+            for (int week = 1; week <= pro.games(); week++) {
+                stats.append("%s,%s,%s,%s,2026,%d,REG,%s,NO,%d,%d,%d\n".formatted(gsis,
+                        player.path("full_name").asText(), pro.position(), pro.position(), week,
+                        player.path("team").asText(), pro.catches(), pro.catches(), pro.yards()));
+            }
+        }
+        NflverseStubs.pros(nflverse, ids.toString(), stats.toString(), depthCharts());
+    }
+
+    private String depthCharts() {
+        StringBuilder charts = new StringBuilder("dt,team,player_name,espn_id,gsis_id,pos_grp_id,"
+                + "pos_grp,pos_id,pos_name,pos_abb,pos_slot,pos_rank\n");
+        for (int index = 0; index < quarterbacks.size(); index += 2) {
+            JsonNode player = players.get(quarterbacks.get(index));
+            charts.append("2026-12-20T07:30:00Z,%s,%s,1,%s,21,3WR 1TE,8,Quarterback,QB,1,1\n"
+                    .formatted(player.path("team").asText(), player.path("full_name").asText(),
+                            gsisId(quarterbacks.get(index))));
+        }
+        return charts.toString();
+    }
+
     public DraftLeague userHasNobodyAt(String position) {
         ArrayNode his = (ArrayNode) rosters.get(0).get("players");
         for (int index = his.size() - 1; index >= 0; index--) {
@@ -304,6 +381,9 @@ public final class DraftLeague {
                 .put("display_week", week));
         if (week > 2) {
             NflverseStubs.risingRookiesThrough(nflverse, week - 1);
+        }
+        if (!pros.isEmpty()) {
+            stubPros();
         }
         body(SleeperStubs.LEAGUE_PATH, league);
         body(SleeperStubs.ROSTERS_PATH, rosters);
@@ -372,6 +452,11 @@ public final class DraftLeague {
         StringBuilder csv = new StringBuilder("gsis_id,pfr_id,display_name,position,birth_date,"
                 + "last_season,draft_year,draft_round,draft_pick,draft_team\n"
                 + "00-0030000,OldOl00,Old Veteran,RB,1994-01-01,2025,2017,1,5,TEN\n");
+        for (int index = 0; index < quarterbacks.size(); index += 2) {
+            String id = quarterbacks.get(index);
+            csv.append("%s,,%s,QB,%s,2026,2009,1,1,DET\n".formatted(gsisId(id),
+                    players.get(id).path("full_name").asText(), quarterbacks.get(index + 1)));
+        }
         for (int index = 0; index < rookies.size() && nflDraftHeld; index++) {
             String[] rookie = rookies.get(index);
             if (!rookie[4].isEmpty()) {

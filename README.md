@@ -189,6 +189,7 @@ You can ask about:
 - **The playoffs.** Your chance of making them, which game left matters most, and what to do if it's a long shot. Leagues with divisions, best ball or median games get your place in the standings instead, because the odds haven't been tested on them.
 - **The league.** Standings, who has clinched or is out, and another manager's roster.
 - **Your habits.** Points you left on your bench, and how following or overriding Otto's advice turned out. Otto only brings this up when you ask.
+- **Contracts.** How long an NFL player is signed for, when he becomes a free agent, and whether his team might use the franchise tag to keep him.
 - **Keeper costs.** What keeping a player costs next season, using the keeper rule you tell it.
 - **Settings.** Your watchlist, mutes, alert switches, the bench-swap margin and your largest waiver bid.
 
