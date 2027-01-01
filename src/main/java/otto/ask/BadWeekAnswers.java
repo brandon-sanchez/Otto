@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.Function;
 
 import org.springframework.stereotype.Component;
 
@@ -88,13 +89,15 @@ class BadWeekAnswers {
                     .formatted(player.fullName()));
         }
         List<PlayerUsage.Game> games = usage.get().games(gsisId.get());
-        String team = games.isEmpty() ? player.team() : games.getLast().team();
-        if (team == null) {
+        String latest = games.isEmpty() ? player.team() : games.getLast().team();
+        if (latest == null) {
             return ToolAnswer.unavailable("%s hasn't played this season"
                     .formatted(player.fullName()));
         }
-        ToolAnswer<StatsSpan.Window> window = span.window(schedule.get(), usage.get().season(),
-                false, team);
+        Function<String, ToolAnswer<StatsSpan.Window>> asking = of -> span.window(schedule.get(),
+                usage.get().season(), false, of);
+        String team = teamThen(games, asking).orElse(latest);
+        ToolAnswer<StatsSpan.Window> window = asking.apply(team);
         if (window.facts() == null) {
             return ToolAnswer.unavailable(window.unavailable());
         }
@@ -122,6 +125,15 @@ class BadWeekAnswers {
                         why ? explained.why() : explained.message())))
                 .orElseGet(() -> ToolAnswer.unavailable("I have no stats for %s in week %d"
                         .formatted(player.fullName(), week)));
+    }
+
+    /** Returns the team he played for in the week asked about, which a trade may have changed. */
+    private static Optional<String> teamThen(List<PlayerUsage.Game> games,
+            Function<String, ToolAnswer<StatsSpan.Window>> asking) {
+        return games.stream().filter(game -> {
+            StatsSpan.Window window = asking.apply(game.team()).facts();
+            return window != null && window.weeks().getLast() == game.week();
+        }).map(PlayerUsage.Game::team).findFirst();
     }
 
     private PlayerWeek scored(DirectoryPlayer player, Position position, String gsisId,
