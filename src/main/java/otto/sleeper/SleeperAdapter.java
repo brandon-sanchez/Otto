@@ -143,6 +143,11 @@ public class SleeperAdapter {
          * the year.
          */
         public boolean beforeTheSeason() {
+            return beforeTheSeason(seasonType);
+        }
+
+        /** Returns the same for a season type kept without the rest of the state. */
+        public static boolean beforeTheSeason(String seasonType) {
             return BEFORE_THE_SEASON.contains(seasonType.toLowerCase(Locale.ROOT));
         }
     }
@@ -272,6 +277,49 @@ public class SleeperAdapter {
      */
     public record WaiverClaim(String transactionId, int rosterId, String playerId, int bid,
             boolean won, Instant processed) {
+    }
+
+    /**
+     * One team's week in the league's own schedule.
+     *
+     * @param pairing the number the two teams that play each other share;
+     *        empty when Sleeper pairs the team with nobody that week
+     * @param points what the team scored, 0 in a week still to be played
+     */
+    public record TeamGame(int rosterId, Optional<Integer> pairing, double points) {
+    }
+
+    /**
+     * One game of the league's playoff bracket.
+     *
+     * @param match the game's number in the bracket
+     * @param round 1 for the first playoff round
+     * @param place the better of the two finishes the game decides, so 1
+     *        is the final and 3 the game for 3rd place; empty for a game
+     *        that only leads to another
+     * @param rosterIds the teams known so far, fewer than two while an
+     *        earlier game still has to name one
+     * @param open the places no team is known for yet
+     * @param winner empty until the game is decided, which in a two-week
+     *        game is after the second week
+     */
+    public record BracketGame(int match, int round, Optional<Integer> place,
+            List<Integer> rosterIds, List<OpenPlace> open, Optional<Integer> winner) {
+
+        public BracketGame {
+            rosterIds = List.copyOf(rosterIds);
+            open = List.copyOf(open);
+        }
+    }
+
+    /**
+     * A place in a bracket game that an earlier game fills. Both are empty
+     * in a league that reseeds, where the round before has to end first.
+     *
+     * @param winnerOf the match whose winner takes it
+     * @param loserOf the match whose loser takes it
+     */
+    public record OpenPlace(Optional<Integer> winnerOf, Optional<Integer> loserOf) {
     }
 
     public record LeagueUser(String userId, String displayName) {
@@ -666,6 +714,58 @@ public class SleeperAdapter {
                         playerPoints));
             }
             return ok(lines);
+        });
+    }
+
+    /**
+     * Who plays whom in one week, played or still to come, and what each
+     * team scored. A score the commissioner set replaces Sleeper's own.
+     */
+    public SourceResult<List<TeamGame>> schedule(int week) {
+        String path = leaguePath() + "/matchups/" + week;
+        return fetch(path).flatMap(body -> {
+            if (!body.isArray()) {
+                return schemaDrift(path, "matchups is not an array");
+            }
+            List<TeamGame> games = new ArrayList<>();
+            for (JsonNode team : body) {
+                if (!wholeNumber(team.path("roster_id"))
+                        || unreadableNumber(team.path("matchup_id"))) {
+                    return schemaDrift(path, "roster_id or matchup_id missing or malformed");
+                }
+                games.add(new TeamGame(team.get("roster_id").asInt(),
+                        integer(team.path("matchup_id")),
+                        team.path("custom_points").asDouble(team.path("points").asDouble(0.0))));
+            }
+            return ok(games);
+        });
+    }
+
+    /** The league's playoff bracket, empty until Sleeper has drawn it. */
+    public SourceResult<List<BracketGame>> playoffBracket() {
+        String path = leaguePath() + "/winners_bracket";
+        return fetch(path).flatMap(body -> {
+            if (!body.isArray()) {
+                return schemaDrift(path, "the bracket is not an array");
+            }
+            List<BracketGame> games = new ArrayList<>();
+            for (JsonNode game : body) {
+                if (!wholeNumber(game.path("m")) || !wholeNumber(game.path("r"))) {
+                    return schemaDrift(path, "a game's number or round is missing or malformed");
+                }
+                games.add(new BracketGame(game.get("m").asInt(), game.get("r").asInt(),
+                        integer(game.path("p")),
+                        Stream.of("t1", "t2").flatMap(team -> integer(game.path(team)).stream())
+                                .toList(),
+                        Stream.of("t1", "t2")
+                                .filter(team -> integer(game.path(team)).isEmpty())
+                                .map(team -> game.path(team + "_from"))
+                                .map(from -> new OpenPlace(integer(from.path("w")),
+                                        integer(from.path("l"))))
+                                .toList(),
+                        integer(game.path("w"))));
+            }
+            return ok(games);
         });
     }
 

@@ -272,6 +272,7 @@ Packages under `src/main/java/otto` are grouped by feature.
 | `matchup`, `ceiling`, `habits` | Matchup ranks, team tendencies and line play, player ceilings and manager habits |
 | `sleeper`, `nflverse`, `research`, `directory` | Data sources, the news cache and the player directory |
 | `followed`, `league` | Multiple leagues and each league's rules |
+| `odds` | A team's chance of making the playoffs, from playing out the rest of the season ([ADR-0016](adr/0016-playoff-odds.md)) |
 | `model` | `ModelChain`, the provider fallback |
 | `report` | The command that prints how each prompt version has done ([guide](improving-prompts.md)) |
 | `traces` | How each model call went, what chat said, and where both are kept |
