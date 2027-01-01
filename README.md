@@ -90,7 +90,7 @@ A pickup stands out this week, and a receiver is worth a claim behind him.
 
 ## Ask it anything
 
-The chat model picks from 32 tools, each one a piece of Java that computes the answer. Answers lead with exactly what you asked.
+The chat model picks from 33 tools, each one a piece of Java that computes the answer. Answers lead with exactly what you asked.
 
 ```text
 you:  where does Bucky Irving rank

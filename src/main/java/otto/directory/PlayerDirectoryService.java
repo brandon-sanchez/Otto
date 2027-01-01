@@ -38,8 +38,13 @@ public class PlayerDirectoryService {
     private static final Set<String> DEFENSIVE_POSITIONS = Set.of(
             "DL", "DE", "DT", "NT", "LB", "OLB", "ILB", "DB", "CB", "S", "SS", "FS");
 
+    private static final Set<String> SPECIALIST_POSITIONS = Set.of("K", "FB");
+
     private static final Predicate<JsonNode> OFFENSE =
             player -> KEPT_POSITIONS.contains(player.path("position").asText());
+
+    private static final Predicate<JsonNode> SPECIALIST =
+            player -> SPECIALIST_POSITIONS.contains(player.path("position").asText());
 
     private static final Predicate<JsonNode> DEFENDER_ON_A_TEAM =
             player -> DEFENSIVE_POSITIONS.contains(player.path("position").asText())
@@ -125,7 +130,8 @@ public class PlayerDirectoryService {
                 } else {
                     JsonNode playersFile = ok.value().body();
                     updated = new PlayerDirectory(ok.value().etag(), now,
-                            trim(playersFile, OFFENSE), trim(playersFile, DEFENDER_ON_A_TEAM));
+                            trim(playersFile, OFFENSE), trim(playersFile, DEFENDER_ON_A_TEAM),
+                            trim(playersFile, SPECIALIST));
                     existing.ifPresent(previous -> emitStatusEvents(previous, updated, now));
                 }
                 store.write(updated);

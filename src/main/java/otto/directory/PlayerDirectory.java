@@ -13,44 +13,52 @@ import java.util.Optional;
  * for the injury designation that says whether a defensive starter
  * plays. No lookup finds them and no roster check reads them.
  *
+ * Kickers and fullbacks have a map of their own too, kept to name a
+ * starter in a lineup already played. No lookup finds them either.
+ *
  * @param players Sleeper id to offensive player
  * @param defenders Sleeper id to defender; empty when the stored copy
  *        carries none
- * @param defendersKept true when this copy was trimmed from a players
- *        file with its defenders kept; false for a copy that never
- *        kept them, which must be downloaded in full once however its
- *        ETag reads
+ * @param specialists Sleeper id to kicker or fullback; empty when the
+ *        stored copy carries none
+ * @param everyoneKept true when this copy was trimmed from a players
+ *        file with all three maps kept; false for a copy that never
+ *        kept one of them, which must be downloaded in full once
+ *        however its ETag reads
  */
 public record PlayerDirectory(
         String etag,
         Instant checkedAt,
         Map<String, DirectoryPlayer> players,
         Map<String, DirectoryPlayer> defenders,
-        boolean defendersKept) {
+        Map<String, DirectoryPlayer> specialists,
+        boolean everyoneKept) {
 
     /** The positions of the players the directory keeps, in the order a lineup lists them. */
     public static final List<String> POSITIONS = List.of("QB", "RB", "WR", "TE");
 
     public PlayerDirectory {
         defenders = defenders == null ? Map.of() : defenders;
+        specialists = specialists == null ? Map.of() : specialists;
     }
 
-    /** A copy trimmed from a players file with its defenders kept. */
+    /** A copy trimmed from a players file with everyone kept. */
     public PlayerDirectory(String etag, Instant checkedAt, Map<String, DirectoryPlayer> players,
-            Map<String, DirectoryPlayer> defenders) {
-        this(etag, checkedAt, players, defenders, true);
+            Map<String, DirectoryPlayer> defenders, Map<String, DirectoryPlayer> specialists) {
+        this(etag, checkedAt, players, defenders, specialists, true);
     }
 
     /**
      * Returns the ETag to revalidate this copy with; empty for a copy
-     * that never kept defenders, since Sleeper would answer 304 and the
-     * copy would stay without them until the file itself changed.
+     * that never kept someone, since Sleeper would answer 304 and the
+     * copy would stay without him until the file itself changed.
      */
     public Optional<String> revalidationEtag() {
-        return defendersKept ? Optional.ofNullable(etag) : Optional.empty();
+        return everyoneKept ? Optional.ofNullable(etag) : Optional.empty();
     }
 
     public PlayerDirectory withCheckedAt(Instant newCheckedAt) {
-        return new PlayerDirectory(etag, newCheckedAt, players, defenders, defendersKept);
+        return new PlayerDirectory(etag, newCheckedAt, players, defenders, specialists,
+                everyoneKept);
     }
 }

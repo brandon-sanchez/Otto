@@ -53,15 +53,39 @@ public record LeagueWeek(
         if (league.playoffWeekStart() <= 1 || league.playoffTeams() < 2) {
             return OptionalInt.empty();
         }
-        int rounds = 32 - Integer.numberOfLeadingZeros(league.playoffTeams() - 1);
-        int weeks = switch (league.rules().playoffRounds()
-                .orElse(LeagueRules.PlayoffRounds.ONE_WEEK)) {
+        int rounds = roundsToWin();
+        int weeks = switch (playoffRounds()) {
             case ONE_WEEK -> rounds;
             case TWO_WEEK_FINAL -> rounds + 1;
             case TWO_WEEKS -> 2 * rounds;
         };
         return OptionalInt.of(Math.min(GameWeek.LAST_NFL_WEEK,
                 league.playoffWeekStart() + weeks - 1));
+    }
+
+    /**
+     * Returns the weeks one matchup is played over: the week alone, or both weeks of
+     * its playoff round when the league plays that round over two. A round length the
+     * league doesn't say is one week, Sleeper's default.
+     */
+    public List<Integer> matchupWeeks(int week) {
+        int start = league.playoffWeekStart();
+        int twoWeekRoundsFrom = switch (playoffRounds()) {
+            case ONE_WEEK -> GameWeek.LAST_NFL_WEEK;
+            case TWO_WEEKS -> start;
+            case TWO_WEEK_FINAL -> start + roundsToWin() - 1;
+        };
+        int first = week - (week - twoWeekRoundsFrom) % 2;
+        return start <= 1 || week < twoWeekRoundsFrom || first == GameWeek.LAST_NFL_WEEK
+                ? List.of(week) : List.of(first, first + 1);
+    }
+
+    private int roundsToWin() {
+        return 32 - Integer.numberOfLeadingZeros(league.playoffTeams() - 1);
+    }
+
+    private LeagueRules.PlayoffRounds playoffRounds() {
+        return league.rules().playoffRounds().orElse(LeagueRules.PlayoffRounds.ONE_WEEK);
     }
 
     /**
