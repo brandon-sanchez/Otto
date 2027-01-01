@@ -28,6 +28,9 @@ public class SleeperDrafts {
 
     private static final int ROOKIES = 1;
 
+    private static final int MOST_TEAMS = 99;
+    private static final int MOST_ROUNDS = 99;
+
     private final SleeperAdapter sleeper;
     private final SleeperAdapter live;
 
@@ -155,8 +158,11 @@ public class SleeperDrafts {
     private SourceResult<Optional<UpcomingDraft>> upcoming(String id, JsonNode draft) {
         JsonNode settings = draft.path("settings");
         if (!draft.hasNonNull("season") || !whole(settings.path("rounds"))
-                || !whole(settings.path("teams")) || settings.path("teams").asInt() < 1) {
-            return drift("/v1/draft/" + id, "the draft's season, rounds or teams is missing");
+                || !whole(settings.path("teams")) || settings.path("teams").asInt() < 1
+                || settings.path("teams").asInt() > MOST_TEAMS
+                || settings.path("rounds").asInt() > MOST_ROUNDS) {
+            return drift("/v1/draft/" + id,
+                    "the draft's season, rounds or teams is missing or impossible");
         }
         UpcomingDraft.Order order = switch (draft.path("type").asText().toLowerCase(Locale.ROOT)) {
             case "auction" -> UpcomingDraft.Order.AUCTION;
