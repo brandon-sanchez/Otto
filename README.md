@@ -90,7 +90,7 @@ A pickup stands out this week, and a receiver is worth a claim behind him.
 
 ## Ask it anything
 
-The chat model picks from 33 tools, each one a piece of Java that computes the answer. Answers lead with exactly what you asked.
+The chat model picks from 38 tools, each one a piece of Java that computes the answer. Answers lead with exactly what you asked.
 
 ```text
 you:  where does Bucky Irving rank
@@ -178,7 +178,7 @@ You can ask about:
 - **Waivers.** The best free agents at a position, who to drop for one, and what to bid. "Focus on TE this week" steers the next waiver board.
 - **Your team.** Where it is strong or thin against every team in the league, with numbers, and up to three moves to fix it. Whether you are contending or rebuilding, and every other team's direction.
 - **Trades.** Whether a trade is fair, priced two ways: what it does for each roster this season, and what both sides are worth on the trade market. Named offers to send to named managers, with why each one would say yes. Near and after the deadline, answers say whether trading is still open. When a trade really changes your chance of making the playoffs, it says so.
-- **Buy low, sell high.** Players whose usage held while their points slumped, players scoring above what their usage is worth, and whether to trade for an injured player.
+- **Buy low, sell high.** Players whose usage held while their points slumped, players scoring above what their usage is worth, and whether to trade for an injured player. If your dynasty team is rebuilding, that covers waiting a year for a star who is out for the season, on your team or someone else's.
 - **Players and stats.** News, ceiling and floor, snap share, target share, air yards, average depth of target, estimated routes with targets and yards per route, how often his team is estimated to use each personnel grouping, explosive plays, third-down, two-minute and goal-line roles, a quarterback's EPA per dropback and completion rate over expected, Next Gen Stats, where a player ranks, the top 10 (or up to 50) at any stat, a team's usage by position, and how pass-heavy it is. How a player is used by formation (play-action targets, under-center carries, yards a carry against a loaded box), and how much a team uses motion, play action, run-pass options and each formation.
 - **NFL trades.** Whether a trade has helped or hurt a player, comparing his work and points with his old team and his new one. Asking "why?" after a roster move message gets the numbers behind it.
 - **Injuries.** How likely a Questionable player is to play, and whether to hold, drop or stash someone who's out. It goes by the news first, then by how long players with the same injury have usually missed, and says so when it has too little to go on. Asking "why?" gets the numbers behind it.

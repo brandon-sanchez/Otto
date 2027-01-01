@@ -441,6 +441,16 @@ public final class DraftLeague {
         return this;
     }
 
+    /** Gives the player a place among his position on FantasyCalc's list. */
+    public DraftLeague rankedAtHisPosition(String id, int rank) {
+        values.forEach(row -> {
+            if (row.path("player").path("sleeperId").asText().equals(id)) {
+                ((ObjectNode) row).put("positionRank", rank);
+            }
+        });
+        return this;
+    }
+
     public void stub() {
         SleeperStubs.healthyInSeason(sleeper);
         SleeperStubs.noNewsByDefault(sleeper);
