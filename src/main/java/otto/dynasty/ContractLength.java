@@ -43,7 +43,8 @@ public class ContractLength {
             case PlayerLookup.Match.Found(DirectoryPlayer player) -> outlooks.read(player)
                     .<SourceResult<String>>map(outlook -> new SourceResult.Ok<>(answer(outlook)))
                     .orElseGet(() -> new SourceResult.Unavailable<>("contracts",
-                            "I don't have player contracts yet"));
+                            "I can't look up %s's contract right now".formatted(
+                                    player.fullName())));
         };
     }
 

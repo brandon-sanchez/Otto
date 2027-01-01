@@ -157,11 +157,26 @@ class PlayerNewsTest {
         story("2026-09-01", "Bucky Irving Considering Retirement", "Irving might retire.");
 
         assertThat(about("Bucky Irving")).isEqualTo(new PlayerNews(Optional.empty(),
-                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Nacua Reacts After Rams Sign Davante Adams to New Deal",
+            "Rams Sign Davante Adams to New Deal, Keep Nacua", "Davante Adams Signs New Deal",
+            "Puka Nacua on Davante Adams: Rams Signed Him to New Deal",
+            "Davante Adams Signs New Deal With Rams, Joins Nacua",
+            "Nacua Happy as Rams Place Franchise Tag on Davante Adams"})
+    void aTeammatesDealIsNotHis(String headline) {
+        story("2026-12-20", headline, "He signed his deal.");
+
+        assertThat(about("Puka Nacua").newDeal()).isEmpty();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"Puka Nacua Signs Four-Year, $120 Million Extension",
+            "Nacua, Rams Agree to Four-Year Deal", "Rams Agree to Terms With Puka Nacua",
+            "Rams, Puka Nacua Agree to Contract Extension",
             "Rams Sign Puka Nacua to Four-Year Contract Extension",
             "Puka Nacua Agrees to Terms With Rams", "Puka Nacua Lands Record Deal"})
     void aSignedDealIsNewWhoeverTheHeadlineLeadsWith(String headline) {
