@@ -25,13 +25,15 @@ import static otto.advice.CodeWritten.lastName;
  * @param tag his team might use the franchise tag to keep him
  * @param newDeal he has just been signed, extended or tagged, so the
  *        contract file may still list his old deal
+ * @param newDealAt when that story was published, empty without one
  * @param retiring he might retire
  * @param notBack he is away from his team for personal reasons and isn't
  *        expected back this season
  * @param healthy he should be healthy for next season
  */
-record PlayerNews(Optional<Report> tag, Optional<Report> newDeal, Optional<Report> retiring,
-        Optional<Report> notBack, Optional<Report> healthy) {
+record PlayerNews(Optional<Report> tag, Optional<Report> newDeal,
+        Optional<Instant> newDealAt, Optional<Report> retiring, Optional<Report> notBack,
+        Optional<Report> healthy) {
 
     private static final Duration DEAL_WINDOW = Duration.ofDays(60);
     private static final Duration AWAY_WINDOW = Duration.ofDays(21);
@@ -60,6 +62,14 @@ record PlayerNews(Optional<Report> tag, Optional<Report> newDeal, Optional<Repor
             + "|ink(?:s|ed)?|finalize[sd]?|land(?:s|ed)?|reach(?:es|ed)?)" + TERMS
             + "|\\bagree[sd]? to terms\\b|\\bsign(?:s|ed) with\\b");
 
+    private static final Pattern SIGNED_SOMEONE = Pattern.compile("(?i)\\b(?:sign(?:s|ed)?"
+            + "|ink(?:s|ed)?|land(?:s|ed)?)\\s(?!with\\b)(?<who>(?:(?!(?:extension|deal|contract|to)\\b)"
+            + "[\\w$.,'\u2019-]+\\s){1,6})to\\b"
+            + "|\\bagree[sd]? to (?:terms|(?:\\S+\\s){0,5}(?:extension|deal|contract)) with\\s"
+            + "(?<with>[^,;]+)");
+    private static final Pattern ANOTHER_EVENT = Pattern.compile("(?i)\\b(?:after|as|when|while"
+            + "|before|since|on|following|amid)\\b");
+
     private static final Pattern RETIRING = Pattern.compile("(?i)\\bretir(?:e|es|ing|ement)\\b"
             + "|\\bwalk(?:ing)? away from football\\b");
     private static final Pattern STAYING = Pattern.compile("(?i)\\b(?:return\\w*|instead of|against"
@@ -86,9 +96,13 @@ record PlayerNews(Optional<Report> tag, Optional<Report> newDeal, Optional<Repor
     static PlayerNews of(PlayerResearch research, String player, Instant now) {
         Reader reader = new Reader(research, lastName(player), now);
         List<Said> tags = reader.within(DEAL_WINDOW).filter(said -> said.matches(TAG)).toList();
-        Optional<Report> tagged = tags.stream().findFirst().filter(Said::headline)
+        Optional<Said> tagged = tags.stream().findFirst().filter(Said::headline)
                 .filter(said -> said.matches(TAG_MOVE) && !said.maybe() && !said.denied())
-                .map(Said::report);
+                .filter(said -> said.leadsWithHim(TAG_MOVE, lastName(player)));
+        Optional<Said> newDeal = tagged.or(() -> reader.within(DEAL_WINDOW).filter(Said::headline)
+                .filter(said -> said.signedHim(lastName(player)) && !said.maybe()
+                        && !said.denied())
+                .findFirst());
         Set<ResearchItem> personal = reader.within(AWAY_WINDOW)
                 .filter(said -> said.matches(PERSONAL)).map(Said::story)
                 .collect(Collectors.toSet());
@@ -97,9 +111,7 @@ record PlayerNews(Optional<Report> tag, Optional<Report> newDeal, Optional<Repor
                 tags.stream().filter(said -> said.denied()
                                 || said.credited() && said.matches(TAG_MOVE)).findFirst()
                         .filter(said -> said.maybe() && !said.denied()).map(Said::report),
-                tagged.or(() -> reader.within(DEAL_WINDOW).filter(Said::headline)
-                        .filter(said -> said.matches(DEAL) && !said.maybe() && !said.denied())
-                        .findFirst().map(Said::report)),
+                newDeal.map(Said::report), newDeal.map(said -> said.story().published()),
                 reader.within(AWAY_WINDOW).filter(said -> said.matches(RETIRING))
                         .filter(said -> said.staying() || said.leaningToRetire(lastName(player)))
                         .findFirst().filter(said -> !said.staying()).map(Said::report),
@@ -135,6 +147,38 @@ record PlayerNews(Optional<Report> tag, Optional<Report> newDeal, Optional<Repor
 
         boolean matches(Pattern pattern) {
             return pattern.matcher(text).find();
+        }
+
+        /** Returns true when the headline says he signed, not someone else it mentions. */
+        boolean signedHim(String surname) {
+            Matcher signing = SIGNED_SOMEONE.matcher(text);
+            if (signing.find()) {
+                String who = signing.group("who");
+                if (who != null) {
+                    return who.contains(surname);
+                }
+                if (signing.group("with").contains(surname)) {
+                    return true;
+                }
+            }
+            return leadsWithHim(DEAL, surname);
+        }
+
+        /** Returns true when the event is his: no other event comes between him and it. */
+        boolean leadsWithHim(Pattern event, String surname) {
+            Matcher happened = event.matcher(text);
+            if (!happened.find()) {
+                return false;
+            }
+            Matcher him = Pattern.compile("\\b" + Pattern.quote(surname) + "\\b(?!['\u2019]s)")
+                    .matcher(text);
+            if (!him.find()) {
+                return false;
+            }
+            return him.start() >= happened.start() && event == TAG_MOVE
+                    || him.end() <= happened.start() && !ANOTHER_EVENT.matcher(
+                            text.substring(him.end(), happened.start())).find()
+                    || him.start() >= happened.start() && him.end() <= happened.end();
         }
 
         boolean staying() {

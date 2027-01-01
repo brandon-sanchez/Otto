@@ -30,22 +30,23 @@ class ContractOutlooks {
      * Side effects: one Sleeper news request, and a research cache write
      * when the feed held something new.
      *
-     * @return empty while no contracts are stored
+     * @return empty while no contracts are stored, or when he can't be matched to them
      */
     Optional<ContractOutlook> read(DirectoryPlayer player) {
-        return nflverse.contracts().map(contracts -> outlook(player, contracts));
+        return nflverse.contracts().flatMap(contracts -> nflverse.playerIds()
+                .flatMap(ids -> ids.gsisFor(player.playerId()))
+                .map(gsisId -> outlook(player, contracts, gsisId)));
     }
 
-    private ContractOutlook outlook(DirectoryPlayer player, Contracts contracts) {
+    private ContractOutlook outlook(DirectoryPlayer player, Contracts contracts,
+            String gsisId) {
         Instant now = clock.instant();
         NflYear year = NflYear.at(now);
-        Optional<Contracts.Deal> deal = nflverse.playerIds()
-                .flatMap(ids -> ids.gsisFor(player.playerId())).flatMap(contracts::of)
+        Optional<Contracts.Deal> deal = contracts.of(gsisId)
                 .filter(held -> held.through() >= year.season());
         PlayerResearch news = research.refresh(player.playerId()).research();
         return new ContractOutlook(player, deal, PlayerNews.of(news, player.fullName(), now),
                 player.health().rulesOutPlaying() ? SeasonInjury.in(news, player, now)
-                        : Optional.empty(), year,
-                false);
+                        : Optional.empty(), year, contracts.assetUpdatedAt(), false);
     }
 }

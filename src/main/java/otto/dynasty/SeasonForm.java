@@ -26,12 +26,13 @@ record SeasonForm(String position, int games, double pointsPerGame, int rank, do
 
     /**
      * Returns empty when he plays another position, has played fewer than
-     * {@value #MIN_GAMES} games or isn't good enough to start in fantasy.
+     * {@value #MIN_GAMES} games or isn't good enough to start in fantasy, and
+     * when the league's scoring isn't known.
      */
     static Optional<SeasonForm> of(WeeklyStats stats, String gsisId, LeagueScoring scoring) {
         List<WeeklyStats.StatLine> his = stats.rows().stream()
                 .filter(line -> line.gsisId().equals(gsisId)).toList();
-        if (his.size() < MIN_GAMES || !STARTERS.containsKey(his.getFirst().position())) {
+        if (scoring.isEmpty() || his.size() < MIN_GAMES || !STARTERS.containsKey(his.getFirst().position())) {
             return Optional.empty();
         }
         String position = his.getFirst().position();
