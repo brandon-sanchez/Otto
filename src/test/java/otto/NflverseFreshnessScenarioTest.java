@@ -349,6 +349,8 @@ class NflverseFreshnessScenarioTest extends WireSeamTest {
                 Map.entry(FeedId.TRANSACTIONS,
                         new WeekStatus.Unknown("the file has no weeks, so no week is owed by it")),
                 Map.entry(FeedId.INJURY_REPORTS,
+                        new WeekStatus.Unknown("the file has no weeks, so no week is owed by it")),
+                Map.entry(FeedId.CONTRACTS,
                         new WeekStatus.Unknown("the file has no weeks, so no week is owed by it")));
     }
 

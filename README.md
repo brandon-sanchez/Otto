@@ -213,7 +213,7 @@ It handles redraft, keeper and dynasty leagues, Superflex and two-quarterback li
 Every source is free.
 
 - **Sleeper.** Leagues, rosters, matchups, transactions, projections, stats, player news and trending adds.
-- **nflverse.** Play-by-play, snap counts, depth charts, weekly rosters and the schedule with its betting lines, plus the Next Gen Stats and FTN charting files it publishes. FTN's charting is free to use with credit under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Snap counts come from its `snap_counts_new` file, not the one built from Pro Football Reference. Otto reads no Pro Football Reference stats, because that site's terms rule out using them to prompt an AI model.
+- **nflverse.** Play-by-play, snap counts, depth charts, weekly rosters and the schedule with its betting lines, plus the Next Gen Stats, FTN charting and contract files it publishes. The contracts come from [OverTheCap](https://overthecap.com). FTN's charting is free to use with credit under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Snap counts come from its `snap_counts_new` file, not the one built from Pro Football Reference. Otto reads no Pro Football Reference stats, because that site's terms rule out using them to prompt an AI model.
 - **FantasyCalc.** Trade-market values from real trades, read once a day, with **DynastyProcess** as the backup.
 - **Open-Meteo.** [Weather data by Open-Meteo.com](https://open-meteo.com/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its free API is for non-commercial use.
 - **NFL team sites.** Each team's own injury reports and inactives, read from its news feed.

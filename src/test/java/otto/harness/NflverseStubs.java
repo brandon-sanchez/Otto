@@ -46,6 +46,8 @@ public final class NflverseStubs {
             "/repos/nflverse/nflverse-data/releases/tags/players";
     public static final String TRANSACTIONS_RELEASE_PATH =
             "/repos/nflverse/nflverse-data/releases/tags/transactions";
+    private static final String CONTRACTS_RELEASE_PATH =
+            "/repos/nflverse/nflverse-data/releases/tags/contracts";
     public static final String INJURIES_RELEASE_PATH =
             "/repos/nflverse/nflverse-data/releases/tags/injuries";
     public static final String EXPECTED_POINTS_RELEASE_PATH =
@@ -75,6 +77,8 @@ public final class NflverseStubs {
     public static final String PLAYERS_PATH = DOWNLOAD + "players/players.csv";
     public static final String TRANSACTIONS_2026_PATH =
             DOWNLOAD + "transactions/transactions_2026.csv";
+    public static final String CONTRACTS_PATH =
+            DOWNLOAD + "contracts/historical_contracts.parquet";
     public static final String INJURIES_2026_PATH = DOWNLOAD + "injuries/injuries_2026.csv";
     public static final String EXPECTED_POINTS_2026_PATH =
             "/ffverse/ffopportunity/releases/download/latest-data/ep_weekly_2026.csv";
@@ -427,6 +431,8 @@ public final class NflverseStubs {
         stubCsv(nflverse, TRANSACTIONS_2026_PATH, "nflverse/transactions-2026.csv");
         stubJson(nflverse, INJURIES_RELEASE_PATH, "nflverse/release-injuries.json");
         stubCsv(nflverse, INJURIES_2026_PATH, "nflverse/injuries-2026.csv");
+        stubJson(nflverse, CONTRACTS_RELEASE_PATH, "nflverse/release-contracts.json");
+        contracts(nflverse, Contract.rookie("00-0039040", "RB", 2023, 4).paidThrough(2026));
         stubCsv(nflverse, PBP_2026_PATH, "nflverse/play-by-play-usage.csv");
         stubCsv(nflverse, PBP_2025_PATH, "nflverse/play-by-play-usage.csv");
         stubCsv(nflverse, PLAYERS_PATH, "nflverse/players-usage.csv");
@@ -535,6 +541,12 @@ public final class NflverseStubs {
             }
             return String.join(",", cells);
         }).collect(Collectors.joining("\n"));
+    }
+
+    /** Publishes the contract file with these deals in it and no others. */
+    public static void contracts(WireMockServer nflverse, Contract... deals) {
+        nflverse.stubFor(get(urlEqualTo(CONTRACTS_PATH))
+                .willReturn(aResponse().withBody(Contract.parquet(deals))));
     }
 
     private static void stubBody(WireMockServer nflverse, String path, String body) {

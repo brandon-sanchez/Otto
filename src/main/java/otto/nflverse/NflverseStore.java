@@ -123,6 +123,11 @@ public class NflverseStore {
         return read(Feeds.INJURY_REPORTS);
     }
 
+    /** Returns the stored player contracts, or empty before their first download. */
+    public Optional<Contracts> contracts() {
+        return read(Feeds.CONTRACTS);
+    }
+
     /** Returns the stored Player-ID Map, or empty before it is first built. */
     public Optional<PlayerIdMap> playerIds() {
         return store.read(PLAYER_IDS, PlayerIdMap.class);

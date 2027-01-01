@@ -1,0 +1,13 @@
+{
+  "tag_name": "contracts",
+  "assets": [
+    {
+      "name": "historical_contracts.csv.gz",
+      "updated_at": "2026-10-06T07:02:10Z"
+    },
+    {
+      "name": "historical_contracts.parquet",
+      "updated_at": "2026-10-06T07:02:05Z"
+    }
+  ]
+}

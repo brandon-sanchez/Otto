@@ -368,9 +368,15 @@ per regular-season game, keyed by gsis id:
   backs, receivers and tight ends are kept. The file grows about once a
   day, so Sleeper and the team's own site stay the source of today's
   status.
+- **The contracts** (`contracts/historical_contracts.parquet`) give the
+  deal each player is on, from OverTheCap. The year a deal was signed plus
+  its length is the wrong end for an extension, which starts when the old
+  deal runs out. So Otto takes the last season the deal pays him for, and
+  ignores the void years after it. nflverse's CSV of this file leaves out
+  the season-by-season pay, so this is the one file read as Parquet.
 
-The register and the transaction list have no weeks, and a team with
-nobody hurt has no row in the injury reports. Each of the three is one
+The register, the transaction list and the contracts have no weeks, and a
+team with nobody hurt has no row in the injury reports. Each of the four is one
 coverage unit, and readiness answers unknown for them in any week.
 
 Each part of a game record is null when its source does not hold the
