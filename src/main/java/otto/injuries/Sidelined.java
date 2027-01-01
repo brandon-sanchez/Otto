@@ -29,6 +29,11 @@ record Sidelined(String playerId, String player, Optional<String> injury, Return
         record WeeksOut(int fewest, int most, Cited source) implements Return {
         }
 
+        /** A story's range, with its short end moved up to when the reserve rule lets him play. */
+        record WeeksOnReserve(int fewest, int most, Cited source, LocalDate since)
+                implements Return {
+        }
+
         record DueBack(int week, Cited source) implements Return {
         }
 

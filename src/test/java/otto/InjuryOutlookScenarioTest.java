@@ -277,7 +277,11 @@ class InjuryOutlookScenarioTest extends WireSeamTest {
                 "Saquon Barkley expected to miss 2-6 weeks",
                 Instant.parse("2026-11-18T18:00:00Z"));
 
-        assertThat(about("Saquon Barkley")).contains("the news says he'll miss four to six more weeks");
+        assertThat(about("Saquon Barkley")).contains("He's on injured reserve and will probably "
+                + "miss four to six more weeks.");
+        assertThat(whyAbout("Saquon Barkley")).isEqualTo("The report from November 18 says: "
+                + "\"Saquon Barkley expected to miss 2-6 weeks\"\n\nHe went on injured reserve on "
+                + "November 17, and players on it have to miss at least four games.");
     }
 
     @Test
