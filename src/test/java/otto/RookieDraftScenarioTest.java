@@ -298,6 +298,14 @@ class RookieDraftScenarioTest extends WireSeamTest {
     }
 
     @Test
+    void aListShorterThanTheLeagueGivesWayToOneThatCoversIt() throws Exception {
+        league.classOf(20, 11);
+        open();
+
+        assertThat(ask(pick("1.05"))).startsWith("<b>Take KC Concepcion.");
+    }
+
+    @Test
     void aClassWithoutValuesGetsAPositionToLookAt() throws Exception {
         league.withoutTheClass();
         open();
