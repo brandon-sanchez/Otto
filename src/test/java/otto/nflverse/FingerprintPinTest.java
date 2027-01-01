@@ -112,7 +112,7 @@ class FingerprintPinTest {
     void playByPlayWipedTouchdownContent() {
         pin(Feeds.PLAY_BY_PLAY, 8, 8404294454479529976L,
                 new PlayByPlay.WipedTouchdown("2026_01_SF_LA", "40", 1, "SF",
-                        PlayByPlay.Kind.TARGET, "00-0036389", "00-0041021", 43, 29, false, true));
+                        PlayByPlay.Kind.TARGET, "00-0036389", "00-0041021", 43, 29, true, false, true));
     }
 
     @Test
