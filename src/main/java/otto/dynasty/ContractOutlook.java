@@ -1,5 +1,6 @@
 package otto.dynasty;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import otto.directory.DirectoryPlayer;
@@ -13,9 +14,10 @@ import static otto.advice.CodeWritten.lastName;
  * A player's contract and what the news says about his next season.
  *
  * @param deal empty when the contract file lists none, as for a free agent
+ * @param contractsFrom when the contract file was last updated
  */
 record ContractOutlook(DirectoryPlayer player, Optional<Contracts.Deal> deal, PlayerNews news,
-        NflYear year) {
+        NflYear year, Instant contractsFrom) {
 
     String name() {
         return TelegramHtml.escape(player.fullName());
@@ -34,8 +36,10 @@ record ContractOutlook(DirectoryPlayer player, Optional<Contracts.Deal> deal, Pl
 
     /** Returns the news of a new deal, unless the contract file already holds that deal. */
     Optional<Report> newDeal() {
-        return news.newDeal().filter(_ -> deal.filter(held -> held.signed() >= year.season()
-                && held.through() >= year.next()).isEmpty());
+        boolean held = deal.filter(latest -> latest.signed() >= year.season()
+                && latest.through() >= year.next()).isPresent()
+                && news.newDealAt().filter(contractsFrom::isBefore).isEmpty();
+        return news.newDeal().filter(_ -> !held);
     }
 
     boolean signedNextSeason() {
