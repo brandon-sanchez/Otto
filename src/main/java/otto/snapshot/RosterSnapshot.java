@@ -62,6 +62,12 @@ public record RosterSnapshot(
         return unclaimedName(rosterId);
     }
 
+    /** Returns true when the player is on this team, injured reserve and taxi squad included. */
+    public boolean holds(String playerId) {
+        return players.contains(playerId) || reserve.contains(playerId)
+                || taxi.contains(playerId);
+    }
+
     public long activePlayerCount() {
         return players.stream()
                 .filter(playerId -> !reserve.contains(playerId))

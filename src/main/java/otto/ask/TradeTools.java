@@ -1,6 +1,7 @@
 package otto.ask;
 
 import java.time.Clock;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,6 +11,11 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 
 import otto.advice.ToolAnswer;
+import otto.directory.DirectoryPlayer;
+import otto.directory.PlayerLookup;
+import otto.dynasty.EndingDeals;
+import otto.league.LeagueWeek;
+import otto.sleeper.SourceResult;
 import otto.trade.TradeEvaluator;
 
 /**
@@ -28,17 +34,21 @@ public class TradeTools {
     private final MarketValueAnswers marketValues;
     private final BuyLowSellHigh buySell;
     private final InjuredBuyLow injuredBuyLow;
+    private final PlayerLookup lookup;
+    private final EndingDeals endingDeals;
     private final Clock clock;
 
     public TradeTools(UserWeekLoader loader, TradeEvaluator trades, TradeIdeas tradeIdeas,
             MarketValueAnswers marketValues, BuyLowSellHigh buySell, InjuredBuyLow injuredBuyLow,
-            Clock clock) {
+            PlayerLookup lookup, EndingDeals endingDeals, Clock clock) {
         this.loader = loader;
         this.trades = trades;
         this.tradeIdeas = tradeIdeas;
         this.marketValues = marketValues;
         this.buySell = buySell;
         this.injuredBuyLow = injuredBuyLow;
+        this.lookup = lookup;
+        this.endingDeals = endingDeals;
         this.clock = clock;
     }
 
@@ -70,6 +80,11 @@ public class TradeTools {
             String gives) {
         return ToolAnswer.from(loader.leagueWeek(), league -> Managers.named(league, manager,
                 partner -> trades.evaluate(league, partner, gets, gives)));
+    }
+
+    private Optional<DirectoryPlayer> player(String reference) {
+        return lookup.find(reference) instanceof PlayerLookup.Match.Found(DirectoryPlayer player)
+                ? Optional.of(player) : Optional.empty();
     }
 
     @LeagueNeed(LeagueNeed.When.ALWAYS)
@@ -145,10 +160,14 @@ public class TradeTools {
             or whose market value fell while his usage held; a sell-high
             is scoring far above what his usage is worth. Without a
             player it looks for buy-lows on the other managers' teams and
-            sell-highs on the user's team. Its message is already written
-            and fact-checked: send it exactly as it is, adding nothing.
+            sell-highs on the user's team. For a player on the user's team
+            whose NFL contract is ending, it says whether to sell him first
+            when next season counts in the league. Its message is already
+            written and fact-checked: send it exactly as it is, adding nothing.
             Call this for "who should I buy low?", "is anyone on my team
-            a sell-high?" and "should I sell <player>?".""")
+            a sell-high?", "should I sell <player>?" and "should I sell
+            <player> before his deal is up?", and for "why?" after such an
+            answer about one player.""")
     public ToolAnswer<BuyLowSellHigh.Answer> findBuyLowSellHigh(
             @ToolParam(required = false, description = """
                     One player to judge, by name or Sleeper player id. Leave
@@ -157,10 +176,16 @@ public class TradeTools {
             @ToolParam(required = false, description = """
                     buy for buy-lows only, sell for sell-highs only, or both.
                     Leave it out for both. Ignored when a player is named.""")
-            String side, ToolContext context) {
+            String side,
+            @ToolParam(required = false, description = """
+                    true when the user asks why, after an answer about this
+                    player.""")
+            Boolean why, ToolContext context) {
         CheckedAnswers checked = CheckedAnswers.of(context);
         if (player != null && !player.isBlank()) {
-            return checked.offer(buySell.player(player, clock.instant(), checked.delivery()),
+            return checked.offer(contractAdvice(player, Boolean.TRUE.equals(why))
+                            .orElseGet(() -> buySell.player(player, clock.instant(),
+                                    checked.delivery())),
                     BuyLowSellHigh.Answer::message);
         }
         return BuyLowSellHigh.Side.parse(side)
@@ -168,6 +193,15 @@ public class TradeTools {
                         checked.delivery()), BuyLowSellHigh.Answer::message))
                 .orElseGet(() -> ToolAnswer.unavailable(
                         "side must be buy, sell or both, not \"%s\"".formatted(side)));
+    }
+
+    private Optional<ToolAnswer<BuyLowSellHigh.Answer>> contractAdvice(String reference,
+            boolean why) {
+        return player(reference).flatMap(player -> loader.leagueWeek()
+                        instanceof SourceResult.Ok<LeagueWeek>(LeagueWeek league, _)
+                        ? endingDeals.about(player, league) : Optional.empty())
+                .map(note -> ToolAnswer.of(
+                        new BuyLowSellHigh.Answer(why ? note.why() : note.message())));
     }
 
     @LeagueNeed(LeagueNeed.When.ALWAYS)
