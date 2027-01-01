@@ -1,6 +1,7 @@
 package otto.nflverse;
 
 import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -88,6 +89,20 @@ class ContractsReadTest {
         assertThatThrownBy(() -> Feeds.CONTRACTS.rows(
                 new ByteArrayInputStream("player,team".getBytes())))
                 .isInstanceOf(RuntimeException.class);
+    }
+
+    /** Three rows of the file nflverse published on 2026-12-31, written the way it writes them. */
+    @Test
+    void theFileNflversePublishesIsRead() throws Exception {
+        try (InputStream recorded = getClass().getResourceAsStream(
+                "/fixtures/nflverse/historical-contracts-recorded.parquet")) {
+            assertThat(Feeds.CONTRACTS.read(BASIS, Feeds.CONTRACTS.rows(recorded)))
+                    .extracting(Contracts.Deal::gsisId, Contracts.Deal::signed,
+                            Contracts.Deal::years, Contracts.Deal::through)
+                    .containsExactlyInAnyOrder(tuple("00-0039064", 2026, 4, 2031),
+                            tuple("00-0039075", 2023, 4, 2026),
+                            tuple("00-0031408", 2026, 3, 2028));
+        }
     }
 
     private static Contracts.Deal only(Contract... deals) {
