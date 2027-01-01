@@ -1,6 +1,7 @@
 package otto.odds;
 
 import java.util.Arrays;
+import java.util.OptionalDouble;
 import java.util.SplittableRandom;
 import java.util.stream.IntStream;
 
@@ -22,6 +23,8 @@ final class SeasonSimulation {
     private static final double WEEKS_THE_AVERAGE_COUNTS_FOR = 4;
 
     private static final double SMALLEST_SWING = 1;
+
+    private static final double RAREST_RESULT = 0.01;
 
     private SeasonSimulation() {
     }
@@ -45,6 +48,17 @@ final class SeasonSimulation {
 
         double chanceIfLost(int team, int week) {
             return (double) (madeIt[team] - wonAndMadeIt[week]) / Math.max(1, runs - won[week]);
+        }
+
+        /**
+         * Returns how much more often the followed team makes it after winning that
+         * week than after losing, or empty when it nearly always gets the same
+         * result, because too few runs then show what the other one leads to.
+         */
+        OptionalDouble swing(int team, int week) {
+            int rarer = Math.min(won[week], runs - won[week]);
+            return rarer < RAREST_RESULT * runs ? OptionalDouble.empty()
+                    : OptionalDouble.of(chanceIfWon(week) - chanceIfLost(team, week));
         }
     }
 

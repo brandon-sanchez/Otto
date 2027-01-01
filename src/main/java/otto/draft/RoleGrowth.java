@@ -21,7 +21,7 @@ record RoleGrowth(int since, Average before, Average lately, int games, String t
     private static final int GAMES_BEFORE = 3;
     private static final int GAMES_LATELY = 4;
 
-    static final int FIRST_WEEK = GAMES_BEFORE + GAMES_LATELY;
+    static final int FIRST_WEEK = GAMES_BEFORE + WEEKS;
 
     private static final double GREW_BY_RATIO = 1.5;
     private static final double ENOUGH_TARGETS = 5;
