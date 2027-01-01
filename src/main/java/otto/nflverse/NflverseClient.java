@@ -95,15 +95,15 @@ public class NflverseClient {
     }
 
     /**
-     * Streams one release asset through the given reader. The body is
-     * never held whole: the reader sees rows as they arrive and keeps
-     * only what it needs. An asset named {@code .gz} is a gzipped file,
-     * served with no Content-Encoding, so it is inflated here.
+     * Streams one release asset through the given reader, which must
+     * finish with the body before it returns. An asset named {@code .gz}
+     * is a gzipped file, served with no Content-Encoding, so it is
+     * inflated here.
      */
     <T> SourceResult<T> downloadAsset(String repo, String releaseTag, String asset,
-            Function<Stream<Csv.Row>, T> rows) {
+            Function<InputStream, T> reader) {
         return download(downloads, "/%s/releases/download/%s/%s".formatted(repo, releaseTag, asset),
-                releaseTag + "/" + asset, asset.endsWith(".gz"), rows);
+                releaseTag + "/" + asset, asset.endsWith(".gz"), reader);
     }
 
     /**
@@ -125,7 +125,8 @@ public class NflverseClient {
                 if (response.getStatusCode() == HttpStatus.NOT_MODIFIED) {
                     return Downloaded.notModified(etag);
                 }
-                return new Downloaded<>(readRows(response, false, rows),
+                return new Downloaded<>(readBody(response, false,
+                                body -> rows.apply(Csv.stream(body))),
                         response.getHeaders().getETag(), false);
             }));
         } catch (Exception e) {
@@ -142,23 +143,23 @@ public class NflverseClient {
     }
 
     private <T> SourceResult<T> download(RestClient http, String path, String source,
-            boolean gzipped, Function<Stream<Csv.Row>, T> rows) {
+            boolean gzipped, Function<InputStream, T> reader) {
         try {
             return new SourceResult.Ok<>(http.get().uri(path)
-                    .exchange((request, response) -> readRows(response, gzipped, rows)));
+                    .exchange((request, response) -> readBody(response, gzipped, reader)));
         } catch (Exception e) {
             return unavailable(source, e);
         }
     }
 
-    private static <T> T readRows(RestClient.RequestHeadersSpec.ConvertibleClientHttpResponse response,
-            boolean gzipped, Function<Stream<Csv.Row>, T> rows) throws IOException {
+    private static <T> T readBody(RestClient.RequestHeadersSpec.ConvertibleClientHttpResponse response,
+            boolean gzipped, Function<InputStream, T> reader) throws IOException {
         HttpStatusCode status = response.getStatusCode();
         if (!status.is2xxSuccessful()) {
             throw new IllegalStateException("HTTP " + status.value());
         }
         InputStream body = response.getBody();
-        return rows.apply(Csv.stream(gzipped ? new GZIPInputStream(body) : body));
+        return reader.apply(gzipped ? new GZIPInputStream(body) : body);
     }
 
     private static <T> SourceResult<T> unavailable(String source, Exception cause) {

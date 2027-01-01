@@ -1,5 +1,6 @@
 package otto.nflverse;
 
+import java.io.InputStream;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +30,11 @@ interface FeedSpec<R, D extends NflverseFeed> {
     String asset(String season);
 
     SeasonRule seasonRule();
+
+    /** Decodes the downloaded file into rows; a CSV unless a spec says otherwise. */
+    default Stream<Csv.Row> rows(InputStream body) {
+        return Csv.stream(body);
+    }
 
     /**
      * A fold over the streamed rows that keeps only what the board reads.

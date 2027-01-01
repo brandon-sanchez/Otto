@@ -196,7 +196,7 @@ public class NflverseFeedService {
                 yield new Update.Unchanged();
             }
             case Decision.Download download -> switch (client.downloadAsset(spec.repo(),
-                    spec.tag(), asset, rows -> spec.read(basis, rows))) {
+                    spec.tag(), asset, body -> spec.read(basis, spec.rows(body)))) {
                 case SourceResult.Unavailable<List<R>> unavailable ->
                     new Update.Unavailable(unavailable.source(), unavailable.reason());
                 case SourceResult.Ok<List<R>> ok -> {

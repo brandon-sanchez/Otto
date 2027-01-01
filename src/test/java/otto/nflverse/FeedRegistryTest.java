@@ -65,6 +65,7 @@ class FeedRegistryTest {
                         "ffopportunity-expected-points-last-season"),
                 Map.entry(FeedId.PLAYERS, "nflverse-players"),
                 Map.entry(FeedId.TRANSACTIONS, "nflverse-transactions"),
-                Map.entry(FeedId.INJURY_REPORTS, "nflverse-injury-reports")));
+                Map.entry(FeedId.INJURY_REPORTS, "nflverse-injury-reports"),
+                Map.entry(FeedId.CONTRACTS, "nflverse-contracts")));
     }
 }

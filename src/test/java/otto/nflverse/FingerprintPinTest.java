@@ -144,6 +144,12 @@ class FingerprintPinTest {
     }
 
     @Test
+    void contractsContent() {
+        pin(Feeds.CONTRACTS, 1, -2177775567825684849L,
+                new Contracts.Deal("00-0039064", 2026, 4, 54.0, 2031, 2023, false));
+    }
+
+    @Test
     void pbpParticipationContent() {
         pin(Feeds.PBP_PARTICIPATION, 1, 5781561941494782773L,
                 new PbpParticipation.TeamGame("2025_01_KC_LAC", 1, "KC", "LAC", 8, 3, 5,

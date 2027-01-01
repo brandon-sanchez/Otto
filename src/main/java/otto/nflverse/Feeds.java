@@ -33,11 +33,12 @@ final class Feeds {
     static final PlayersFeed PLAYERS = new PlayersFeed();
     static final TransactionsFeed TRANSACTIONS = new TransactionsFeed();
     static final InjuryReportsFeed INJURY_REPORTS = new InjuryReportsFeed();
+    static final ContractsFeed CONTRACTS = new ContractsFeed();
 
     static final List<FeedSpec<?, ?>> ALL = List.of(
             SCHEDULE, WEEKLY_STATS, DEPTH_CHARTS, WEEKLY_ROSTERS, SNAP_COUNTS, FTN_CHARTING,
             PBP_PARTICIPATION, NGS_PASSING, NGS_RECEIVING, NGS_RUSHING, PLAY_BY_PLAY, EXPECTED_POINTS,
-            EXPECTED_POINTS_LAST_SEASON, PLAYERS, TRANSACTIONS, INJURY_REPORTS);
+            EXPECTED_POINTS_LAST_SEASON, PLAYERS, TRANSACTIONS, INJURY_REPORTS, CONTRACTS);
 
     private Feeds() {
     }
