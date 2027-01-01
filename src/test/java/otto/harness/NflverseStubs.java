@@ -550,6 +550,13 @@ public final class NflverseStubs {
         }).collect(Collectors.joining("\n"));
     }
 
+    /** Says when nflverse last updated the contract file. Call it after the other stubs. */
+    public static void contractsUpdated(WireMockServer nflverse, String at) {
+        stubBody(nflverse, CONTRACTS_RELEASE_PATH, """
+                {"assets": [{"name": "historical_contracts.parquet", "updated_at": "%s"}]}"""
+                .formatted(at));
+    }
+
     /** Publishes the contract file with these deals in it and no others. */
     public static void contracts(WireMockServer nflverse, Contract... deals) {
         nflverse.stubFor(get(urlEqualTo(CONTRACTS_PATH))

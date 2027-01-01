@@ -20,6 +20,9 @@ import otto.storage.OttoJson;
 import otto.webhook.TelegramWebhook;
 import otto.webhook.WebhookResult;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -165,6 +168,43 @@ class ContractScenarioTest extends WireSeamTest {
 
         assertThat(length("Puka Nacua")).startsWith("<b>Puka Nacua just got a new deal.</b>")
                 .doesNotContain("March");
+    }
+
+    @Test
+    void anExtensionNewerThanTheContractFileIsNotMistakenForTheDealBeforeIt() throws Exception {
+        open(Contract.signed(DraftLeague.gsisId(BROWN), "RB", 2026, 2, 12));
+        clock.set(Instant.parse("2027-01-10T20:00:00Z"));
+        news(BROWN, new Story("2027-01-09", "Chase Brown Signs Three-Year Extension",
+                "Brown agreed to a three-year extension, per ESPN's Adam Schefter."));
+
+        assertThat(length("Chase Brown")).startsWith("<b>Chase Brown just got a new deal.</b>");
+    }
+
+    @Test
+    void newsOfADealTheContractFileHoldsIsNotRepeatedAsNew() throws Exception {
+        open(Contract.signed(DraftLeague.gsisId(BROWN), "RB", 2026, 2, 12));
+        NflverseStubs.contractsUpdated(nflverse, "2027-01-01T07:00:00Z");
+        clock.set(Instant.parse("2027-01-01T20:00:00Z"));
+        feeds.updateIfDue();
+        news(BROWN, new Story("2026-12-29", "Chase Brown Signs Two-Year Extension",
+                "Brown agreed to a two-year extension, per ESPN's Adam Schefter."));
+
+        assertThat(length("Chase Brown")).startsWith(
+                "<b>Chase Brown is signed through the 2027-2028 season");
+    }
+
+    @Test
+    void aPlayerOttoCannotMatchIsNotCalledAFreeAgent() throws Exception {
+        open(rookie(NACUA, "WR"));
+        nflverse.stubFor(get(urlEqualTo(NflverseStubs.PLAYER_IDS_PATH)).willReturn(aResponse()
+                .withBody("sleeper_id,gsis_id,pfr_id,fantasypros_id,position\n"
+                        + FLOWERS + "," + DraftLeague.gsisId(FLOWERS) + ",NA,NA,WR\n")));
+        clock.set(Instant.parse("2027-01-02T20:00:00Z"));
+        feeds.updateIfDue();
+
+        assertThat(length("Puka Nacua")).doesNotContain("free agent");
+        assertThat(llm.findAll(postRequestedFor(anyUrl())).getLast().getBodyAsString())
+                .contains("I can't look up Puka Nacua's contract right now");
     }
 
     @Test

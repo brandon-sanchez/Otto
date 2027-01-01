@@ -1,5 +1,6 @@
 package otto.dynasty;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import otto.directory.DirectoryPlayer;
@@ -15,9 +16,10 @@ import static otto.advice.CodeWritten.lastName;
  * @param deal the deal in force, empty for a free agent and for one the
  *        contract file doesn't know
  * @param seasonInjury the injury that ended his season, when the news says one did
+ * @param contractsFrom when the contract file was last updated
  */
 record ContractOutlook(DirectoryPlayer player, Optional<Contracts.Deal> deal, PlayerNews news,
-        Optional<SeasonInjury> seasonInjury, NflYear year) {
+        Optional<SeasonInjury> seasonInjury, NflYear year, Instant contractsFrom) {
 
     boolean seasonOver() {
         return seasonInjury.isPresent();
@@ -45,8 +47,10 @@ record ContractOutlook(DirectoryPlayer player, Optional<Contracts.Deal> deal, Pl
 
     /** Returns the news of a new deal, unless the contract file already holds that deal. */
     Optional<Report> newDeal() {
-        return news.newDeal().filter(_ -> deal.filter(held -> held.signed() >= year.season()
-                && held.through() >= year.next()).isEmpty());
+        boolean held = deal.filter(latest -> latest.signed() >= year.season()
+                && latest.through() >= year.next()).isPresent()
+                && news.newDealAt().filter(contractsFrom::isBefore).isEmpty();
+        return news.newDeal().filter(_ -> !held);
     }
 
     boolean signedNextSeason() {
