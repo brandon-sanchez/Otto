@@ -105,7 +105,7 @@ If the latest week's stats are late, the board waits. Three hours before the dea
 
 ## The Ask loop, when you send a message
 
-A chat answer is a tool-calling loop. The model chooses from 34 tools, and each tool is Java that reads stored data and computes the answer.
+A chat answer is a tool-calling loop. The model chooses from 35 tools, and each tool is Java that reads stored data and computes the answer.
 
 ```mermaid
 sequenceDiagram
@@ -262,13 +262,14 @@ Packages under `src/main/java/otto` are grouped by feature.
 | --- | --- |
 | `check`, `snapshot`, `events` | The Check loop, snapshots and the diff between them |
 | `alerts`, `delivery`, `settings` | The detectors, alert sending, the outbox, mutes and settings |
-| `ask` | The Ask loop and its 34 tools |
+| `ask` | The Ask loop and its 35 tools |
 | `advice`, `records` | Evidence bundles, the Advice Check and Decision Records |
 | `board`, `waivers`, `claims` | The waiver board, FAAB bids and claim rounds |
 | `lineup`, `decisions`, `needs`, `team` | Lineup optimizing, player decisions and roster needs |
 | `trade`, `offers`, `market`, `buysell`, `keeper` | Trade pricing, trade offers, market values, buy-low and sell-high, keeper costs |
 | `draft` | Who to take with a draft pick, and rookies worth getting |
 | `analytics` | Every player fact Otto holds for a week, gathered for recommendations |
+| `recap` | Why a player had a bad week, from work, drops and catchable passes |
 | `matchup`, `ceiling`, `habits` | Matchup ranks, team tendencies and line play, player ceilings and manager habits |
 | `sleeper`, `nflverse`, `research`, `directory` | Data sources, the news cache and the player directory |
 | `followed`, `league` | Multiple leagues and each league's rules |

@@ -331,7 +331,11 @@ per regular-season game, keyed by gsis id:
   could be caught, so a game where fewer than half of the catches are
   marked catchable is read as not charted. In the games of 2022 to 2026
   the lowest share in a charted game is 90%. Baltimore at Tampa Bay in
-  week 7 of 2024 was never charted and has 0%. FTN charting covers the
+  week 7 of 2024 was never charted and has 0%. Drops and catchable passes
+  only explain a week that was played. Over receiver and tight end seasons
+  from 2023 to 2026, neither one early in a season said anything about how
+  a player scored later that his points hadn't already, so no projection or
+  ranking reads them. FTN charting covers the
   current season only, under CC BY-SA 4.0, and every fact built from it
   names `ftn_charting` as its source.
 - **ffopportunity** (`ffverse/ffopportunity`, release `latest-data`,

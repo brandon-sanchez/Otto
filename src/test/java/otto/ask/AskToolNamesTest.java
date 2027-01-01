@@ -27,6 +27,7 @@ class AskToolNamesTest {
                 "get_roster_status", "get_league_settings", "recommend_lineup", "whatif_lineup",
                 "compare_players", "get_game_outlook", "rank_waiver_targets", "manage_waiver_preferences",
                 "get_player_news", "get_roster_move", "get_injury_outlook",
+                "explain_bad_week",
                 "get_player_ceiling", "get_player_stats",
                 "get_team_usage", "get_league_rank", "get_stat_leaders", "get_standings", "analyze_playoff_race", "get_playoff_odds",
                 "get_team_roster", "evaluate_trade", "suggest_trades", "review_habits",

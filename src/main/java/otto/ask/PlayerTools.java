@@ -27,12 +27,14 @@ public class PlayerTools {
     private final LeagueRankLookup leagueRanks;
     private final RosterMoveAnswers rosterMoves;
     private final InjuryAnswers injuries;
+    private final BadWeekAnswers badWeeks;
     private final Clock clock;
 
     public PlayerTools(PlayerAnalysis players, PlayerCeiling ceilings,
             PlayerStatsAnswers playerStats, TeamUsage teamUsage,
             TeamTendencies teamTendencies, LeagueRankLookup leagueRanks,
-            RosterMoveAnswers rosterMoves, InjuryAnswers injuries, Clock clock) {
+            RosterMoveAnswers rosterMoves, InjuryAnswers injuries, BadWeekAnswers badWeeks,
+            Clock clock) {
         this.players = players;
         this.ceilings = ceilings;
         this.playerStats = playerStats;
@@ -41,6 +43,7 @@ public class PlayerTools {
         this.leagueRanks = leagueRanks;
         this.rosterMoves = rosterMoves;
         this.injuries = injuries;
+        this.badWeeks = badWeeks;
         this.clock = clock;
     }
 
@@ -101,6 +104,35 @@ public class PlayerTools {
         return CheckedAnswers.of(context).offer(
                 injuries.answer(player, Boolean.TRUE.equals(why), clock.instant()),
                 InjuryAnswers.Answer::message);
+    }
+
+    @LeagueNeed(LeagueNeed.When.ALWAYS)
+    @Tool(name = "explain_bad_week", description = """
+            Why one player had a bad week: he dropped passes, the passes
+            couldn't be caught, he didn't get the ball, or none of those,
+            and what to do about it. Already written: send its message
+            word for word. Call this for "why was he bad last week?",
+            "what happened with him in week 15?", "was that on him?" and
+            "should I worry about him?" after a bad game, and for "why?" or
+            "more" after such an answer. For his numbers alone, use
+            get_player_stats. For a hurt player, use get_injury_outlook.""")
+    public ToolAnswer<BadWeekAnswers.Answer> explainBadWeek(
+            @ToolParam(description = "The player, by name or Sleeper player id")
+            String player,
+            @ToolParam(required = false, description = """
+                    The NFL week by its number, when the user names one or for
+                    "why?" about a week you just explained. Omit for last week.""")
+            Integer week,
+            @ToolParam(required = false, description = """
+                    true when the user asks why, or for more, after an answer about
+                    this player's bad week.""")
+            Boolean why, ToolContext context) {
+        return switch (StatsSpan.parse(week, null, null)) {
+            case StatsSpan.Parsed.Rejected rejected -> ToolAnswer.unavailable(rejected.reason());
+            case StatsSpan.Parsed.Ok parsed -> CheckedAnswers.of(context).offer(
+                    badWeeks.answer(player, parsed.span(), Boolean.TRUE.equals(why),
+                            clock.instant()), BadWeekAnswers.Answer::message);
+        };
     }
 
     @LeagueNeed(LeagueNeed.When.ALWAYS)
