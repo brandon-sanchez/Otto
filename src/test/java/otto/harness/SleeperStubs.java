@@ -17,7 +17,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 /** Recorded-fixture stubs that make the fake Sleeper play a healthy league. */
 public final class SleeperStubs {
 
-    public static final String LEAGUE_PATH = "/v1/league/1389748403805650944";
+    public static final String LEAGUE_ID = "1389748403805650944";
+    public static final String LEAGUE_PATH = "/v1/league/" + LEAGUE_ID;
     public static final String ROSTERS_PATH = LEAGUE_PATH + "/rosters";
     public static final String USERS_PATH = LEAGUE_PATH + "/users";
     public static final String PLAYERS_PATH = "/v1/players/nfl";
