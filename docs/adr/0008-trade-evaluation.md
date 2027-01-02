@@ -4,6 +4,9 @@ Status: accepted (2026-08-09, issue #18); amended 2026-11-16 (issue #222) for
 league shape, market values and draft picks, and 2026-11-16 (issue #226) for
 trade ideas
 
+Amended (2027-01-02): trade ideas are now built with at most four pieces
+a side.
+
 The spec pins the valuation formula, the verdict bands and the leverage
 note. It leaves the shape of each open: what "rest of season" reads
 from, which roster a fit factor is measured against, what a percentage

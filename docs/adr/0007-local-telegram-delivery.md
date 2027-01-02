@@ -2,6 +2,11 @@
 
 Status: accepted (2026-08-08, issue #28)
 
+Amended (2027-01-02): the two refusals now read "I don't answer this
+chat." and "That message is too old to act on, so ask me about it
+instead." A poll can last 25 of the 60 seconds between Checks, which is
+over a third, not a quarter. The reasons below still hold.
+
 The Ask loop had no front door. `TelegramWebhook.handle` was called
 only by tests, and the real caller - the Lambda function URL - lands in
 the last slice of the build. This ADR records how the operator's own

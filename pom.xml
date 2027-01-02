@@ -15,7 +15,7 @@
   <artifactId>otto</artifactId>
   <version>0.1.0-SNAPSHOT</version>
   <name>otto</name>
-  <description>Personal fantasy football assistant for one Sleeper league</description>
+  <description>Fantasy football assistant for every Sleeper league you play in</description>
 
   <properties>
     <java.version>25</java.version>

@@ -14,8 +14,9 @@ You need the AWS CLI signed in, Node, JDK 25 and Maven.
 
 Set `otto.user-id` in `src/main/resources/application.yml` to your
 Sleeper user id. Otto follows every league that account is in this
-season. Set `otto.league-id` to the league it follows first. Both are
-built into the Lambda zip, so a change takes effect on the next deploy.
+season, except best-ball leagues. Set `otto.league-id` to the league it
+follows first, which can be a best-ball one. Both are built into the
+Lambda zip, so a change takes effect on the next deploy.
 
 ```sh
 curl -s "https://api.sleeper.app/v1/user/YOUR_SLEEPER_USERNAME" | jq -r '.user_id'
@@ -120,6 +121,12 @@ is needed here too, because the app synthesizes both stacks.
 npx aws-cdk@2 deploy OttoDeployRoleStack -c alertEmail=you@example.com
 ```
 
+**Running your own copy of this repo?** The role trusts only the
+repository named in `SUBJECTS` in `DeployRoleStack`. Before you run that
+command, change both entries to your repository, and change the same
+names in `DeployRoleStackTest`. The workflow runs that test before it
+deploys.
+
 It prints `DeployRoleArn`. Give the workflow that and the same address:
 
 ```sh
@@ -132,13 +139,13 @@ GitHub sends a subject carrying the numeric ids of the owner and the
 repository, so a rename does not break the trust. The readable
 spelling is listed beside it in case GitHub goes back to sending that
 one. Moving the repo to another account means new ids, and so means
-editing `SUBJECTS` in `DeployRoleStack` and deploying it again by
-hand.
+editing `SUBJECTS` in `DeployRoleStack` and the names in
+`DeployRoleStackTest`, then deploying the role again by hand.
 
-The ids come from GitHub, not from guesswork:
+GitHub's API gives both ids:
 
 ```sh
-gh api repos/OWNER/REPO/actions/oidc/customization/sub
+gh api repos/OWNER/REPO --jq '"owner \(.owner.id), repository \(.id)"'
 ```
 
 ## 5. Point Telegram at the webhook

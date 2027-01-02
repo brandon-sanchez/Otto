@@ -41,6 +41,11 @@ Amended (2026-12-22, issue #356): snap counts are read from nflverse's
 `snap_counts_new_YYYY.csv` instead of `snap_counts_YYYY.csv`. The
 section "Snap counts come from nflverse's new file" at the end says why.
 
+Amended (2027-01-02): a board that fails its checks is written again an
+hour later, up to three tries in all, and no new try starts in the last
+three hours before claims. The note that no board is coming goes out
+only when no try is left.
+
 The spec pins the waiver weights, the three role tags, the FAAB bands
 and the Tuesday cadence. It leaves the arithmetic behind several of
 them open. This ADR records what implementation decided.

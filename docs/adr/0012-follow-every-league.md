@@ -2,6 +2,8 @@
 
 Status: accepted (2026-11-17, issue #235)
 
+Amended (2027-01-02): the league line above a message now reads "🏈" and the league's name in bold, where this record says `League: <name>`. When it appears hasn't changed.
+
 Otto was built for one Sleeper league, named by `otto.league-id`. The owner plays in several, so Otto now follows every league his Sleeper account is in this season. Every feature works per league: the scheduled Checks, Alerts, the waiver board, the news and market-value jobs, player decisions, habits, market values, Decision Records, Settings and Mutes. This ADR records how Otto finds the leagues, how it keeps each league's state apart, how one Check covers them all, and how a chat answer picks its league.
 
 The rule that shaped every choice below: the league in `otto.league-id` behaves exactly as it did before. Its stored documents keep their names, its Alerts read the same when it is the only league, and nobody has to run a migration.

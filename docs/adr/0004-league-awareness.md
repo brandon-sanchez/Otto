@@ -6,6 +6,10 @@ Amended (2026-08-13, issue #39): the transaction status vocabulary and
 the `commissioner` transaction type are settled below. Everything #15
 decided stands.
 
+Amended (2027-01-02): a commissioner edit's headline is now "Trade in
+your league", and the text under it says the commissioner moved the
+players. A trade's headline is "Trade Alert".
+
 The spec pins the three league tools, the informational Alert triggers,
 the Notable Player cutoffs and the confidence gate. It leaves the
 semantics of each open. This ADR records what implementation decided.

@@ -2,6 +2,15 @@
 
 Status: accepted (2026-08-09, issue #19)
 
+Amended (2027-01-02): the stack now has seven schedules, not four. Team
+injury reports run every 5 minutes, and market values (ADR-0011) and
+game-day weather (ADR-0014) run every hour. The waiver board follows each
+league's own claim deadline instead of a fixed Tuesday (ADR-0006). The
+error alarm counts all three functions' logs. The documents grant also
+covers the team injury reports, and the Decision Records grant covers
+three prefixes: records, article text and outcomes. The reasons below
+still hold.
+
 Every slice before this one ran on the operator's laptop. The Check
 loop was a `@Scheduled` method, the Telegram front door was a long
 poll, and storage was a directory of JSON files. This ADR records what
