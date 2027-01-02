@@ -2,6 +2,10 @@
 
 Status: accepted (2026-08-07, issue #11)
 
+Amended (2027-01-02): code now puts a "Locks in 25 min" headline above
+the final pregame warning, in exact minutes. The model's text below it
+still says "game starts in roughly 25 minutes".
+
 The spec pins the Alert triggers, the confidence gate, and the Lock
 Ladder. It leaves a few semantic gaps that implementation had to close.
 This ADR records those decisions.

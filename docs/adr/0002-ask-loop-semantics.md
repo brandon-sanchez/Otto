@@ -2,6 +2,9 @@
 
 Status: accepted (2026-08-08, issue #13)
 
+Amended (2027-01-02): an ordinary answer is now one line with the answer
+and at most one or two short lines of reason, not a 2-to-5-line brief.
+
 The spec pins the two LLM lanes, the twelve tools and the rolling
 conversation window. It leaves a few semantic gaps that the Lane A
 walking skeleton had to close. This ADR records those decisions.
